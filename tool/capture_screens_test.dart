@@ -12,7 +12,7 @@ import 'package:exifframe/app.dart';
 import 'package:exifframe/frames/frame_caption.dart';
 import 'package:exifframe/frames/photo_crop.dart';
 import 'package:exifframe/frames/templates.dart';
-import 'package:exifframe/screens/crop_screen.dart';
+import 'package:exifframe/screens/aspect_ratio_screen.dart';
 import 'package:exifframe/screens/editor_screen.dart';
 import 'package:exifframe/screens/frame_color_screen.dart';
 import 'package:exifframe/screens/metadata_edit_screen.dart';
@@ -192,7 +192,7 @@ void main() {
     }
 
     await push(
-      CropScreen(
+      AspectRatioScreen(
         photo: session.preview,
         caption: session.caption,
         template: paperTemplate,
