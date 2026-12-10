@@ -1,0 +1,86 @@
+// Draws every frame template at print size and writes a PNG to
+// preview/templates/, so the designs can be reviewed side by side:
+//
+//   flutter test tool/render_templates_test.dart
+
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:exifframe/frames/frame_caption.dart';
+import 'package:exifframe/frames/frame_composition.dart';
+import 'package:exifframe/frames/templates.dart';
+import 'package:exifframe/services/image_decoding.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _photo = '/tmp/exifsample/DSCN0010.jpg';
+const _outDir = 'preview/templates';
+
+Future<void> _loadFonts() async {
+  Future<void> load(String family, List<String> files) async {
+    final loader = FontLoader(family);
+    for (final file in files) {
+      final bytes = await File(file).readAsBytes();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  }
+
+  await load('InstrumentSerif', [
+    'assets/fonts/InstrumentSerif-Regular.ttf',
+    'assets/fonts/InstrumentSerif-Italic.ttf',
+  ]);
+  await load('InstrumentSans', ['assets/fonts/InstrumentSans.ttf']);
+}
+
+const _caption = FrameCaption(
+  headline: 'Kamakura, Japan',
+  details: 'Nikon COOLPIX P6000 · 24mm · f/5.9 · 1/75 · ISO 64',
+  dateLine: '22 October 2008 · 16:28',
+);
+
+void main() {
+  testWidgets('render every template', (tester) async {
+    await tester.runAsync(_loadFonts);
+
+    late ui.Image photo;
+    await tester.runAsync(() async {
+      final bytes = await File(_photo).readAsBytes();
+      photo = await decodeImageBytes(bytes, maxLongEdge: 1400);
+    });
+
+    Directory(_outDir).createSync(recursive: true);
+
+    // The image encode needs real async, or the test clock blocks it.
+    await tester.runAsync(() async {
+      for (final template in frameTemplates) {
+        final composition = FrameComposition(
+          template: template,
+          caption: _caption,
+          photo: photo,
+        );
+        try {
+          const scale = 0.72;
+          final width = (composition.size.width * scale).round();
+          final height = (composition.size.height * scale).round();
+          final recorder = ui.PictureRecorder();
+          final canvas = ui.Canvas(recorder);
+          canvas.scale(scale);
+          composition.paint(canvas);
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(width, height);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          File(
+            '$_outDir/${template.id}.png',
+          ).writeAsBytesSync(data!.buffer.asUint8List());
+          image.dispose();
+          picture.dispose();
+        } finally {
+          composition.dispose();
+        }
+      }
+    });
+
+    photo.dispose();
+  });
+}

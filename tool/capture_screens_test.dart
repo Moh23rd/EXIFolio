@@ -4,15 +4,23 @@
 //
 // The files land in preview/screens/. This is a tool, not part of the app.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:exifframe/app.dart';
 import 'package:exifframe/frames/frame_caption.dart';
+import 'package:exifframe/frames/photo_crop.dart';
+import 'package:exifframe/frames/templates.dart';
+import 'package:exifframe/screens/crop_screen.dart';
 import 'package:exifframe/screens/editor_screen.dart';
+import 'package:exifframe/screens/frame_color_screen.dart';
+import 'package:exifframe/screens/metadata_edit_screen.dart';
+import 'package:exifframe/screens/settings_screen.dart';
 import 'package:exifframe/services/exif_service.dart';
 import 'package:exifframe/services/image_decoding.dart';
 import 'package:exifframe/services/photo_session.dart';
+import 'package:exifframe/settings/settings_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -78,19 +86,56 @@ Future<PhotoSession> _session() async {
   );
 }
 
+/// Pumps a few fixed frames. `pumpAndSettle` can wait forever on a screen that
+/// animates, and a route only needs about 400 ms.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 120));
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+void _size(WidgetTester tester, double width, double height) {
+  tester.view.physicalSize = Size(width * 3, height * 3);
+  tester.view.devicePixelRatio = 3;
+}
+
 void main() {
-  testWidgets('render home and editor screens', (tester) async {
+  setUpAll(_loadFonts);
+
+  testWidgets('home and settings', (tester) async {
     debugDisableShadows = false;
-
-    await tester.runAsync(_loadFonts);
-
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 3;
+    _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const ExifFrameApp());
-    await tester.pumpAndSettle();
-    await tester.runAsync(() => _capture(tester, '01-home'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '01-home-light'));
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '02-settings-light'));
+
+    final settings = SettingsScope.of(
+      tester.element(find.byType(SettingsScreen)),
+    );
+    unawaited(settings.setThemeMode(ThemeMode.dark));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '03-settings-dark'));
+    unawaited(settings.setThemeMode(ThemeMode.light));
+    await _settle(tester);
+    debugDisableShadows = true;
+  });
+
+  testWidgets('editor', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExifFrameApp());
+    await _settle(tester);
 
     late PhotoSession session;
     await tester.runAsync(() async => session = await _session());
@@ -98,26 +143,83 @@ void main() {
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
+        builder: (_) => EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
       ),
     );
-    await tester.pumpAndSettle();
-    await tester.runAsync(() => _capture(tester, '02-editor-phone'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '04-editor-phone'));
 
-    tester.view.physicalSize = const Size(1080, 3720);
-    await tester.pumpAndSettle();
-    await tester.runAsync(() => _capture(tester, '03-editor-full'));
+    _size(tester, 360, 1620);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '05-editor-full'));
 
-    // Narrow phone, to catch tight label columns.
-    tester.view.physicalSize = const Size(960, 3300);
-    await tester.pumpAndSettle();
-    await tester.runAsync(() => _capture(tester, '04-editor-narrow'));
+    _size(tester, 720, 1100);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '06-editor-wide'));
 
-    // Let the editor dispose the session it owns.
+    final settings = SettingsScope.of(
+      tester.element(find.byType(EditorScreen)),
+    );
+    unawaited(settings.setThemeMode(ThemeMode.dark));
+    _size(tester, 360, 1620);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '07-editor-dark'));
+    unawaited(settings.setThemeMode(ThemeMode.light));
+    await _settle(tester);
+
     navigator.pop();
-    await tester.pumpAndSettle();
+    await _settle(tester);
+    debugDisableShadows = true;
+  });
 
+  testWidgets('crop, colour and details screens', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExifFrameApp());
+    await _settle(tester);
+
+    late PhotoSession session;
+    await tester.runAsync(() async => session = await _session());
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    Future<void> push(Widget screen) async {
+      navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
+      await _settle(tester);
+    }
+
+    await push(
+      CropScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: paperTemplate,
+        crop: const PhotoCrop(aspect: 1, zoom: 1.55, offsetX: 0.2),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '08-crop'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
+      FrameColorScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: paperTemplate,
+        crop: PhotoCrop.original,
+        paper: const Color(0xFF2F4636),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '09-colour'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
+      MetadataEditScreen(exif: session.exif, original: session.exif),
+    );
+    await tester.runAsync(() => _capture(tester, '10-details'));
+    navigator.pop();
+    await _settle(tester);
     debugDisableShadows = true;
   });
 }
