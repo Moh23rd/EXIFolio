@@ -1,34 +1,84 @@
+// Renders the real screens to PNG files for design review:
+//
+//   flutter test tool/capture_screens_test.dart
+//
+// The files land in preview/screens/. This is a tool, not part of the app.
+
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:exifframe/app.dart';
 import 'package:exifframe/frames/frame_caption.dart';
-import 'package:exifframe/frames/frame_template.dart';
 import 'package:exifframe/frames/photo_crop.dart';
 import 'package:exifframe/frames/templates.dart';
-import 'package:exifframe/models/photo_exif.dart';
 import 'package:exifframe/screens/crop_screen.dart';
 import 'package:exifframe/screens/editor_screen.dart';
 import 'package:exifframe/screens/frame_color_screen.dart';
-import 'package:exifframe/screens/home_screen.dart';
 import 'package:exifframe/screens/metadata_edit_screen.dart';
 import 'package:exifframe/screens/settings_screen.dart';
 import 'package:exifframe/services/exif_service.dart';
 import 'package:exifframe/services/image_decoding.dart';
 import 'package:exifframe/services/image_format.dart';
 import 'package:exifframe/services/photo_session.dart';
-import 'package:exifframe/theme/app_theme.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import 'package:exifframe/settings/settings_controller.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
-const _photo = String.fromEnvironment('PHOTO', defaultValue: '');
-const _out = String.fromEnvironment('OUT', defaultValue: 'preview/screens');
+const _outDir = 'preview/screens';
+const _photo = '/tmp/exifsample/DSCN0010.jpg';
+
+/// Returns the same session every time, so the editor shows real metadata.
+class _Preloaded extends PhotoSessionLoader {
+  _Preloaded(this.session);
+
+  final PhotoSession session;
+
+  @override
+  Future<PhotoSession> load(String path) async => session;
+}
+
+Future<void> _loadFonts() async {
+  Future<void> load(String family, List<String> files) async {
+    final loader = FontLoader(family);
+    for (final file in files) {
+      final bytes = await File(file).readAsBytes();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  }
+
+  await load('InstrumentSerif', [
+    'assets/fonts/InstrumentSerif-Regular.ttf',
+    'assets/fonts/InstrumentSerif-Italic.ttf',
+  ]);
+  await load('InstrumentSans', ['assets/fonts/InstrumentSans.ttf']);
+
+  // The icon font, so icons show as glyphs and not as empty boxes.
+  const icons = '/tmp/dl/sdk/flutter/bin/cache/artifacts/material_fonts/';
+  final iconFont = File('${icons}MaterialIcons-Regular.otf');
+  if (iconFont.existsSync()) {
+    final loader = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.sublistView(iconFont.readAsBytesSync())));
+    await loader.load();
+  }
+}
+
+Future<void> _capture(WidgetTester tester, String name) async {
+  final element = find.byType(MaterialApp).evaluate().single;
+  final image = await captureImage(element);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  Directory(_outDir).createSync(recursive: true);
+  File('$_outDir/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+}
 
 Future<PhotoSession> _session() async {
   final bytes = await File(_photo).readAsBytes();
   final exif = await const ExifService().readBytes(bytes);
   final preview = await decodeImageBytes(bytes, maxLongEdge: 1600);
-  final enriched = exif.withPlace('Kamakura, Kanagawa, Japan');
+  final enriched = exif.withPlace('Kamakura, Japan');
   return PhotoSession(
     path: _photo,
     preview: preview,
@@ -38,83 +88,140 @@ Future<PhotoSession> _session() async {
   );
 }
 
-class _FixedLoader extends PhotoSessionLoader {
-  _FixedLoader(this._prepared);
-
-  final PhotoSession _prepared;
-
-  @override
-  Future<PhotoSession> load(String path) async => _prepared;
-}
-
-Future<void> _pump(WidgetTester tester, Widget screen) async {
-  await tester.binding.setSurfaceSize(const Size(412, 892));
-  tester.view.devicePixelRatio = 1;
-  await tester.pumpWidget(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(Brightness.light),
-      home: screen,
-    ),
-  );
+/// Pumps a few fixed frames. `pumpAndSettle` can wait forever on a screen that
+/// animates, and a route only needs about 400 ms.
+Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
-  await Future<void>.delayed(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 120));
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
-Future<void> _capture(WidgetTester tester, String name) async {
-  final boundary = tester.firstRenderObject<RenderRepaintBoundary>(
-    find.byType(RepaintBoundary).first,
-  );
-  final image = await boundary.toImage(pixelRatio: 1);
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
-  final file = File('$_out/$name.png');
-  await file.create(recursive: true);
-  await file.writeAsBytes(data!.buffer.asUint8List());
-  image.dispose();
+void _size(WidgetTester tester, double width, double height) {
+  tester.view.physicalSize = Size(width * 3, height * 3);
+  tester.view.devicePixelRatio = 3;
 }
 
 void main() {
-  testWidgets('capture screens', (tester) async {
-    await tester.runAsync(() async {
-      final session = await _session();
-      final loader = _FixedLoader(session);
+  setUpAll(_loadFonts);
 
-      await _pump(tester, const HomeScreen());
-      await _capture(tester, 'home');
+  testWidgets('home and settings', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
 
-      await _pump(tester, EditorScreen(photoPath: _photo, loader: loader));
-      await _capture(tester, 'editor');
+    await tester.pumpWidget(const ExifFrameApp());
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '01-home-light'));
 
-      await _pump(
-        tester,
-        MetadataEditScreen(exif: session.exif, original: session.exif),
-      );
-      await _capture(tester, 'details');
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '02-settings-light'));
 
-      await _pump(
-        tester,
-        CropScreen(
-          photo: session.preview,
-          caption: FrameCaption.fromExif(session.exif),
-          template: paperTemplate,
-          crop: PhotoCrop.original,
-        ),
-      );
-      await _capture(tester, 'crop');
+    final settings = SettingsScope.of(
+      tester.element(find.byType(SettingsScreen)),
+    );
+    unawaited(settings.setThemeMode(ThemeMode.dark));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '03-settings-dark'));
+    unawaited(settings.setThemeMode(ThemeMode.light));
+    await _settle(tester);
+    debugDisableShadows = true;
+  });
 
-      await _pump(
-        tester,
-        FrameColorScreen(
-          photo: session.preview,
-          caption: FrameCaption.fromExif(session.exif),
-          template: paperTemplate,
-          crop: PhotoCrop.original,
-        ),
-      );
-      await _capture(tester, 'colour');
+  testWidgets('editor', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
 
-      await _pump(tester, const SettingsScreen());
-      await _capture(tester, 'settings');
-    });
+    await tester.pumpWidget(const ExifFrameApp());
+    await _settle(tester);
+
+    late PhotoSession session;
+    await tester.runAsync(() async => session = await _session());
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
+      ),
+    );
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '04-editor-phone'));
+
+    _size(tester, 360, 1620);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '05-editor-full'));
+
+    _size(tester, 720, 1100);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '06-editor-wide'));
+
+    final settings = SettingsScope.of(
+      tester.element(find.byType(EditorScreen)),
+    );
+    unawaited(settings.setThemeMode(ThemeMode.dark));
+    _size(tester, 360, 1620);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '07-editor-dark'));
+    unawaited(settings.setThemeMode(ThemeMode.light));
+    await _settle(tester);
+
+    navigator.pop();
+    await _settle(tester);
+    debugDisableShadows = true;
+  });
+
+  testWidgets('crop, colour and details screens', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExifFrameApp());
+    await _settle(tester);
+
+    late PhotoSession session;
+    await tester.runAsync(() async => session = await _session());
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    Future<void> push(Widget screen) async {
+      navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
+      await _settle(tester);
+    }
+
+    await push(
+      CropScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: paperTemplate,
+        crop: const PhotoCrop(aspect: 1, zoom: 1.55, offsetX: 0.2),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '08-crop'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
+      FrameColorScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: paperTemplate,
+        crop: PhotoCrop.original,
+        paper: const Color(0xFF2F4636),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '09-colour'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
+      MetadataEditScreen(exif: session.exif, original: session.exif),
+    );
+    await tester.runAsync(() => _capture(tester, '10-details'));
+    navigator.pop();
+    await _settle(tester);
+    debugDisableShadows = true;
   });
 }
