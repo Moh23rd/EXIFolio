@@ -20,6 +20,7 @@ class FramePreview extends StatefulWidget {
     this.alignment,
     this.paper,
     this.shadow = true,
+    this.overlay,
   });
 
   final ui.Image photo;
@@ -29,6 +30,11 @@ class FramePreview extends StatefulWidget {
   final CaptionAlignment? alignment;
   final Color? paper;
   final bool shadow;
+
+  /// Draws on top of the frame, in screen pixels. The crop surface uses it to
+  /// show the photo edge and the corner handles.
+  final void Function(ui.Canvas canvas, FrameComposition composition, double scale)?
+  overlay;
 
   @override
   State<FramePreview> createState() => _FramePreviewState();
@@ -101,7 +107,7 @@ class _FramePreviewState extends State<FramePreview> {
       child: AspectRatio(
         aspectRatio: size.width / size.height,
         child: CustomPaint(
-          painter: _FramePainter(_composition),
+          painter: _FramePainter(_composition, widget.overlay),
           isComplex: true,
         ),
       ),
@@ -110,9 +116,10 @@ class _FramePreviewState extends State<FramePreview> {
 }
 
 class _FramePainter extends CustomPainter {
-  _FramePainter(this.composition);
+  _FramePainter(this.composition, this.overlay);
 
   final FrameComposition composition;
+  final void Function(ui.Canvas, FrameComposition, double)? overlay;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -121,9 +128,11 @@ class _FramePainter extends CustomPainter {
     canvas.scale(scale);
     composition.paint(canvas);
     canvas.restore();
+    overlay?.call(canvas, composition, scale);
   }
 
   @override
   bool shouldRepaint(_FramePainter oldDelegate) =>
-      oldDelegate.composition != composition;
+      oldDelegate.composition != composition ||
+      oldDelegate.overlay != overlay;
 }

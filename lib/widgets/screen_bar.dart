@@ -34,9 +34,15 @@ class ScreenBar extends StatelessWidget {
               child: BackArrow(onPressed: onBack),
             ),
             Center(
-              child: Text(
-                title.toUpperCase(),
-                style: AppText.label.copyWith(color: palette.ink),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: Text(
+                  title.toUpperCase(),
+                  key: ValueKey(title),
+                  style: AppText.label.copyWith(color: palette.ink),
+                ),
               ),
             ),
             Align(
