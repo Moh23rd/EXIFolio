@@ -1,13 +1,13 @@
 /// Facts about the app for the About section. Keep [appVersion] in step with
 /// `version` in `pubspec.yaml`.
 abstract final class AppInfo {
-  static const name = 'ExifFrame';
-  static const version = '0.2.0';
-  static const build = 2;
+  static const name = 'Frames';
+  static const version = '0.3.0';
+  static const build = 3;
 
   static const summary =
-      'ExifFrame reads the camera, lens, settings, date and place from a '
-      'photo, then sets them in a paper frame you can save and post.';
+      'Frames reads the camera, lens, settings, date and place from a photo, '
+      'then sets them in a paper frame you can save and post.';
 
   static const privacy =
       'Your photos never leave the phone. There is no account, no server, '

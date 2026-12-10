@@ -187,7 +187,9 @@ class _ThemeRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Container(
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
                 width: 20,
                 height: 20,
                 decoration: BoxDecoration(
@@ -196,9 +198,20 @@ class _ThemeRow extends StatelessWidget {
                     color: selected ? palette.ink : palette.hairline,
                   ),
                 ),
-                child: selected
-                    ? Icon(Icons.check, size: 14, color: palette.paper)
-                    : null,
+                child: AnimatedScale(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutBack,
+                  scale: selected ? 1 : 0.6,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 160),
+                    opacity: selected ? 1 : 0,
+                    child: Icon(
+                      Icons.check,
+                      size: 14,
+                      color: palette.paper,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
