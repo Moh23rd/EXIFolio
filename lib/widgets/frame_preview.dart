@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_template.dart';
+import '../frames/photo_crop.dart';
+import '../theme/app_palette.dart';
 
 /// Shows a frame at screen size, painted by the same composer the exporter
 /// uses.
@@ -14,11 +16,19 @@ class FramePreview extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.crop = PhotoCrop.original,
+    this.alignment,
+    this.paper,
+    this.shadow = true,
   });
 
   final ui.Image photo;
   final FrameCaption caption;
   final FrameTemplate template;
+  final PhotoCrop crop;
+  final CaptionAlignment? alignment;
+  final Color? paper;
+  final bool shadow;
 
   @override
   State<FramePreview> createState() => _FramePreviewState();
@@ -38,7 +48,10 @@ class _FramePreviewState extends State<FramePreview> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.photo != widget.photo ||
         oldWidget.template != widget.template ||
-        oldWidget.caption != widget.caption) {
+        oldWidget.caption != widget.caption ||
+        oldWidget.crop != widget.crop ||
+        oldWidget.alignment != widget.alignment ||
+        oldWidget.paper != widget.paper) {
       final previous = _composition;
       _composition = _build();
       WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
@@ -49,6 +62,9 @@ class _FramePreviewState extends State<FramePreview> {
     template: widget.template,
     caption: widget.caption,
     photo: widget.photo,
+    crop: widget.crop,
+    alignment: widget.alignment,
+    paper: widget.paper,
   );
 
   @override
@@ -59,21 +75,28 @@ class _FramePreviewState extends State<FramePreview> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final size = _composition.size;
     return DecoratedBox(
       decoration: BoxDecoration(
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF2A2620).withValues(alpha: 0.14),
-            blurRadius: 32,
-            offset: const Offset(0, 12),
-          ),
-          BoxShadow(
-            color: const Color(0xFF2A2620).withValues(alpha: 0.05),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        boxShadow: widget.shadow
+            ? [
+                BoxShadow(
+                  color: palette.shadow.withValues(
+                    alpha: palette.isDark ? 0.55 : 0.14,
+                  ),
+                  blurRadius: 32,
+                  offset: const Offset(0, 12),
+                ),
+                BoxShadow(
+                  color: palette.shadow.withValues(
+                    alpha: palette.isDark ? 0.35 : 0.05,
+                  ),
+                  blurRadius: 2,
+                  offset: const Offset(0, 1),
+                ),
+              ]
+            : const [],
       ),
       child: AspectRatio(
         aspectRatio: size.width / size.height,

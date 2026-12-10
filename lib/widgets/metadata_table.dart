@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/photo_exif.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 
 /// The parsed EXIF fields, set as a quiet label and value list.
@@ -11,16 +12,13 @@ class MetadataTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final fields = exif.fields;
     return Column(
       children: [
         for (var index = 0; index < fields.length; index++) ...[
           if (index > 0)
-            const Divider(
-              height: 1,
-              thickness: 1,
-              color: AppColors.hairline,
-            ),
+            Divider(height: 1, thickness: 1, color: palette.hairline),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 11),
             child: Row(
@@ -30,7 +28,7 @@ class MetadataTable extends StatelessWidget {
                   width: 116,
                   child: Text(
                     fields[index].label.toUpperCase(),
-                    style: AppText.label,
+                    style: AppText.label.copyWith(color: palette.inkSoft),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -39,8 +37,8 @@ class MetadataTable extends StatelessWidget {
                     fields[index].value ?? '—',
                     style: AppText.value.copyWith(
                       color: fields[index].value == null
-                          ? AppColors.inkSoft
-                          : AppColors.ink,
+                          ? palette.inkSoft
+                          : palette.ink,
                     ),
                   ),
                 ),
@@ -62,19 +60,26 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            Text(label.toUpperCase(), style: AppText.label),
+            Text(
+              label.toUpperCase(),
+              style: AppText.label.copyWith(color: palette.inkSoft),
+            ),
             const Spacer(),
             if (trailing != null)
-              Text(trailing!.toUpperCase(), style: AppText.label),
+              Text(
+                trailing!.toUpperCase(),
+                style: AppText.label.copyWith(color: palette.inkSoft),
+              ),
           ],
         ),
         const SizedBox(height: 9),
-        Container(height: 1, color: AppColors.hairline),
+        Container(height: 1, color: palette.hairline),
       ],
     );
   }
