@@ -194,6 +194,46 @@ void main() {
     });
   });
 
+  testWidgets('a WebP photo is saved as a valid WebP of the right size',
+      (tester) async {
+    await tester.runAsync(() async {
+      final path = await _writePhoto(ImageFormat.webp);
+      final result = await const FrameExporter().export(
+        photoPath: path,
+        template: instaxTemplate,
+        caption: _caption,
+        crop: _crop,
+        alignment: CaptionAlignment.right,
+        paper: _paper,
+      );
+
+      expect(result.format, ImageFormat.webp);
+      expect(result.bytes.length, greaterThan(12));
+      expect(String.fromCharCodes(result.bytes.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(result.bytes.sublist(8, 12)), 'WEBP');
+      // The RIFF size field counts the bytes after the first 8.
+      expect(
+        result.bytes[4] |
+            (result.bytes[5] << 8) |
+            (result.bytes[6] << 16) |
+            (result.bytes[7] << 24),
+        result.bytes.length - 8,
+      );
+
+      final decoded = img.decodeWebP(result.bytes);
+      expect(decoded, isNotNull);
+      expect(decoded!.width, result.width);
+      expect(decoded.height, result.height);
+
+      // Flutter's own decoder must accept it too, because the gallery and the
+      // phone read the file this way.
+      final saved = await decodeImageBytes(result.bytes);
+      expect(saved.width, result.width);
+      expect(saved.height, result.height);
+      saved.dispose();
+    });
+  });
+
   testWidgets('a JPEG photo is saved as a JPEG', (tester) async {
     await tester.runAsync(() async {
       final path = await _writePhoto(ImageFormat.jpeg);
