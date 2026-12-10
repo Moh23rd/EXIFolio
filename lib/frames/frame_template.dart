@@ -6,6 +6,25 @@ enum CaptionPlacement { belowPhoto, overlayBottom }
 /// Horizontal alignment of the caption lines.
 enum CaptionAlignment { left, center, right }
 
+/// The structural mark a template draws around the photo.
+///
+/// These are shapes, not settings: a mat line, a film rebate with sprocket
+/// holes, or a short rule above the caption. They are what makes one template
+/// look unlike another, even with the same photo and text.
+enum FrameOrnament {
+  /// No mark. The photo edge is the only frame.
+  none,
+
+  /// A thin line around the mat opening, as on a mounted print.
+  matLine,
+
+  /// Sprocket holes above and below the photo, as on a film rebate.
+  sprockets,
+
+  /// A short rule above the caption block.
+  ruleAboveCaption,
+}
+
 /// A frame design. All sizes are fractions of the frame width, so one template
 /// renders the same at preview size and at export size.
 ///
@@ -20,6 +39,7 @@ class FrameTemplate {
     required this.paper,
     required this.ink,
     required this.inkMuted,
+    required this.accent,
     required this.pageMargin,
     required this.captionGap,
     required this.captionTrailing,
@@ -32,6 +52,10 @@ class FrameTemplate {
     required this.dateTracking,
     required this.lineGap,
     required this.photoRadius,
+    this.photoInner = 0,
+    this.captionInset = 0,
+    this.ornament = FrameOrnament.none,
+    this.bleedPhoto = false,
     this.headlineItalic = true,
   });
 
@@ -47,6 +71,9 @@ class FrameTemplate {
 
   /// Colour of the date line.
   final Color inkMuted;
+
+  /// Small marks: the mat line, the sprocket holes, the caption rule.
+  final Color accent;
 
   /// Page margin on every side, as a fraction of the frame width.
   final double pageMargin;
@@ -80,6 +107,18 @@ class FrameTemplate {
 
   /// Corner radius of the photo, as a fraction of the frame width.
   final double photoRadius;
+
+  /// Extra paper between the page margin and the photo, as a fraction of the
+  /// frame width. A gallery mat uses this to show a border around the print.
+  final double photoInner;
+
+  /// Side margin of the caption when [bleedPhoto] is true.
+  final double captionInset;
+
+  final FrameOrnament ornament;
+
+  /// The photo runs to the page edge, with no paper border at the top or sides.
+  final bool bleedPhoto;
 
   final bool headlineItalic;
 }
