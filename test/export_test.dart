@@ -9,6 +9,7 @@ import 'package:exifframe/frames/frame_template.dart';
 import 'package:exifframe/frames/photo_crop.dart';
 import 'package:exifframe/frames/templates.dart';
 import 'package:exifframe/services/frame_exporter.dart';
+import 'package:exifframe/services/heic_encoder.dart';
 import 'package:exifframe/services/image_decoding.dart';
 import 'package:exifframe/services/image_format.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +48,9 @@ Future<String> _writePhoto(ImageFormat format) async {
     ImageFormat.jpeg => img.encodeJpg(image, quality: 95),
     ImageFormat.webp => img.encodeWebP(image, lossless: true),
     ImageFormat.gif => img.encodeGif(image),
+    ImageFormat.heic => throw UnsupportedError(
+      'The test set has no HEIF encoder, by design.',
+    ),
   };
   final file = File('${_dir.path}/sample.${format.extension}');
   await file.writeAsBytes(bytes);
@@ -83,13 +87,29 @@ void main() {
       ImageFormat.fromBytes(Uint8List.fromList('GIF89a'.codeUnits)),
       ImageFormat.gif,
     );
-    // A camera HEIC has no encoder in this app, so it is saved as a JPEG.
+    // A HEIC file keeps its own name for the camera brands.
     expect(
-      ImageFormat.fromBytes(
-        Uint8List.fromList('....ftypheic'.codeUnits),
-      ),
+      ImageFormat.fromBytes(Uint8List.fromList('....ftypheic'.codeUnits)),
+      ImageFormat.heic,
+    );
+    expect(
+      ImageFormat.fromBytes(Uint8List.fromList('....ftypmif1'.codeUnits)),
+      ImageFormat.heic,
+    );
+    // An unknown header still becomes a JPEG, so the frame stays usable.
+    expect(
+      ImageFormat.fromBytes(Uint8List.fromList('....ftypzzzz'.codeUnits)),
       ImageFormat.jpeg,
     );
+  });
+
+  test('the HEIC encoder reports no encoder in the test runner', () async {
+    final bytes = await const HeicEncoder().encode(
+      Uint8List(4 * 4 * 4),
+      4,
+      4,
+    );
+    expect(bytes, isNull);
   });
 
   testWidgets('the saved PNG matches the preview with crop, colour and right '
@@ -191,6 +211,31 @@ void main() {
         reason: 'The saved PNG must match the preview pixel for pixel, but '
             '$different pixels differ.',
       );
+    });
+  });
+
+  testWidgets('a GIF photo is saved as a GIF', (tester) async {
+    await tester.runAsync(() async {
+      final path = await _writePhoto(ImageFormat.gif);
+      final result = await const FrameExporter().export(
+        photoPath: path,
+        template: filmTemplate,
+        caption: _caption,
+        crop: _crop,
+        alignment: CaptionAlignment.right,
+        paper: _paper,
+      );
+
+      expect(result.format, ImageFormat.gif);
+      expect(String.fromCharCodes(result.bytes.sublist(0, 6)), 'GIF89a');
+      expect(result.format.extension, 'gif');
+
+      final saved = await decodeImageBytes(result.bytes);
+      expect(saved.width, result.width);
+      expect(saved.height, result.height);
+      final pixels = await saved.toByteData(format: ui.ImageByteFormat.rawRgba);
+      expect(pixels!.getUint8(0), closeTo(0x2F, 12));
+      saved.dispose();
     });
   });
 
