@@ -1,7 +1,7 @@
 name: exifframe
 description: "ExifFrame - a paper photo frame for Android, set with the photo's EXIF details."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.2
@@ -14,6 +14,7 @@ dependencies:
   gal: 3.0.1
   geocoding: 5.1.0
   image_picker: 1.2.4
+  shared_preferences: 2.5.6
 
 dev_dependencies:
   flutter_test:

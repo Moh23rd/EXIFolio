@@ -1,10 +1,25 @@
 # ExifFrame
 
 An Android photo-frame app. Pick a photo, read its EXIF data, and put it in a
-warm paper frame with the camera, lens, settings, date and place set in type.
-Export a full-resolution PNG to your gallery and post it.
+paper frame with the camera, lens, settings, date and place set in type.
+Change any detail, choose a frame colour, crop the photo, then save a
+full-resolution PNG to your gallery.
 
 Everything runs on the phone. There is no account, no server and no ad.
+
+## What it does
+
+- **Six frame templates**: Paper, Gallery, Polaroid, Instax, Editorial and Film.
+  The template strip shows your own photo in each one.
+- **Any frame colour**: hue, saturation and lightness sliders, plus ten paper
+  presets. The caption ink flips to light when the paper is dark.
+- **Caption position**: left, centre or right, for any template.
+- **Editable details**: every word in the frame, including the place and the
+  GPS coordinates. Tap **Details** in the editor.
+- **Crop and zoom**: drag to move the photo, pinch or use the slider to zoom,
+  and pick the photo shape (original, 1:1, 4:5, 3:2, 9:16).
+- **Settings**: theme Auto, Light or Dark, saved on the phone, plus an About
+  section with the version number. Tap the tune icon on the home screen.
 
 ## Get the APK from GitHub Actions
 
@@ -26,6 +41,9 @@ The first pass is debug-signed, so Android may warn that the app comes from an
 unknown developer. That warning is expected. Play Protect may also ask to scan
 the file.
 
+Each CI build makes a new debug key, so uninstall an older ExifFrame before you
+install a newer one. Your photos and settings are not in the app data you lose.
+
 ## Run it from source
 
 ```sh
@@ -45,10 +63,13 @@ Android workflow runs the same script.
 
 ```
 lib/
+  app.dart                the app, and the theme switch
+  app_info.dart           name, version and the About text
   frames/
     frame_template.dart   the template model: paper, padding, caption slot, type
-    templates.dart        the starting template list (one template: Paper)
+    templates.dart        the six templates and the colour presets
     frame_composition.dart  layout and painting, in one shared coordinate space
+    photo_crop.dart       the crop window: shape, zoom and pan
     frame_caption.dart    the three caption lines
   models/photo_exif.dart  the parsed EXIF values
   services/
@@ -58,25 +79,40 @@ lib/
     frame_exporter.dart   full-size PNG render
     photo_importer.dart   Android photo picker
     photo_session.dart    one imported photo, ready for the editor
-  screens/               home and editor
-  widgets/               frame preview, metadata list, buttons
+  settings/               the saved theme choice
+  screens/                home, editor, settings, details, crop, frame colour
+  widgets/                frame preview, metadata list, bars, buttons
+  theme/                  light and dark palettes, type styles
 ```
 
 The preview and the export use the same `FrameComposition`, so what you see is
-what you get. The export draws at up to 3600 px on the long edge, with vector
-type.
+what you get, including the crop, the colour and the caption position. The
+export draws at up to 3600 px on the long edge, with vector type.
 
 ### Add a frame template
 
 Add one `const FrameTemplate` in `lib/frames/templates.dart` and put it in
 `frameTemplates`. The model holds the paper colour, page padding, caption
-position and alignment, type sizes and photo radius. No code in the editor or
-the exporter needs to change.
+position and alignment, type sizes and photo radius. The editor strip and the
+exporter pick it up with no other change.
+
+### Screen renders
+
+Two tools draw the real widgets to PNG files, for design review:
+
+```sh
+flutter test tool/capture_screens_test.dart   # preview/screens/
+flutter test tool/render_templates_test.dart  # preview/templates/
+```
+
+They read the sample photo from `/tmp/exifsample/DSCN0010.jpg` and the fonts
+from `assets/fonts`. They are tools, not part of the app or the workflow.
 
 ## Notes and known limits
 
 - EXIF comes from the file. If a chat app, a screenshot or a social network
-  removed the metadata, there is nothing to read. Use the original file.
+  removed the metadata, there is nothing to read. Use the original file. The
+  details screen lets you type the words in by hand.
 - Android can hide GPS location from apps that do not hold media location
   access, so the place line is optional. Coordinates show when the file has
   them.
@@ -84,6 +120,7 @@ the exporter needs to change.
   on most phones, and it can return nothing.
 - HEIC, PNG, WebP and JPEG files are read. The test set for this pass is JPEG.
 - The release APK is debug-signed for now.
+- The theme choice is saved. The other choices last while the editor is open.
 
 ## Fonts
 
