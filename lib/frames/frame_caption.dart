@@ -1,0 +1,36 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/photo_exif.dart';
+
+/// The text that goes under (or over) the photo in a frame.
+@immutable
+class FrameCaption {
+  const FrameCaption({
+    this.headline,
+    required this.details,
+    this.dateLine,
+  });
+
+  /// Serif line, normally the place: `Kamakura, Japan`.
+  final String? headline;
+
+  /// Settings line: `SONY A7 III · FE 35MM F1.8 · 35MM · F/1.8 · 1/250 · ISO 400`.
+  final String details;
+
+  /// Date line: `12 DECEMBER 2026 · 16:42`.
+  final String? dateLine;
+
+  factory FrameCaption.fromExif(PhotoExif exif) {
+    final details = exif.detailsLine;
+    return FrameCaption(
+      headline: exif.placeName,
+      details: details.isEmpty ? 'No EXIF camera data' : details,
+      dateLine: exif.captionDate,
+    );
+  }
+
+  bool get isEmpty =>
+      (headline == null || headline!.trim().isEmpty) &&
+      details.trim().isEmpty &&
+      (dateLine == null || dateLine!.trim().isEmpty);
+}
