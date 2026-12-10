@@ -1,0 +1,284 @@
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../frames/frame_caption.dart';
+import '../frames/frame_template.dart';
+import '../frames/templates.dart';
+import '../frames/photo_crop.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_theme.dart';
+import '../widgets/frame_preview.dart';
+import '../widgets/primary_button.dart';
+import '../widgets/screen_bar.dart';
+
+/// The colour the user picked. A null [color] means "use the template colour".
+class FrameColorResult {
+  const FrameColorResult(this.color);
+
+  final Color? color;
+}
+
+/// Picks any colour for the frame paper, with a live preview behind it.
+class FrameColorScreen extends StatefulWidget {
+  const FrameColorScreen({
+    super.key,
+    required this.photo,
+    required this.caption,
+    required this.template,
+    required this.crop,
+    this.alignment,
+    this.paper,
+  });
+
+  final ui.Image photo;
+  final FrameCaption caption;
+  final FrameTemplate template;
+  final PhotoCrop crop;
+  final CaptionAlignment? alignment;
+  final Color? paper;
+
+  @override
+  State<FrameColorScreen> createState() => _FrameColorScreenState();
+}
+
+class _FrameColorScreenState extends State<FrameColorScreen> {
+  late HSLColor _hsl;
+
+  Color get _color => _hsl.toColor();
+
+  @override
+  void initState() {
+    super.initState();
+    _hsl = HSLColor.fromColor(widget.paper ?? widget.template.paper);
+  }
+
+  void _setColor(Color color) {
+    setState(() => _hsl = HSLColor.fromColor(color));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            ScreenBar(
+              title: 'Frame colour',
+              trailing: TextAction(
+                label: 'Done',
+                onPressed: () =>
+                    Navigator.of(context).pop(FrameColorResult(_color)),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                children: [
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: FramePreview(
+                        photo: widget.photo,
+                        caption: widget.caption,
+                        template: widget.template,
+                        crop: widget.crop,
+                        alignment: widget.alignment,
+                        paper: _color,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 34),
+                  Text(
+                    'HUE',
+                    style: AppText.label.copyWith(color: palette.inkSoft),
+                  ),
+                  const SizedBox(height: 4),
+                  _GradientSlider(
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFFFF0000),
+                        Color(0xFFFFFF00),
+                        Color(0xFF00FF00),
+                        Color(0xFF00FFFF),
+                        Color(0xFF0000FF),
+                        Color(0xFFFF00FF),
+                        Color(0xFFFF0000),
+                      ],
+                    ),
+                    value: _hsl.hue,
+                    max: 360,
+                    onChanged: (value) =>
+                        setState(() => _hsl = _hsl.withHue(value)),
+                  ),
+                  const SizedBox(height: 22),
+                  Text(
+                    'SATURATION',
+                    style: AppText.label.copyWith(color: palette.inkSoft),
+                  ),
+                  const SizedBox(height: 4),
+                  _GradientSlider(
+                    gradient: LinearGradient(
+                      colors: [
+                        HSLColor.fromAHSL(1, _hsl.hue, 0, _hsl.lightness)
+                            .toColor(),
+                        HSLColor.fromAHSL(1, _hsl.hue, 1, _hsl.lightness)
+                            .toColor(),
+                      ],
+                    ),
+                    value: _hsl.saturation,
+                    max: 1,
+                    onChanged: (value) =>
+                        setState(() => _hsl = _hsl.withSaturation(value)),
+                  ),
+                  const SizedBox(height: 22),
+                  Text(
+                    'LIGHTNESS',
+                    style: AppText.label.copyWith(color: palette.inkSoft),
+                  ),
+                  const SizedBox(height: 4),
+                  _GradientSlider(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.black,
+                        HSLColor.fromAHSL(1, _hsl.hue, _hsl.saturation, 0.5)
+                            .toColor(),
+                        Colors.white,
+                      ],
+                    ),
+                    value: _hsl.lightness,
+                    max: 0.95,
+                    min: 0.05,
+                    onChanged: (value) =>
+                        setState(() => _hsl = _hsl.withLightness(value)),
+                  ),
+                  const SizedBox(height: 32),
+                  Text(
+                    'PAPER PRESETS',
+                    style: AppText.label.copyWith(color: palette.inkSoft),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 14,
+                    children: [
+                      for (final color in frameColorPresets)
+                        _Swatch(
+                          color: color,
+                          selected: color.toARGB32() == _color.toARGB32(),
+                          onTap: () => _setColor(color),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextAction(
+                      label: 'Use the template colour',
+                      onPressed: () =>
+                          Navigator.of(context).pop(const FrameColorResult(null)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GradientSlider extends StatelessWidget {
+  const _GradientSlider({
+    required this.gradient,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+    this.min = 0,
+  });
+
+  final Gradient gradient;
+  final double value;
+  final double min;
+  final double max;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return SizedBox(
+      height: 36,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Container(
+              height: 12,
+              decoration: BoxDecoration(
+                gradient: gradient,
+                border: Border.all(color: palette.hairline),
+              ),
+            ),
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 0,
+              activeTrackColor: Colors.transparent,
+              inactiveTrackColor: Colors.transparent,
+              thumbColor: palette.ink,
+              overlayColor: palette.ink.withValues(alpha: 0.08),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+            ),
+            child: Slider(
+              min: min,
+              max: max,
+              value: value.clamp(min, max),
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Frame colour',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? palette.ink : palette.hairline,
+              width: selected ? 2 : 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
