@@ -12,11 +12,14 @@ import '../services/frame_exporter.dart';
 import '../services/photo_session.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_route.dart';
+import '../widgets/frame_crop_surface.dart';
 import '../widgets/frame_preview.dart';
 import '../widgets/metadata_table.dart';
+import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
-import 'crop_screen.dart';
+import 'aspect_ratio_screen.dart';
 import 'frame_color_screen.dart';
 import 'metadata_edit_screen.dart';
 
@@ -42,6 +45,7 @@ class _EditorScreenState extends State<EditorScreen> {
   PhotoExif? _originalExif;
   String? _error;
   bool _exporting = false;
+  bool _frameGesture = false;
   ExportResult? _lastExport;
 
   FrameTemplate _template = paperTemplate;
@@ -82,12 +86,12 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
-  Future<void> _openCrop() async {
+  Future<void> _openAspectRatio() async {
     final session = _session;
     if (session == null) return;
     final result = await Navigator.of(context).push<PhotoCrop>(
-      MaterialPageRoute(
-        builder: (context) => CropScreen(
+      appRoute(
+        (context) => AspectRatioScreen(
           photo: session.preview,
           caption: _caption,
           template: _template,
@@ -104,8 +108,8 @@ class _EditorScreenState extends State<EditorScreen> {
     final session = _session;
     if (session == null) return;
     final result = await Navigator.of(context).push<FrameColorResult>(
-      MaterialPageRoute(
-        builder: (context) => FrameColorScreen(
+      appRoute(
+        (context) => FrameColorScreen(
           photo: session.preview,
           caption: _caption,
           template: _template,
@@ -123,9 +127,8 @@ class _EditorScreenState extends State<EditorScreen> {
     final original = _originalExif;
     if (exif == null || original == null) return;
     final result = await Navigator.of(context).push<PhotoExif>(
-      MaterialPageRoute(
-        builder: (context) =>
-            MetadataEditScreen(exif: exif, original: original),
+      appRoute(
+        (context) => MetadataEditScreen(exif: exif, original: original),
       ),
     );
     if (result != null && mounted) setState(() => _exif = result);
@@ -147,7 +150,7 @@ class _EditorScreenState extends State<EditorScreen> {
       await Gal.putImageBytes(
         result.bytes,
         name:
-            'exifframe_${DateTime.now().millisecondsSinceEpoch}.${result.format.extension}',
+            'frames_${DateTime.now().millisecondsSinceEpoch}.${result.format.extension}',
       );
       if (!mounted) return;
       setState(() => _lastExport = result);
@@ -167,7 +170,7 @@ class _EditorScreenState extends State<EditorScreen> {
     } on GalException catch (error) {
       _showMessage(
         error.type == GalExceptionType.permissionDenied
-            ? 'ExifFrame needs permission to add photos. Allow it in Settings, then try again.'
+            ? 'Frames needs permission to add photos. Allow it in Settings, then try again.'
             : 'The photo could not be saved. ${error.type.name}',
       );
     } on Object catch (error) {
@@ -232,26 +235,48 @@ class _EditorScreenState extends State<EditorScreen> {
     final exif = _exif ?? PhotoExif.empty;
     final palette = context.palette;
     return SingleChildScrollView(
+      physics: _frameGesture ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 34),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FramePreview(
-            photo: session.preview,
-            caption: _caption,
-            template: _template,
-            crop: _crop,
-            alignment: _alignment,
-            paper: _paper,
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: FrameCropSurface(
+              key: ValueKey(_template.id),
+              photo: session.preview,
+              caption: _caption,
+              template: _template,
+              crop: _crop,
+              alignment: _alignment,
+              paper: _paper,
+              onGestureChanged: (active) =>
+                  setState(() => _frameGesture = active),
+              onCropChanged: (crop) => setState(() => _crop = crop),
+            ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
+          Center(
+            child: Text(
+              'TAP THE PHOTO · DRAG TO MOVE · PINCH TO ZOOM · '
+              'PULL A CORNER FOR THE BORDER',
+              textAlign: TextAlign.center,
+              style: AppText.label.copyWith(
+                color: palette.inkSoft,
+                fontSize: 9,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
                 child: ActionTile(
-                  icon: Icons.crop,
-                  label: 'Crop',
-                  onPressed: _openCrop,
+                  icon: Icons.aspect_ratio,
+                  label: 'Aspect',
+                  onPressed: _openAspectRatio,
                 ),
               ),
               const SizedBox(width: 8),
@@ -331,14 +356,7 @@ class _EditorScreenState extends State<EditorScreen> {
               style: AppText.body.copyWith(color: palette.inkSoft),
             ),
           ],
-          const SizedBox(height: 30),
-          PrimaryButton(
-            label: 'Save to Photos',
-            onPressed: _export,
-            busy: _exporting,
-            busyLabel: 'Rendering',
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 28),
           Center(
             child: Text(
               _lastExport == null
@@ -407,39 +425,44 @@ class _TemplateCard extends StatelessWidget {
       button: true,
       selected: selected,
       label: '${template.name} template',
-      child: GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          width: 116,
-          child: Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: FramePreview(
-                    photo: photo,
-                    caption: caption,
-                    template: template,
-                    crop: crop,
-                    alignment: alignment,
-                    paper: paper,
-                    shadow: false,
+      child: Pressable(
+        child: GestureDetector(
+          onTap: onTap,
+          child: SizedBox(
+            width: 116,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: FramePreview(
+                      photo: photo,
+                      caption: caption,
+                      template: template,
+                      crop: crop,
+                      alignment: alignment,
+                      paper: paper,
+                      shadow: false,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                height: 2,
-                width: 26,
-                color: selected ? palette.ink : Colors.transparent,
-              ),
-              const SizedBox(height: 7),
-              Text(
-                template.name.toUpperCase(),
-                style: AppText.label.copyWith(
-                  color: selected ? palette.ink : palette.inkSoft,
+                const SizedBox(height: 8),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  height: 2,
+                  width: selected ? 34 : 0,
+                  color: palette.ink,
                 ),
-              ),
-            ],
+                const SizedBox(height: 7),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 220),
+                  style: AppText.label.copyWith(
+                    color: selected ? palette.ink : palette.inkSoft,
+                  ),
+                  child: Text(template.name.toUpperCase()),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -471,39 +494,44 @@ class _AlignmentOption extends StatelessWidget {
       button: true,
       selected: selected,
       label: '$_label caption position',
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 46,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? palette.ink : Colors.transparent,
-            border: Border.all(
-              color: selected ? palette.ink : palette.hairline,
+      child: Pressable(
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? palette.ink : Colors.transparent,
+              border: Border.all(
+                color: selected ? palette.ink : palette.hairline,
+              ),
+              borderRadius: BorderRadius.circular(2),
             ),
-            borderRadius: BorderRadius.circular(2),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                switch (alignment) {
-                  CaptionAlignment.left => Icons.format_align_left,
-                  CaptionAlignment.center => Icons.format_align_center,
-                  CaptionAlignment.right => Icons.format_align_right,
-                },
-                size: 15,
-                color: selected ? palette.paper : palette.ink,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                _label.toUpperCase(),
-                style: AppText.button.copyWith(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  switch (alignment) {
+                    CaptionAlignment.left => Icons.format_align_left,
+                    CaptionAlignment.center => Icons.format_align_center,
+                    CaptionAlignment.right => Icons.format_align_right,
+                  },
+                  size: 15,
                   color: selected ? palette.paper : palette.ink,
-                  fontSize: 11,
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 200),
+                  style: AppText.button.copyWith(
+                    color: selected ? palette.paper : palette.ink,
+                    fontSize: 11,
+                  ),
+                  child: Text(_label.toUpperCase()),
+                ),
+              ],
+            ),
           ),
         ),
       ),
