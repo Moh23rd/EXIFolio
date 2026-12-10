@@ -5,6 +5,7 @@ import '../frames/frame_caption.dart';
 import '../models/photo_exif.dart';
 import 'exif_service.dart';
 import 'image_decoding.dart';
+import 'image_format.dart';
 import 'place_lookup.dart';
 
 /// One imported photo, ready for the editor: a preview image, the metadata and
@@ -15,12 +16,16 @@ class PhotoSession {
     required this.preview,
     required this.exif,
     required this.caption,
+    required this.format,
   });
 
   final String path;
   final ui.Image preview;
   final PhotoExif exif;
   final FrameCaption caption;
+
+  /// The format of the file. The saved frame uses the same one.
+  final ImageFormat format;
 
   void dispose() => preview.dispose();
 }
@@ -46,6 +51,7 @@ class PhotoSessionLoader {
       preview: preview,
       exif: enriched,
       caption: FrameCaption.fromExif(enriched),
+      format: ImageFormat.fromBytes(bytes),
     );
   }
 }
