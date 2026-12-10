@@ -49,7 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('ExifFrame', style: AppText.wordmark),
-              const Spacer(flex: 2),
+              const Spacer(flex: 3),
               const Text(
                 'Put the story\nbehind the photo\nin the frame.',
                 style: AppText.display,
@@ -60,7 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 'date and place, then sets them in a paper frame you can post.',
                 style: AppText.body,
               ),
-              const Spacer(flex: 3),
+              const Spacer(flex: 2),
               PrimaryButton(
                 label: 'Choose a photo',
                 onPressed: _choosePhoto,
@@ -68,11 +68,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 busyLabel: 'Opening',
               ),
               const SizedBox(height: 16),
-              const Center(
-                child: Text(
-                  'JPG · PNG · HEIC     STAYS ON YOUR PHONE',
-                  style: AppText.label,
-                ),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('JPG · PNG · HEIC', style: AppText.label),
+                  Text('STAYS ON YOUR PHONE', style: AppText.label),
+                ],
               ),
             ],
           ),

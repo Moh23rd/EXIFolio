@@ -11,9 +11,16 @@ import '../widgets/metadata_table.dart';
 import '../widgets/primary_button.dart';
 
 class EditorScreen extends StatefulWidget {
-  const EditorScreen({super.key, required this.photoPath});
+  const EditorScreen({
+    super.key,
+    required this.photoPath,
+    this.loader = const PhotoSessionLoader(),
+  });
 
   final String photoPath;
+
+  /// Loads the photo. Replaced in render tests with a preloaded session.
+  final PhotoSessionLoader loader;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -34,7 +41,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   Future<void> _load() async {
     try {
-      final session = await const PhotoSessionLoader().load(widget.photoPath);
+      final session = await widget.loader.load(widget.photoPath);
       if (!mounted) {
         session.dispose();
         return;
@@ -120,28 +127,37 @@ class _EditorScreenState extends State<EditorScreen> {
         border: Border(bottom: BorderSide(color: AppColors.hairline)),
       ),
       padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back, size: 20),
-            color: AppColors.ink,
-            tooltip: 'Back',
-          ),
-          Expanded(
-            child: Center(
+      // A stack keeps the template name centred on the screen, not on the
+      // space left between the back button and the export action.
+      child: SizedBox(
+        height: 52,
+        child: Stack(
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: IconButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back, size: 20),
+                color: AppColors.ink,
+                tooltip: 'Back',
+              ),
+            ),
+            Center(
               child: Text(
                 _template.name.toUpperCase(),
                 style: AppText.label.copyWith(color: AppColors.ink),
               ),
             ),
-          ),
-          TextAction(
-            label: 'Export',
-            onPressed: _session == null ? null : _export,
-            busy: _exporting,
-          ),
-        ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextAction(
+                label: 'Export',
+                onPressed: _session == null ? null : _export,
+                busy: _exporting,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -184,7 +200,9 @@ class _EditorScreenState extends State<EditorScreen> {
           const SizedBox(height: 30),
           SectionHeader(
             label: 'Template',
-            trailing: '${frameTemplates.length} of ${frameTemplates.length}',
+            trailing: frameTemplates.length > 1
+                ? '${frameTemplates.length} styles'
+                : null,
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -226,7 +244,7 @@ class _EditorScreenState extends State<EditorScreen> {
           Center(
             child: Text(
               _lastExport == null
-                  ? 'PNG · FULL RESOLUTION · SAVED TO YOUR GALLERY'
+                  ? 'PNG · FULL RESOLUTION'
                   : 'LAST SAVE · ${_lastExport!.pixelLabel} PX',
               style: AppText.label,
               textAlign: TextAlign.center,
@@ -290,13 +308,29 @@ class _TemplateChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // A tiny frame: paper with a photo block on top.
               Container(
-                width: 12,
-                height: 16,
+                width: 14,
+                height: 18,
+                padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
                 decoration: BoxDecoration(
                   color: template.paper,
                   border: Border.all(
-                    color: selected ? AppColors.ink : AppColors.hairline,
+                    color: selected
+                        ? AppColors.surface.withValues(alpha: 0.45)
+                        : AppColors.hairline,
+                  ),
+                ),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 9,
+                    child: ColoredBox(
+                      color: AppColors.ink.withValues(
+                        alpha: selected ? 0.55 : 0.35,
+                      ),
+                    ),
                   ),
                 ),
               ),

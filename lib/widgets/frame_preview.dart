@@ -64,8 +64,8 @@ class _FramePreviewState extends State<FramePreview> {
       decoration: BoxDecoration(
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2A2620).withValues(alpha: 0.10),
-            blurRadius: 26,
+            color: const Color(0xFF2A2620).withValues(alpha: 0.14),
+            blurRadius: 32,
             offset: const Offset(0, 12),
           ),
           BoxShadow(

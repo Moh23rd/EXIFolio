@@ -27,12 +27,13 @@ class MetadataTable extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: 104,
+                  width: 116,
                   child: Text(
                     fields[index].label.toUpperCase(),
                     style: AppText.label,
                   ),
                 ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     fields[index].value ?? '—',
