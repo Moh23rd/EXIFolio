@@ -1,12 +1,13 @@
 import 'dart:typed_data';
 
-/// The image formats ExifFrame can write. A saved frame keeps the format of the
+/// The image formats Frames can write. A saved frame keeps the format of the
 /// photo it came from, so the file on the phone behaves as expected.
 enum ImageFormat {
   jpeg('JPEG', 'jpg', 'image/jpeg'),
   png('PNG', 'png', 'image/png'),
   webp('WebP', 'webp', 'image/webp'),
-  gif('GIF', 'gif', 'image/gif');
+  gif('GIF', 'gif', 'image/gif'),
+  heic('HEIC', 'heic', 'image/heic');
 
   const ImageFormat(this.label, this.extension, this.mimeType);
 
@@ -18,10 +19,22 @@ enum ImageFormat {
 
   final String mimeType;
 
+  /// Brands in a HEIF container. A camera writes one of these after `ftyp`.
+  static const _heifBrands = <String>[
+    'heic',
+    'heix',
+    'heim',
+    'heis',
+    'hevc',
+    'hevx',
+    'mif1',
+    'msf1',
+  ];
+
   /// Reads the format from the first bytes of a file.
   ///
-  /// A camera HEIC or an unknown file becomes JPEG: this app can decode those
-  /// photos but it has no encoder for them, and JPEG keeps the frame usable.
+  /// A HEIC keeps its format when the phone can encode HEIF. An unknown file
+  /// still becomes JPEG: the frame stays usable.
   static ImageFormat fromBytes(Uint8List bytes) {
     if (bytes.length >= 3 &&
         bytes[0] == 0xFF &&
@@ -45,6 +58,12 @@ enum ImageFormat {
     }
     if (_hasAscii(bytes, 0, 'GIF8')) {
       return gif;
+    }
+    if (_hasAscii(bytes, 4, 'ftyp')) {
+      final brand = String.fromCharCodes(
+        bytes.length >= 12 ? bytes.sublist(8, 12) : const [],
+      );
+      if (_heifBrands.contains(brand)) return heic;
     }
     return jpeg;
   }

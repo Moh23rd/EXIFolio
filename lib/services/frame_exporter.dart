@@ -9,6 +9,7 @@ import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_template.dart';
 import '../frames/photo_crop.dart';
+import 'heic_encoder.dart';
 import 'image_decoding.dart';
 import 'image_format.dart';
 
@@ -34,7 +35,8 @@ class ExportResult {
 ///
 /// The photo keeps its own resolution up to [maxLongEdge]; the frame is vector
 /// text and shapes, so the output stays sharp. The file is written in the same
-/// format as the photo, so a JPEG stays a JPEG and a PNG stays a PNG.
+/// format as the photo: JPEG stays JPEG, PNG stays PNG, WebP stays WebP, GIF
+/// stays GIF and HEIC stays HEIC when the phone can write one.
 class FrameExporter {
   const FrameExporter({this.maxLongEdge = 3600, this.jpegQuality = 92});
 
@@ -99,8 +101,45 @@ class FrameExporter {
       rendered.dispose();
       rendered = null;
 
+      final pixels = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      final raster = img.Image.fromBytes(
+        width: width,
+        height: height,
+        bytes: pixels.buffer,
+        bytesOffset: pixels.offsetInBytes,
+        numChannels: 4,
+        order: img.ChannelOrder.rgba,
+      );
+
+      if (format == ImageFormat.heic) {
+        final heic = await const HeicEncoder().encode(
+          pixels,
+          width,
+          height,
+          quality: jpegQuality,
+        );
+        if (heic != null) {
+          return ExportResult(
+            bytes: heic,
+            width: width,
+            height: height,
+            format: ImageFormat.heic,
+          );
+        }
+        // This phone cannot write HEIF. Save a JPEG and name it as one.
+        return ExportResult(
+          bytes: _encodeRaster(raster, ImageFormat.jpeg),
+          width: width,
+          height: height,
+          format: ImageFormat.jpeg,
+        );
+      }
+
       return ExportResult(
-        bytes: _encode(data, width, height, format),
+        bytes: _encodeRaster(raster, format),
         width: width,
         height: height,
         format: format,
@@ -113,15 +152,7 @@ class FrameExporter {
     }
   }
 
-  Uint8List _encode(ByteData pixels, int width, int height, ImageFormat format) {
-    final raster = img.Image.fromBytes(
-      width: width,
-      height: height,
-      bytes: pixels.buffer,
-      bytesOffset: pixels.offsetInBytes,
-      numChannels: 4,
-      order: img.ChannelOrder.rgba,
-    );
+  Uint8List _encodeRaster(img.Image raster, ImageFormat format) {
     return switch (format) {
       ImageFormat.png => img.encodePng(raster, level: 6),
       ImageFormat.jpeg => img.encodeJpg(
@@ -135,6 +166,9 @@ class FrameExporter {
         quality: 90,
       ),
       ImageFormat.gif => img.encodeGif(raster, singleFrame: true),
+      ImageFormat.heic => throw StateError(
+        'HEIC needs the phone encoder; it is handled before this call.',
+      ),
     };
   }
 }
