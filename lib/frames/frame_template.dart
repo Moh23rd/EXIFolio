@@ -4,7 +4,7 @@ import 'package:flutter/painting.dart';
 enum CaptionPlacement { belowPhoto, overlayBottom }
 
 /// Horizontal alignment of the caption lines.
-enum CaptionAlignment { left, center }
+enum CaptionAlignment { left, center, right }
 
 /// A frame design. All sizes are fractions of the frame width, so one template
 /// renders the same at preview size and at export size.
