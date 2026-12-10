@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_template.dart';
+import '../frames/photo_crop.dart';
 import 'image_decoding.dart';
 
 class ExportResult {
@@ -35,6 +36,9 @@ class FrameExporter {
     required String photoPath,
     required FrameTemplate template,
     required FrameCaption caption,
+    PhotoCrop crop = PhotoCrop.original,
+    CaptionAlignment? alignment,
+    ui.Color? paper,
   }) async {
     final bytes = await File(photoPath).readAsBytes();
     final photo = await decodeImageBytes(bytes, maxLongEdge: maxLongEdge);
@@ -42,12 +46,16 @@ class FrameExporter {
       template: template,
       caption: caption,
       photo: photo,
+      crop: crop,
+      alignment: alignment,
+      paper: paper,
     );
 
     ui.Image? rendered;
     ui.Picture? picture;
     try {
-      var scale = photo.width / composition.contentWidth;
+      final imageSize = ui.Size(photo.width.toDouble(), photo.height.toDouble());
+      var scale = crop.sourceRect(imageSize).width / composition.contentWidth;
       final longEdge = math.max(composition.size.width, composition.size.height);
       if (longEdge * scale > maxLongEdge) {
         scale = maxLongEdge / longEdge;

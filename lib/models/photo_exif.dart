@@ -86,9 +86,7 @@ class PhotoExif {
   /// `12 December 2026 · 16:42`.
   String? get captionDate {
     final date = dateTaken;
-    if (date == null) return null;
-    return '${date.day} ${_months[date.month - 1]} ${date.year} · '
-        '${_two(date.hour)}:${_two(date.minute)}';
+    return date == null ? null : formatExifDate(date);
   }
 
   /// Coordinates in a short form: `35.6812° N, 139.7671° E`.
@@ -131,8 +129,14 @@ class PhotoExif {
 
   static bool _has(String? value) => value != null && value.trim().isNotEmpty;
   static String? _orNull(String? value) => _has(value) ? value : null;
-  static String _two(int value) => value.toString().padLeft(2, '0');
 }
+
+/// `12 December 2026 · 16:42`, used by the caption and the details form.
+String formatExifDate(DateTime date) =>
+    '${date.day} ${_months[date.month - 1]} ${date.year} · '
+    '${_two(date.hour)}:${_two(date.minute)}';
+
+String _two(int value) => value.toString().padLeft(2, '0');
 
 const _months = <String>[
   'January',

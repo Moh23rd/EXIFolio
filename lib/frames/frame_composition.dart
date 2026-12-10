@@ -5,17 +5,22 @@ import 'package:flutter/painting.dart';
 
 import 'frame_caption.dart';
 import 'frame_template.dart';
+import 'photo_crop.dart';
 
 /// Lays out and paints one frame in a fixed coordinate space.
 ///
 /// The composition is built once at [referenceWidth] logical units. The preview
 /// scales that space down and the exporter scales it up, so both show exactly
-/// the same frame.
+/// the same frame. Template values can be changed per frame with [paper],
+/// [alignment] and [crop]; a null leaves the template value in place.
 class FrameComposition {
   FrameComposition({
     required this.template,
     required this.caption,
     required this.photo,
+    this.crop = PhotoCrop.original,
+    this.alignment,
+    this.paper,
     this.referenceWidth = 1000,
   }) {
     _layout();
@@ -24,6 +29,9 @@ class FrameComposition {
   final FrameTemplate template;
   final FrameCaption caption;
   final ui.Image photo;
+  final PhotoCrop crop;
+  final CaptionAlignment? alignment;
+  final Color? paper;
   final double referenceWidth;
 
   late final ui.Size size;
@@ -37,14 +45,34 @@ class FrameComposition {
   ui.Offset _detailOffset = ui.Offset.zero;
   ui.Offset _dateOffset = ui.Offset.zero;
 
+  Color get paperColor => paper ?? template.paper;
+
+  /// Dark paper gets light ink, so a custom frame colour stays readable.
+  Color get inkColor =>
+      paper == null ? template.ink : _readableInk(paperColor);
+
+  Color get inkMutedColor =>
+      paper == null ? template.inkMuted : _readableMuted(paperColor);
+
+  CaptionAlignment get captionAlignment => alignment ?? template.captionAlignment;
+
   /// Photo width inside the composition, in reference units.
   double get contentWidth => photoRect.width;
+
+  static Color _readableInk(Color paper) => paper.computeLuminance() < 0.45
+      ? const Color(0xFFF3ECE0)
+      : const Color(0xFF2A2620);
+
+  static Color _readableMuted(Color paper) => paper.computeLuminance() < 0.45
+      ? const Color(0xFFB6AB99)
+      : const Color(0xFF8B8375);
 
   void _layout() {
     final width = referenceWidth;
     final margin = width * template.pageMargin;
     final content = width - margin * 2;
-    final contentHeight = content * photo.height / photo.width;
+    final imageSize = ui.Size(photo.width.toDouble(), photo.height.toDouble());
+    final contentHeight = content / crop.aspectOf(imageSize);
     final isOverlay = template.captionPlacement == CaptionPlacement.overlayBottom;
     final innerPad = isOverlay ? width * 0.052 : 0.0;
     final textWidth = isOverlay ? content - innerPad * 2 : content;
@@ -88,11 +116,12 @@ class FrameComposition {
         headline,
         TextStyle(
           fontFamily: 'InstrumentSerif',
-          fontStyle:
-              template.headlineItalic ? ui.FontStyle.italic : ui.FontStyle.normal,
+          fontStyle: template.headlineItalic
+              ? ui.FontStyle.italic
+              : ui.FontStyle.normal,
           fontSize: width * template.headlineSize,
           height: 1.1,
-          color: template.ink,
+          color: inkColor,
         ),
         maxWidth,
         maxLines: 2,
@@ -108,7 +137,7 @@ class FrameComposition {
           fontSize: width * template.detailSize,
           letterSpacing: width * template.detailSize * template.detailTracking,
           height: 1.5,
-          color: template.ink,
+          color: inkColor,
           fontVariations: const [ui.FontVariation('wght', 500)],
         ),
         maxWidth,
@@ -125,7 +154,7 @@ class FrameComposition {
           fontSize: width * template.dateSize,
           letterSpacing: width * template.dateSize * template.dateTracking,
           height: 1.5,
-          color: template.inkMuted,
+          color: inkMutedColor,
           fontVariations: const [ui.FontVariation('wght', 450)],
         ),
         maxWidth,
@@ -142,9 +171,11 @@ class FrameComposition {
   }) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
-      textAlign: template.captionAlignment == CaptionAlignment.center
-          ? ui.TextAlign.center
-          : ui.TextAlign.left,
+      textAlign: switch (captionAlignment) {
+        CaptionAlignment.center => ui.TextAlign.center,
+        CaptionAlignment.right => ui.TextAlign.right,
+        CaptionAlignment.left => ui.TextAlign.left,
+      },
       textDirection: ui.TextDirection.ltr,
       maxLines: maxLines,
       ellipsis: '…',
@@ -162,10 +193,11 @@ class FrameComposition {
   ) {
     var y = top;
 
-    double alignedX(double painterWidth) =>
-        template.captionAlignment == CaptionAlignment.center
-            ? left + math.max(0, (textWidth - painterWidth) / 2)
-            : left;
+    double alignedX(double painterWidth) => switch (captionAlignment) {
+      CaptionAlignment.center => left + math.max(0, (textWidth - painterWidth) / 2),
+      CaptionAlignment.right => left + math.max(0, textWidth - painterWidth),
+      CaptionAlignment.left => left,
+    };
 
     final headline = _headline;
     if (headline != null) {
@@ -186,16 +218,19 @@ class FrameComposition {
   }
 
   void paint(ui.Canvas canvas) {
-    canvas.drawRect(ui.Offset.zero & size, ui.Paint()..color = template.paper);
+    canvas.drawRect(ui.Offset.zero & size, ui.Paint()..color = paperColor);
 
     final radius = referenceWidth * template.photoRadius;
+    final source = crop.sourceRect(
+      ui.Size(photo.width.toDouble(), photo.height.toDouble()),
+    );
     canvas.save();
     canvas.clipRRect(
       ui.RRect.fromRectAndRadius(photoRect, ui.Radius.circular(radius)),
     );
     canvas.drawImageRect(
       photo,
-      ui.Rect.fromLTWH(0, 0, photo.width.toDouble(), photo.height.toDouble()),
+      source,
       photoRect,
       ui.Paint()
         ..filterQuality = ui.FilterQuality.high
@@ -207,7 +242,7 @@ class FrameComposition {
     if (panel != null) {
       canvas.drawRect(
         panel,
-        ui.Paint()..color = template.paper.withValues(alpha: 0.9),
+        ui.Paint()..color = paperColor.withValues(alpha: 0.9),
       );
     }
 
