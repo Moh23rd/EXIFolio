@@ -146,7 +146,8 @@ class _EditorScreenState extends State<EditorScreen> {
       );
       await Gal.putImageBytes(
         result.bytes,
-        name: 'exifframe_${DateTime.now().millisecondsSinceEpoch}',
+        name:
+            'exifframe_${DateTime.now().millisecondsSinceEpoch}.${result.format.extension}',
       );
       if (!mounted) return;
       setState(() => _lastExport = result);
@@ -154,7 +155,9 @@ class _EditorScreenState extends State<EditorScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Saved to Photos · ${result.pixelLabel} px'),
+            content: Text(
+              'Saved to Photos · ${result.format.label} ${result.pixelLabel}',
+            ),
             action: SnackBarAction(
               label: 'OPEN',
               onPressed: () => Gal.open(),
@@ -339,8 +342,9 @@ class _EditorScreenState extends State<EditorScreen> {
           Center(
             child: Text(
               _lastExport == null
-                  ? 'PNG · FULL RESOLUTION'
-                  : 'LAST SAVE · ${_lastExport!.pixelLabel} PX',
+                  ? '${session.format.label} · FULL RESOLUTION'
+                  : 'LAST SAVE · ${_lastExport!.format.label} '
+                        '${_lastExport!.pixelLabel}',
               style: AppText.label.copyWith(color: palette.inkSoft),
               textAlign: TextAlign.center,
             ),

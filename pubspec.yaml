@@ -13,6 +13,7 @@ dependencies:
   exif_reader: 4.2.0
   gal: 3.0.1
   geocoding: 5.1.0
+  image: 4.13.1
   image_picker: 1.2.4
   shared_preferences: 2.5.6
 
