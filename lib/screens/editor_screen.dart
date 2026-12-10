@@ -1,14 +1,24 @@
+import 'dart:ui' as ui;
+
 import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../frames/frame_caption.dart';
 import '../frames/frame_template.dart';
+import '../frames/photo_crop.dart';
 import '../frames/templates.dart';
+import '../models/photo_exif.dart';
 import '../services/frame_exporter.dart';
 import '../services/photo_session.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/frame_preview.dart';
 import '../widgets/metadata_table.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/screen_bar.dart';
+import 'crop_screen.dart';
+import 'frame_color_screen.dart';
+import 'metadata_edit_screen.dart';
 
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
@@ -28,10 +38,18 @@ class EditorScreen extends StatefulWidget {
 
 class _EditorScreenState extends State<EditorScreen> {
   PhotoSession? _session;
+  PhotoExif? _exif;
+  PhotoExif? _originalExif;
   String? _error;
   bool _exporting = false;
   ExportResult? _lastExport;
+
   FrameTemplate _template = paperTemplate;
+  CaptionAlignment? _alignment;
+  Color? _paper;
+  PhotoCrop _crop = PhotoCrop.original;
+
+  FrameCaption get _caption => FrameCaption.fromExif(_exif ?? PhotoExif.empty);
 
   @override
   void initState() {
@@ -46,7 +64,11 @@ class _EditorScreenState extends State<EditorScreen> {
         session.dispose();
         return;
       }
-      setState(() => _session = session);
+      setState(() {
+        _session = session;
+        _exif = session.exif;
+        _originalExif = session.exif;
+      });
     } on Object catch (error) {
       if (mounted) {
         setState(() => _error = 'This photo could not be opened.\n$error');
@@ -60,6 +82,55 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
+  Future<void> _openCrop() async {
+    final session = _session;
+    if (session == null) return;
+    final result = await Navigator.of(context).push<PhotoCrop>(
+      MaterialPageRoute(
+        builder: (context) => CropScreen(
+          photo: session.preview,
+          caption: _caption,
+          template: _template,
+          crop: _crop,
+          alignment: _alignment,
+          paper: _paper,
+        ),
+      ),
+    );
+    if (result != null && mounted) setState(() => _crop = result);
+  }
+
+  Future<void> _openColor() async {
+    final session = _session;
+    if (session == null) return;
+    final result = await Navigator.of(context).push<FrameColorResult>(
+      MaterialPageRoute(
+        builder: (context) => FrameColorScreen(
+          photo: session.preview,
+          caption: _caption,
+          template: _template,
+          crop: _crop,
+          alignment: _alignment,
+          paper: _paper,
+        ),
+      ),
+    );
+    if (result != null && mounted) setState(() => _paper = result.color);
+  }
+
+  Future<void> _openDetails() async {
+    final exif = _exif;
+    final original = _originalExif;
+    if (exif == null || original == null) return;
+    final result = await Navigator.of(context).push<PhotoExif>(
+      MaterialPageRoute(
+        builder: (context) =>
+            MetadataEditScreen(exif: exif, original: original),
+      ),
+    );
+    if (result != null && mounted) setState(() => _exif = result);
+  }
+
   Future<void> _export() async {
     final session = _session;
     if (session == null || _exporting) return;
@@ -68,7 +139,10 @@ class _EditorScreenState extends State<EditorScreen> {
       final result = await const FrameExporter().export(
         photoPath: session.path,
         template: _template,
-        caption: session.caption,
+        caption: _caption,
+        crop: _crop,
+        alignment: _alignment,
+        paper: _paper,
       );
       await Gal.putImageBytes(
         result.bytes,
@@ -113,49 +187,15 @@ class _EditorScreenState extends State<EditorScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _bar(),
-            Expanded(child: _content()),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _bar() {
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.hairline)),
-      ),
-      padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
-      // A stack keeps the template name centred on the screen, not on the
-      // space left between the back button and the export action.
-      child: SizedBox(
-        height: 52,
-        child: Stack(
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, size: 20),
-                color: AppColors.ink,
-                tooltip: 'Back',
-              ),
-            ),
-            Center(
-              child: Text(
-                _template.name.toUpperCase(),
-                style: AppText.label.copyWith(color: AppColors.ink),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextAction(
+            ScreenBar(
+              title: _template.name,
+              trailing: TextAction(
                 label: 'Export',
                 onPressed: _session == null ? null : _export,
                 busy: _exporting,
               ),
             ),
+            Expanded(child: _content()),
           ],
         ),
       ),
@@ -186,7 +226,8 @@ class _EditorScreenState extends State<EditorScreen> {
       );
     }
 
-    final exif = session.exif;
+    final exif = _exif ?? PhotoExif.empty;
+    final palette = context.palette;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 34),
       child: Column(
@@ -194,27 +235,81 @@ class _EditorScreenState extends State<EditorScreen> {
         children: [
           FramePreview(
             photo: session.preview,
-            caption: session.caption,
+            caption: _caption,
             template: _template,
+            crop: _crop,
+            alignment: _alignment,
+            paper: _paper,
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: ActionTile(
+                  icon: Icons.crop,
+                  label: 'Crop',
+                  onPressed: _openCrop,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ActionTile(
+                  icon: Icons.palette_outlined,
+                  label: 'Colour',
+                  swatch: _paper ?? _template.paper,
+                  onPressed: _openColor,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ActionTile(
+                  icon: Icons.edit_outlined,
+                  label: 'Details',
+                  onPressed: _openDetails,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 30),
-          SectionHeader(
-            label: 'Template',
-            trailing: frameTemplates.length > 1
-                ? '${frameTemplates.length} styles'
-                : null,
-          ),
+          SectionHeader(label: 'Template'),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final template in frameTemplates)
-                _TemplateChip(
+          SizedBox(
+            height: 186,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: frameTemplates.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final template = frameTemplates[index];
+                return _TemplateCard(
                   template: template,
+                  photo: session.preview,
+                  caption: _caption,
+                  crop: _crop,
+                  alignment: _alignment,
+                  paper: _paper,
                   selected: template.id == _template.id,
                   onTap: () => setState(() => _template = template),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 30),
+          SectionHeader(label: 'Caption position'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final option in CaptionAlignment.values) ...[
+                if (option != CaptionAlignment.left) const SizedBox(width: 8),
+                Expanded(
+                  child: _AlignmentOption(
+                    alignment: option,
+                    selected: (_alignment ?? _template.captionAlignment) ==
+                        option,
+                    onTap: () => setState(() => _alignment = option),
+                  ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 30),
@@ -227,10 +322,10 @@ class _EditorScreenState extends State<EditorScreen> {
           MetadataTable(exif: exif),
           if (!exif.hasMetadata) ...[
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'This file has no EXIF block. Some apps and chat apps remove it '
               'when they send a photo. Try the original file from the camera.',
-              style: AppText.body,
+              style: AppText.body.copyWith(color: palette.inkSoft),
             ),
           ],
           const SizedBox(height: 30),
@@ -246,7 +341,7 @@ class _EditorScreenState extends State<EditorScreen> {
               _lastExport == null
                   ? 'PNG · FULL RESOLUTION'
                   : 'LAST SAVE · ${_lastExport!.pixelLabel} PX',
-              style: AppText.label,
+              style: AppText.label.copyWith(color: palette.inkSoft),
               textAlign: TextAlign.center,
             ),
           ),
@@ -260,15 +355,16 @@ class _EditorScreenState extends State<EditorScreen> {
     required String body,
     required Widget action,
   }) {
+    final palette = context.palette;
     return Padding(
       padding: const EdgeInsets.all(32),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: AppText.title),
+          Text(title, style: AppText.title.copyWith(color: palette.ink)),
           const SizedBox(height: 12),
-          Text(body, style: AppText.body),
+          Text(body, style: AppText.body.copyWith(color: palette.inkSoft)),
           const SizedBox(height: 20),
           action,
         ],
@@ -277,68 +373,130 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 }
 
-class _TemplateChip extends StatelessWidget {
-  const _TemplateChip({
+/// A mini frame with the user's own photo, so the template choice is a picture
+/// and not a word.
+class _TemplateCard extends StatelessWidget {
+  const _TemplateCard({
     required this.template,
+    required this.photo,
+    required this.caption,
+    required this.crop,
     required this.selected,
     required this.onTap,
+    this.alignment,
+    this.paper,
   });
 
   final FrameTemplate template;
+  final ui.Image photo;
+  final FrameCaption caption;
+  final PhotoCrop crop;
+  final CaptionAlignment? alignment;
+  final Color? paper;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Semantics(
       button: true,
       selected: selected,
       label: '${template.name} template',
       child: GestureDetector(
         onTap: onTap,
+        child: SizedBox(
+          width: 116,
+          child: Column(
+            children: [
+              Expanded(
+                child: Center(
+                  child: FramePreview(
+                    photo: photo,
+                    caption: caption,
+                    template: template,
+                    crop: crop,
+                    alignment: alignment,
+                    paper: paper,
+                    shadow: false,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                height: 2,
+                width: 26,
+                color: selected ? palette.ink : Colors.transparent,
+              ),
+              const SizedBox(height: 7),
+              Text(
+                template.name.toUpperCase(),
+                style: AppText.label.copyWith(
+                  color: selected ? palette.ink : palette.inkSoft,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AlignmentOption extends StatelessWidget {
+  const _AlignmentOption({
+    required this.alignment,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final CaptionAlignment alignment;
+  final bool selected;
+  final VoidCallback onTap;
+
+  String get _label => switch (alignment) {
+    CaptionAlignment.left => 'Left',
+    CaptionAlignment.center => 'Centre',
+    CaptionAlignment.right => 'Right',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$_label caption position',
+      child: GestureDetector(
+        onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          height: 46,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? AppColors.ink : Colors.transparent,
+            color: selected ? palette.ink : Colors.transparent,
             border: Border.all(
-              color: selected ? AppColors.ink : AppColors.hairline,
+              color: selected ? palette.ink : palette.hairline,
             ),
             borderRadius: BorderRadius.circular(2),
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // A tiny frame: paper with a photo block on top.
-              Container(
-                width: 14,
-                height: 18,
-                padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
-                decoration: BoxDecoration(
-                  color: template.paper,
-                  border: Border.all(
-                    color: selected
-                        ? AppColors.surface.withValues(alpha: 0.45)
-                        : AppColors.hairline,
-                  ),
-                ),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 9,
-                    child: ColoredBox(
-                      color: AppColors.ink.withValues(
-                        alpha: selected ? 0.55 : 0.35,
-                      ),
-                    ),
-                  ),
-                ),
+              Icon(
+                switch (alignment) {
+                  CaptionAlignment.left => Icons.format_align_left,
+                  CaptionAlignment.center => Icons.format_align_center,
+                  CaptionAlignment.right => Icons.format_align_right,
+                },
+                size: 15,
+                color: selected ? palette.paper : palette.ink,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Text(
-                template.name.toUpperCase(),
+                _label.toUpperCase(),
                 style: AppText.button.copyWith(
-                  color: selected ? AppColors.surface : AppColors.ink,
+                  color: selected ? palette.paper : palette.ink,
+                  fontSize: 11,
                 ),
               ),
             ],
