@@ -1,6 +1,5 @@
 package app.exifframe
 
-import android.annotation.TargetApi
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
@@ -43,7 +42,9 @@ class MainActivity : FlutterActivity() {
 
     /// Writes a HEIC file with the media stack of the phone. A phone without a
     /// HEIF encoder returns null, and the app then saves a JPEG.
-    @TargetApi(Build.VERSION_CODES.R)
+    ///
+    /// The format is looked up by name, so the app compiles on every SDK and
+    /// uses HEIF only where the phone has it.
     private fun encodeHeic(
         rgba: ByteArray,
         width: Int,
@@ -51,6 +52,11 @@ class MainActivity : FlutterActivity() {
         quality: Int,
     ): ByteArray? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val format = try {
+            Bitmap.CompressFormat.valueOf("HEIF")
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
         val pixels = IntArray(width * height)
         for (index in pixels.indices) {
             val offset = index * 4
@@ -64,7 +70,7 @@ class MainActivity : FlutterActivity() {
         try {
             bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
             val stream = ByteArrayOutputStream()
-            val written = bitmap.compress(Bitmap.CompressFormat.HEIF, quality, stream)
+            val written = bitmap.compress(format, quality, stream)
             return if (written) stream.toByteArray() else null
         } finally {
             bitmap.recycle()
