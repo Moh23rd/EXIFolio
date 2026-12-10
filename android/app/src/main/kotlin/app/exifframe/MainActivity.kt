@@ -1,5 +1,77 @@
 package app.exifframe
 
+import android.annotation.TargetApi
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method != "encodeHeic") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val width = call.argument<Int>("width") ?: 0
+                val height = call.argument<Int>("height") ?: 0
+                val quality = call.argument<Int>("quality") ?: 90
+                val rgba = call.argument<ByteArray>("rgba")
+                if (width <= 0 || height <= 0 || rgba == null ||
+                    rgba.size < width * height * 4
+                ) {
+                    result.error("bad_args", "The frame pixels are missing.", null)
+                    return@setMethodCallHandler
+                }
+                val main = Handler(Looper.getMainLooper())
+                Thread {
+                    val bytes = try {
+                        encodeHeic(rgba, width, height, quality)
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    main.post { result.success(bytes) }
+                }.start()
+            }
+    }
+
+    /// Writes a HEIC file with the media stack of the phone. A phone without a
+    /// HEIF encoder returns null, and the app then saves a JPEG.
+    @TargetApi(Build.VERSION_CODES.R)
+    private fun encodeHeic(
+        rgba: ByteArray,
+        width: Int,
+        height: Int,
+        quality: Int,
+    ): ByteArray? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val pixels = IntArray(width * height)
+        for (index in pixels.indices) {
+            val offset = index * 4
+            val red = rgba[offset].toInt() and 0xFF
+            val green = rgba[offset + 1].toInt() and 0xFF
+            val blue = rgba[offset + 2].toInt() and 0xFF
+            val alpha = rgba[offset + 3].toInt() and 0xFF
+            pixels[index] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+        }
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+            val stream = ByteArrayOutputStream()
+            val written = bitmap.compress(Bitmap.CompressFormat.HEIF, quality, stream)
+            return if (written) stream.toByteArray() else null
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private companion object {
+        const val CHANNEL = "app.exifframe/heif"
+    }
+}
