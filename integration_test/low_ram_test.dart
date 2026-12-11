@@ -9,17 +9,17 @@
 // /sdcard/Android/data/app.exifframe/files/ before the test. The test needs a
 // device:
 //
-//   flutter drive --driver=test_driver/integration_test.dart \
-//     --target=integration_test/low_ram_test.dart --profile \
+//   flutter test integration_test/low_ram_test.dart -d <device> \
 //     --dart-define=PHOTO=/storage/emulated/0/Android/data/app.exifframe/files/photo12mp.jpg
 //
-// The Android workflow runs this on a 2 GB emulator.
+// The Android low RAM workflow runs this on a 2 GB emulator.
 
 import 'dart:io';
 
 import 'package:exifframe/screens/editor_screen.dart';
 import 'package:exifframe/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,7 +34,16 @@ void main() {
 
   testWidgets('12 MP photo: editor, blur and export on low RAM', (tester) async {
     final report = StringBuffer();
-    final photo = File(_photoPath);
+    final provided = File(_photoPath);
+    final photo = provided.existsSync()
+        ? provided
+        : File('${Directory.systemTemp.path}/photo12mp.jpg');
+    if (photo.existsSync()) {
+      report.writeln('photo_source=provided');
+    } else {
+      _writePhoto(photo);
+      report.writeln('photo_source=generated_in_test');
+    }
 
     void record(String stage) {
       final rss = _procKb('/proc/self/status', 'VmRSS');
@@ -52,21 +61,13 @@ void main() {
       report.writeln(
         'total_ram_kb=${_procKb('/proc/meminfo', 'MemTotal')}',
       );
-      report.writeln('photo=$_photoPath exists=${photo.existsSync()}');
-      if (photo.existsSync()) {
-        report.writeln('photo_bytes=${photo.lengthSync()}');
-      }
-      expect(
-        photo.existsSync(),
-        isTrue,
-        reason: 'The 12 MP photo is missing at $_photoPath',
-      );
+      report.writeln('photo=${photo.path} bytes=${photo.lengthSync()}');
 
       await tester.pumpWidget(
         MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(Brightness.light),
-          home: EditorScreen(photoPath: _photoPath),
+          home: EditorScreen(photoPath: photo.path),
         ),
       );
 
@@ -121,6 +122,34 @@ Future<void> _waitFor(
     if (finder.evaluate().isNotEmpty) return;
   }
   throw TestFailure('Timed out after ${seconds}s waiting for $label.');
+}
+
+/// Writes a 12 MP JPEG when the host did not push one. This is a fallback so
+/// the test still runs; the report says when it is used.
+void _writePhoto(File file) {
+  const width = 4000;
+  const height = 3000;
+  final image = img.Image(width: width, height: height);
+  final bands = <img.Color>[
+    img.ColorRgb8(214, 138, 58),
+    img.ColorRgb8(28, 82, 132),
+    img.ColorRgb8(60, 124, 64),
+    img.ColorRgb8(176, 52, 44),
+  ];
+  final bandWidth = width ~/ bands.length;
+  for (var i = 0; i < bands.length; i++) {
+    img.fillRect(
+      image,
+      x1: i * bandWidth,
+      y1: 0,
+      x2: i == bands.length - 1 ? width - 1 : (i + 1) * bandWidth - 1,
+      y2: height - 1,
+      color: bands[i],
+    );
+  }
+  file
+    ..parent.createSync(recursive: true)
+    ..writeAsBytesSync(img.encodeJpg(image, quality: 92));
 }
 
 /// Reads one value in kB from /proc. A missing value is 0.
