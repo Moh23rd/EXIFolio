@@ -20,6 +20,7 @@ class AnimatedFramePreview extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.blurPhoto,
     this.alignment,
     this.paper,
     this.aspect,
@@ -29,6 +30,7 @@ class AnimatedFramePreview extends StatefulWidget {
   });
 
   final ui.Image photo;
+  final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
   final CaptionAlignment? alignment;
@@ -120,6 +122,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
         final t = widget.curve.transform(_controller.value);
         return FramePreview(
           photo: widget.photo,
+          blurPhoto: widget.blurPhoto,
           caption: widget.caption,
           template: widget.template,
           alignment: widget.alignment,

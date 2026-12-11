@@ -1,7 +1,7 @@
 name: exifframe
 description: "Frames - a paper photo frame for Android, set with the photo's EXIF details."
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ^3.14.2
@@ -15,6 +15,7 @@ dependencies:
   geocoding: 5.1.0
   image: 4.13.1
   image_picker: 1.2.4
+  random_access_source: 4.5.1
   shared_preferences: 2.5.6
 
 dev_dependencies:

@@ -22,8 +22,10 @@ Everything runs on the phone. There is no account, no server and no ad.
 - **Aspect ratio**: Auto, 1:1, 4:5, 3:2 or 9:16. The whole photo stays
   visible, and the frame grows around it. The extra space uses the paper colour
   or the blur.
-- **A preview that stays put**: the frame is pinned above the controls in
-  portrait and sits beside them in landscape, so every change is visible.
+- **A large preview that stays put**: the frame is pinned above the controls
+  in portrait and sits beside them in landscape. It takes nearly half of the
+  screen, and a tap (or **Open full preview**) shows it on a dark page where
+  you can pinch to zoom in on every line.
 - **Caption position**: left, centre or right on the standard layouts.
 - **Editable details**: every word in the frame, including the place and the
   GPS coordinates. Tap **Details** in the editor.
@@ -40,7 +42,11 @@ Everything runs on the phone. There is no account, no server and no ad.
    The run starts on every push to `main`, or after **Run workflow**.
 3. In the **Artifacts** box, download **exifframe-release-apk**.
    The download is a `.zip` file.
-4. Unzip it. The APK inside is `app-release.apk`.
+4. Unzip it. On almost every phone, install
+   `app-arm64-v8a-release.apk`. A 32-bit phone needs
+   `app-armeabi-v7a-release.apk`. The x86_64 file is for emulators only.
+   Each APK holds one processor type, so it is much smaller than one APK for
+   every phone.
 
 ## Install it on an Android phone
 
@@ -92,9 +98,11 @@ lib/
     image_decoding.dart   size-limited, upright decoding
     image_format.dart     the format read from the file header
     frame_exporter.dart   full-size render, in the source format
+    blur_backdrop.dart    the small, smooth blur paper
     heic_encoder.dart     HEIC through the phone encoder
     photo_importer.dart   Android photo picker
     photo_session.dart    one imported photo, ready for the editor
+    temp_storage.dart     removes the picker copies from the app cache
   settings/               the saved theme choice
   screens/                home, editor, settings, details, colour, aspect
   widgets/                frame preview, bars, buttons, routes
@@ -107,8 +115,23 @@ android/app/src/main/
 
 The preview and the export use the same `FrameComposition`, so what you see is
 what you get, including the colour, the blur, the aspect ratio and the caption
-position. The export draws at up to 3600 px on the long edge, with vector type,
+position. The export draws at up to 2400 px on the long edge, with vector type,
 and writes the file in the format of the source photo.
+
+### Memory and storage
+
+- The photo is decoded from its file, not from a copy held in memory. The
+  metadata is read in small pieces at the offsets the file names.
+- The preview is 1600 px. The blur paper is one shared 160 px blurred copy,
+  which takes about 100 KB and one draw. The old border drew the photo 25 times
+  on every paint.
+- The export is 2400 px, and it refuses to save a frame that came out as a
+  single blank white page.
+- The photo picker copies a chosen photo into the app cache. The editor deletes
+  that copy when it closes, and a start-up sweep removes older copies left by a
+  crash.
+- The release build makes one small APK per processor type, not one large APK
+  for all of them.
 
 The release APK is signed with the Frames release key. The key and its
 passwords are not in the source; the CI reads them from the repository secrets.

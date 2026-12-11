@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -9,6 +8,7 @@ import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
+import 'blur_backdrop.dart';
 import 'heic_encoder.dart';
 import 'image_decoding.dart';
 import 'image_format.dart';
@@ -29,6 +29,12 @@ class ExportResult {
   final ImageFormat format;
 
   String get pixelLabel => '$width × $height';
+
+  String get sizeLabel {
+    final length = bytes.length;
+    if (length < 1024 * 1024) return '${(length / 1024).round()} KB';
+    return '${(length / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
 }
 
 /// Renders a frame at full size and returns the image bytes.
@@ -38,8 +44,11 @@ class ExportResult {
 /// format as the photo: JPEG stays JPEG, PNG stays PNG, WebP stays WebP, GIF
 /// stays GIF and HEIC stays HEIC when the phone can write one.
 class FrameExporter {
-  const FrameExporter({this.maxLongEdge = 3600, this.jpegQuality = 92});
+  const FrameExporter({this.maxLongEdge = 2400, this.jpegQuality = 92});
 
+  /// The long edge of a saved frame. 2400 px keeps a 4:5 frame at 1920 × 2400,
+  /// which is sharp for sharing and print, and holds the peak memory of a low
+  /// end phone far below the old 3600 px render.
   final int maxLongEdge;
   final int jpegQuality;
 
@@ -51,23 +60,42 @@ class FrameExporter {
     FramePaper? paper,
     double? aspect,
   }) async {
-    final bytes = await File(photoPath).readAsBytes();
-    final format = ImageFormat.fromBytes(bytes);
-    final photo = await decodeImageBytes(bytes, maxLongEdge: maxLongEdge);
-    final composition = FrameComposition(
-      template: template,
-      caption: caption,
-      photo: photo,
-      alignment: alignment,
-      paper: paper,
-      aspect: aspect,
-    );
+    // Read the format from the header and decode from the file. The source
+    // file is never loaded into the Dart heap.
+    final format = await ImageFormat.fromFile(photoPath);
+    final photo = await decodeImageFile(photoPath, maxLongEdge: maxLongEdge);
 
+    final usesBlur = (paper ?? template.defaultPaper)?.blur ?? false;
+    ui.Image? backdrop;
+    FrameComposition? composition;
     ui.Image? rendered;
     ui.Picture? picture;
+
     try {
+      if (usesBlur) {
+        try {
+          backdrop = await makeBlurBackdrop(photo);
+        } on Object {
+          // The composer then uses its filter fallback.
+          backdrop = null;
+        }
+      }
+
+      composition = FrameComposition(
+        template: template,
+        caption: caption,
+        photo: photo,
+        blurPhoto: backdrop,
+        alignment: alignment,
+        paper: paper,
+        aspect: aspect,
+      );
+
       var scale = photo.width / composition.contentWidth;
-      final longEdge = math.max(composition.size.width, composition.size.height);
+      final longEdge = math.max(
+        composition.size.width,
+        composition.size.height,
+      );
       if (longEdge * scale > maxLongEdge) {
         scale = maxLongEdge / longEdge;
       }
@@ -96,14 +124,19 @@ class FrameExporter {
         throw StateError('The renderer did not return image data.');
       }
 
-      // Release the frame before the encoder needs its own copy of the pixels.
-      rendered.dispose();
-      rendered = null;
-
       final pixels = data.buffer.asUint8List(
         data.offsetInBytes,
         data.lengthInBytes,
       );
+
+      // Never hand a blank page to the gallery. This is the last check before
+      // the bytes are encoded.
+      _ensureNotBlank(pixels, width, height);
+
+      // Release the frame before the encoder needs its own copy of the pixels.
+      rendered.dispose();
+      rendered = null;
+
       final raster = img.Image.fromBytes(
         width: width,
         height: height,
@@ -146,8 +179,39 @@ class FrameExporter {
     } finally {
       rendered?.dispose();
       picture?.dispose();
-      composition.dispose();
+      composition?.dispose();
+      backdrop?.dispose();
       photo.dispose();
+    }
+  }
+
+  /// A frame that is a single white page means the renderer drew nothing. Stop
+  /// here, with a message, instead of saving a white file.
+  static void _ensureNotBlank(Uint8List rgba, int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    final stepX = math.max(1, width ~/ 120);
+    final stepY = math.max(1, height ~/ 120);
+    var white = 0;
+    var total = 0;
+    var minLuma = 255;
+    var maxLuma = 0;
+    for (var y = 0; y < height; y += stepY) {
+      for (var x = 0; x < width; x += stepX) {
+        final index = (y * width + x) * 4;
+        final r = rgba[index];
+        final g = rgba[index + 1];
+        final b = rgba[index + 2];
+        final luma = (r * 299 + g * 587 + b * 114) ~/ 1000;
+        if (luma < minLuma) minLuma = luma;
+        if (luma > maxLuma) maxLuma = luma;
+        if (r >= 245 && g >= 245 && b >= 245) white++;
+        total++;
+      }
+    }
+    if (total > 0 && white / total > 0.995 && maxLuma - minLuma < 8) {
+      throw StateError(
+        'The frame came out as an empty white page. Please try again.',
+      );
     }
   }
 
@@ -159,11 +223,7 @@ class FrameExporter {
         quality: jpegQuality,
         chroma: img.JpegChroma.yuv420,
       ),
-      ImageFormat.webp => img.encodeWebP(
-        raster,
-        lossless: false,
-        quality: 90,
-      ),
+      ImageFormat.webp => img.encodeWebP(raster, lossless: false, quality: 90),
       ImageFormat.gif => img.encodeGif(raster, singleFrame: true),
       ImageFormat.heic => throw StateError(
         'HEIC needs the phone encoder; it is handled before this call.',

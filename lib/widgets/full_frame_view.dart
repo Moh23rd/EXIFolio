@@ -1,0 +1,101 @@
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../frames/frame_caption.dart';
+import '../frames/frame_paper.dart';
+import '../frames/frame_template.dart';
+import 'frame_preview.dart';
+
+/// The frame on a dark page, large enough to read every detail.
+///
+/// Pinch to zoom in on the caption, the settings line or the paper edge. The
+/// frame is the same painter as the editor and the saved file, so nothing
+/// changes between the small preview and this view.
+class FullFrameScreen extends StatelessWidget {
+  const FullFrameScreen({
+    super.key,
+    required this.photo,
+    required this.caption,
+    required this.template,
+    this.blurPhoto,
+    this.alignment,
+    this.paper,
+    this.aspect,
+  });
+
+  final ui.Image photo;
+  final ui.Image? blurPhoto;
+  final FrameCaption caption;
+  final FrameTemplate template;
+  final CaptionAlignment? alignment;
+  final FramePaper? paper;
+  final double? aspect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF141210),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                minScale: 1,
+                maxScale: 6,
+                boundaryMargin: const EdgeInsets.all(72),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 58, 16, 46),
+                  child: Center(
+                    child: FramePreview(
+                      photo: photo,
+                      blurPhoto: blurPhoto,
+                      caption: caption,
+                      template: template,
+                      alignment: alignment,
+                      paper: paper,
+                      aspect: aspect,
+                      shadow: false,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 2,
+              right: 2,
+              child: Material(
+                color: const Color(0x66000000),
+                shape: const CircleBorder(),
+                child: IconButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.close, size: 20),
+                  color: const Color(0xFFF7F2E8),
+                  tooltip: 'Close preview',
+                ),
+              ),
+            ),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 12,
+              child: IgnorePointer(
+                child: Text(
+                  'PINCH TO ZOOM',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0x99F7F2E8),
+                    fontFamily: 'InstrumentSans',
+                    fontSize: 9,
+                    letterSpacing: 1.8,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

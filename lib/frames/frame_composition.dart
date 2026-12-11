@@ -18,6 +18,7 @@ class FrameComposition {
     required this.template,
     required this.caption,
     required this.photo,
+    this.blurPhoto,
     this.alignment,
     this.paper,
     this.aspect,
@@ -29,6 +30,12 @@ class FrameComposition {
   final FrameTemplate template;
   final FrameCaption caption;
   final ui.Image photo;
+
+  /// A small, already blurred copy of [photo] for the blur paper. The editor
+  /// makes one per photo and shares it, so the border costs one draw, not a
+  /// filter on every paint. A null value uses a soft filter as a fallback.
+  final ui.Image? blurPhoto;
+
   final CaptionAlignment? alignment;
 
   /// The frame paper: the template colour, a chosen colour, or a blurred copy
@@ -626,76 +633,80 @@ class FrameComposition {
   ui.Rect get _sourceRect =>
       ui.Rect.fromLTWH(0, 0, photo.width.toDouble(), photo.height.toDouble());
 
-  /// A soft copy of the photo, cropped to cover the page.
+  /// The soft photo paper, cropped to cover the page.
   ///
-  /// The blur comes from 25 normal image draws with a Gaussian weight. A GPU
-  /// image filter leaves a white page on some phone renderers, so the border
-  /// uses no image filter. Each draw covers the page, so the border has no
-  /// soft, transparent edge.
+  /// The normal path draws one small image that was blurred once when the
+  /// photo was opened. It is smooth at any size and costs one draw. If a
+  /// caller has no backdrop, a real Gaussian filter is used on the photo, so
+  /// the paper stays soft rather than showing hard copies of the photo.
   void _paintBlurredPhoto(ui.Canvas canvas, ui.Rect page) {
-    const weights = [1, 4, 6, 4, 1];
-    const totalWeight = 256; // 16 × 16
-    final step = referenceWidth * 0.06;
-    final spread = step * 2;
-    final cover = page.inflate(spread + 1);
-    final source = ui.Size(photo.width.toDouble(), photo.height.toDouble());
-    final sourceRect = _cropTo(cover.width / cover.height, source);
-    final paint = ui.Paint()
-      ..filterQuality = ui.FilterQuality.high
-      ..isAntiAlias = true
-      ..blendMode = ui.BlendMode.plus;
+    final blurred = blurPhoto;
     canvas.save();
     canvas.clipRect(page);
-    // A plain layer, with no filter: every phone renderer can draw it.
-    canvas.saveLayer(page, ui.Paint());
-    for (var row = 0; row < weights.length; row++) {
-      for (var col = 0; col < weights.length; col++) {
-        final weight = weights[col] * weights[row];
-        final dx = (col - 2) * step;
-        final dy = (row - 2) * step;
-        canvas.drawImageRect(
-          photo,
-          sourceRect,
-          cover.shift(ui.Offset(dx, dy)),
-          paint
-            ..color = ui.Color.fromARGB(
-              (weight * 255 / totalWeight).round(),
-              255,
-              255,
-              255,
-            ),
-        );
-      }
+    if (blurred != null && blurred.width > 0 && blurred.height > 0) {
+      canvas.drawImageRect(
+        blurred,
+        ui.Rect.fromLTWH(
+          0,
+          0,
+          blurred.width.toDouble(),
+          blurred.height.toDouble(),
+        ),
+        _coverRect(page, blurred.width / blurred.height),
+        ui.Paint()
+          ..filterQuality = ui.FilterQuality.medium
+          ..isAntiAlias = true,
+      );
+      canvas.restore();
+      return;
     }
+
+    // Fallback: one real blur layer. The photo is drawn past the page edge, so
+    // the border has no soft, transparent edge of its own.
+    final radius = referenceWidth * 0.055;
+    final bleed = radius * 2.5;
+    final bounds = page.inflate(bleed);
+    final photoAspect = photo.height <= 0 ? 1.0 : photo.width / photo.height;
+    canvas.saveLayer(
+      bounds,
+      ui.Paint()
+        ..imageFilter = ui.ImageFilter.blur(
+          sigmaX: radius,
+          sigmaY: radius,
+          tileMode: ui.TileMode.clamp,
+        ),
+    );
+    canvas.drawImageRect(
+      photo,
+      _sourceRect,
+      _coverRect(bounds, photoAspect),
+      ui.Paint()
+        ..filterQuality = ui.FilterQuality.high
+        ..isAntiAlias = true,
+    );
     canvas.restore();
     canvas.restore();
   }
 
-  /// The centre part of [source] with the shape [target].
-  ui.Rect _cropTo(double target, ui.Size source) {
-    if (source.width <= 0 || source.height <= 0) {
-      return ui.Offset.zero & source;
-    }
-    final shape = source.width / source.height;
-    if (shape > target) {
-      final width = source.height * target;
-      return ui.Rect.fromLTWH(
-        (source.width - width) / 2,
-        0,
-        width,
-        source.height,
+  /// A rectangle with [aspect] that covers [box] completely. One side runs
+  /// past the box edge; that side is clipped away. The corners of the page
+  /// always hold the photo, never paper.
+  ui.Rect _coverRect(ui.Rect box, double aspect) {
+    if (!aspect.isFinite || aspect <= 0) return box;
+    if (box.width / box.height > aspect) {
+      // The box is wider than the image: match the width.
+      return ui.Rect.fromCenter(
+        center: box.center,
+        width: box.width,
+        height: box.width / aspect,
       );
     }
-    if (shape < target) {
-      final height = source.width / target;
-      return ui.Rect.fromLTWH(
-        0,
-        (source.height - height) / 2,
-        source.width,
-        height,
-      );
-    }
-    return ui.Offset.zero & source;
+    // The box is taller than the image: match the height.
+    return ui.Rect.fromCenter(
+      center: box.center,
+      width: box.height * aspect,
+      height: box.height,
+    );
   }
 
   /// A cut mat line around the print, inside the wide mount border.

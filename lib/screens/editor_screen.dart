@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:gal/gal.dart';
@@ -10,12 +11,14 @@ import '../frames/templates.dart';
 import '../models/photo_exif.dart';
 import '../services/frame_exporter.dart';
 import '../services/photo_session.dart';
+import '../services/temp_storage.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
 import '../widgets/app_route.dart';
 import '../widgets/editor_workbench.dart';
 import '../widgets/frame_preview.dart';
+import '../widgets/full_frame_view.dart';
 import '../widgets/metadata_table.dart';
 import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
@@ -105,6 +108,9 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   void dispose() {
     _session?.dispose();
+    // The picker keeps its own copy in the app cache. The editor is done with
+    // it, so remove it now instead of leaving tens of megabytes on the phone.
+    unawaited(TempStorage.releasePickedFile(widget.photoPath));
     super.dispose();
   }
 
@@ -120,6 +126,7 @@ class _EditorScreenState extends State<EditorScreen> {
           aspect: _aspect,
           alignment: _alignment,
           paper: _paper,
+          blurPhoto: session.blurPhoto,
         ),
       ),
     );
@@ -138,6 +145,7 @@ class _EditorScreenState extends State<EditorScreen> {
           alignment: _alignment,
           paper: _effectivePaper,
           aspect: _aspect,
+          blurPhoto: session.blurPhoto,
         ),
       ),
     );
@@ -178,7 +186,8 @@ class _EditorScreenState extends State<EditorScreen> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              'Saved to Photos · ${result.format.label} ${result.pixelLabel}',
+              'Saved to Photos · ${result.format.label} '
+              '${result.pixelLabel} · ${result.sizeLabel}',
             ),
             action: SnackBarAction(label: 'OPEN', onPressed: () => Gal.open()),
           ),
@@ -252,6 +261,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final palette = context.palette;
     final preview = AnimatedFramePreview(
       photo: session.preview,
+      blurPhoto: session.blurPhoto,
       caption: _caption,
       template: _template,
       alignment: _alignment,
@@ -279,6 +289,7 @@ class _EditorScreenState extends State<EditorScreen> {
         const SizedBox(height: 24),
         _TemplateStrip(
           photo: session.preview,
+          blurPhoto: session.blurPhoto,
           caption: _caption,
           alignment: _alignment,
           paper: _paper,
@@ -329,6 +340,15 @@ class _EditorScreenState extends State<EditorScreen> {
       previewKey: const Key('editor-preview'),
       preview: preview,
       status: '$_aspectLabel · $_paperLabel · ${session.format.label}',
+      fullPreview: FullFrameScreen(
+        photo: session.preview,
+        blurPhoto: session.blurPhoto,
+        caption: _caption,
+        template: _template,
+        alignment: _alignment,
+        paper: _paper,
+        aspect: _aspect,
+      ),
       controls: controls,
     );
   }
@@ -525,6 +545,7 @@ class _TemplateCard extends StatelessWidget {
     required this.template,
     required this.photo,
     required this.caption,
+    this.blurPhoto,
     required this.selected,
     required this.onTap,
     this.alignment,
@@ -534,6 +555,7 @@ class _TemplateCard extends StatelessWidget {
 
   final FrameTemplate template;
   final ui.Image photo;
+  final ui.Image? blurPhoto;
   final FrameCaption caption;
   final CaptionAlignment? alignment;
   final FramePaper? paper;
@@ -559,12 +581,14 @@ class _TemplateCard extends StatelessWidget {
                   child: Center(
                     child: FramePreview(
                       photo: photo,
+                      blurPhoto: blurPhoto,
                       caption: caption,
                       template: template,
                       alignment: alignment,
                       paper: paper,
                       aspect: aspect,
                       shadow: false,
+                      cacheRaster: false,
                     ),
                   ),
                 ),
@@ -599,6 +623,7 @@ class _TemplateStrip extends StatefulWidget {
   const _TemplateStrip({
     required this.photo,
     required this.caption,
+    this.blurPhoto,
     required this.selected,
     required this.onSelected,
     this.alignment,
@@ -607,6 +632,7 @@ class _TemplateStrip extends StatefulWidget {
   });
 
   final ui.Image photo;
+  final ui.Image? blurPhoto;
   final FrameCaption caption;
   final String selected;
   final ValueChanged<FrameTemplate> onSelected;
@@ -741,6 +767,7 @@ class _TemplateStripState extends State<_TemplateStrip> {
                 return _TemplateCard(
                   template: template,
                   photo: widget.photo,
+                  blurPhoto: widget.blurPhoto,
                   caption: widget.caption,
                   alignment: widget.alignment,
                   paper: widget.paper,
@@ -845,28 +872,31 @@ class _AlignmentOption extends StatelessWidget {
               ),
               borderRadius: BorderRadius.circular(2),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  switch (alignment) {
-                    CaptionAlignment.left => Icons.format_align_left,
-                    CaptionAlignment.center => Icons.format_align_center,
-                    CaptionAlignment.right => Icons.format_align_right,
-                  },
-                  size: 15,
-                  color: selected ? palette.paper : palette.ink,
-                ),
-                const SizedBox(width: 8),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 200),
-                  style: AppText.button.copyWith(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    switch (alignment) {
+                      CaptionAlignment.left => Icons.format_align_left,
+                      CaptionAlignment.center => Icons.format_align_center,
+                      CaptionAlignment.right => Icons.format_align_right,
+                    },
+                    size: 15,
                     color: selected ? palette.paper : palette.ink,
-                    fontSize: 11,
                   ),
-                  child: Text(_label.toUpperCase()),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 200),
+                    style: AppText.button.copyWith(
+                      color: selected ? palette.paper : palette.ink,
+                      fontSize: 11,
+                    ),
+                    child: Text(_label.toUpperCase()),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

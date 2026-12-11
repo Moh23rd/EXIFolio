@@ -116,13 +116,16 @@ jobs:
           storeType=PKCS12
           EOF
 
-      - name: Build release APK
-        run: flutter build apk --release --build-number=${{ github.run_number }}
+      - name: Build release APKs
+        run: |
+          flutter build apk --release --split-per-abi \
+            --build-number=${{ github.run_number }}
+          ls -lh build/app/outputs/flutter-apk/*.apk
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: exifframe-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
           retention-days: 30

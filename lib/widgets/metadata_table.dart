@@ -66,16 +66,26 @@ class SectionHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label.toUpperCase(),
-              style: AppText.label.copyWith(color: palette.inkSoft),
-            ),
-            const Spacer(),
-            if (trailing != null)
-              Text(
-                trailing!.toUpperCase(),
+            Flexible(
+              child: Text(
+                label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppText.label.copyWith(color: palette.inkSoft),
               ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  trailing!.toUpperCase(),
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.label.copyWith(color: palette.inkSoft),
+                ),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 9),
