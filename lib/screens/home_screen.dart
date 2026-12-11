@@ -6,7 +6,6 @@ import '../services/photo_importer.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_route.dart';
-import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import 'editor_screen.dart';
 import 'settings_screen.dart';
@@ -162,13 +161,10 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ),
         const Spacer(),
-        Pressable(
-          child: IconButton(
-            onPressed: _openSettings,
-            icon: const Icon(Icons.settings_outlined, size: 20),
-            color: palette.ink,
-            tooltip: 'Settings',
-          ),
+        IconAction(
+          icon: Icons.settings_outlined,
+          tooltip: 'Settings',
+          onPressed: _openSettings,
         ),
       ],
     );
