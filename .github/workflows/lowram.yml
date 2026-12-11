@@ -122,9 +122,6 @@ jobs:
           name: lowram-build
           path: build
 
-      - name: Build the debug APK
-        run: flutter build apk --debug
-
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -151,13 +148,8 @@ jobs:
           script: |
             set -e
 
-            adb install -r -t build/app/outputs/flutter-apk/app-debug.apk
             adb root
             adb wait-for-device
-            adb shell mkdir -p /data/user/0/app.exifframe/files
-            adb push build/photo12mp.jpg /data/user/0/app.exifframe/files/photo12mp.jpg
-            adb shell "restorecon -R /data/user/0/app.exifframe/files" || true
-            adb shell ls -l /data/user/0/app.exifframe/files/photo12mp.jpg
 
             echo "== device =="
             adb shell getprop ro.product.model
@@ -170,13 +162,13 @@ jobs:
 
             adb logcat -c
             rm -f /tmp/test_exit
-            timeout 900 flutter test integration_test/low_ram_test.dart -d emulator-5554 --reporter expanded --dart-define=PHOTO=/data/user/0/app.exifframe/files/photo12mp.jpg > lowram-test.log 2>&1 || echo $? > /tmp/test_exit
+            timeout 900 flutter test integration_test/low_ram_test.dart -d emulator-5554 --reporter expanded > lowram-test.log 2>&1 || echo $? > /tmp/test_exit
             echo "test_exit=$(cat /tmp/test_exit 2>/dev/null)"
             cat lowram-test.log || true
 
             kill $(cat /tmp/sampler.pid) 2>/dev/null || true
 
-            adb exec-out run-as app.exifframe cat files/memory_report.txt > lowram-report.txt || true
+            adb exec-out run-as app.exifframe cat cache/memory_report.txt > lowram-report.txt || true
             cp /tmp/mem.log lowram-mem.log || true
 
             echo "== memory report from the app =="
@@ -187,22 +179,16 @@ jobs:
             grep -oE 'VmHWM:[[:space:]]*[0-9]+' /tmp/mem.log | grep -oE '[0-9]+' | sort -n | tail -1 | awk '{print "sampled_peak_vmhwm_kb="$1}' || true
             grep -o 'pid=[0-9]*' /tmp/mem.log | sort -u
 
-            echo "== memory after export =="
-            adb shell dumpsys meminfo app.exifframe | head -45 || true
-
-            echo "== flutter log =="
-            adb logcat -d -s flutter:V | tail -40 || true
-
-            echo "== gallery rows =="
-            adb shell content query --uri content://media/external/images/media --projection _display_name:_size:relative_path --sort "_id DESC" | head -4 || true
+            echo "== gallery files =="
+            adb shell "find /sdcard/Pictures /sdcard/DCIM -type f 2>/dev/null | head -10" || true
+            adb shell "ls -l /sdcard/Pictures 2>/dev/null" || true
 
             echo "== installed footprint, release APK =="
-            adb root || true
-            adb wait-for-device
             adb uninstall app.exifframe || true
             adb install -r -t build/app/outputs/flutter-apk/app-x86_64-release.apk
-            APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | head -1 | tr -d '\r')
-            if [ -z "$APK_PATH" ]; then sleep 5; APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | head -1 | tr -d '\r'); fi
+            APK_PATH=""
+            i=0
+            while [ -z "$APK_PATH" ] && [ "$i" -lt 10 ]; do sleep 2; APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | head -1 | tr -d '\r'); i=$((i+1)); done
             CODE_DIR=$(dirname "$APK_PATH")
             echo "code_dir=$CODE_DIR"
             if [ -n "$APK_PATH" ]; then adb shell "ls -l '$APK_PATH'"; fi
