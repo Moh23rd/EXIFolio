@@ -5,6 +5,7 @@ import 'package:exifframe/frames/frame_caption.dart';
 import 'package:exifframe/frames/frame_composition.dart';
 import 'package:exifframe/frames/frame_paper.dart';
 import 'package:exifframe/frames/templates.dart';
+import 'package:exifframe/services/blur_backdrop.dart';
 import 'package:exifframe/services/frame_exporter.dart';
 import 'package:exifframe/services/image_decoding.dart';
 import 'package:exifframe/services/image_format.dart';
@@ -199,6 +200,29 @@ void _expectFrameShowsPhoto(String label, _Shot shot, FrameComposition layout) {
     reason: '$label corner is transparent',
   );
 
+  // A real blur is smooth. The old 25-draw border had hard steps where the
+  // copies landed, so a row across the top border must not jump.
+  var previousLuma = -1;
+  var maxStep = 0;
+  for (var step = 0; step <= 60; step++) {
+    final point = ui.Offset(
+      layout.size.width * (0.05 + 0.9 * step / 60),
+      layout.size.height * 0.03,
+    );
+    final rgb = shot.rgbAt(point, layout.size);
+    final luma = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) ~/ 1000;
+    if (previousLuma >= 0) {
+      final delta = (luma - previousLuma).abs();
+      if (delta > maxStep) maxStep = delta;
+    }
+    previousLuma = luma;
+  }
+  expect(
+    maxStep,
+    lessThan(40),
+    reason: '$label has hard steps in the blur (largest jump $maxStep)',
+  );
+
   // The sharp photo must be visible in all four quarters.
   final photo = layout.photoRect;
   for (final sample in _photoSamples) {
@@ -242,10 +266,15 @@ void main() {
     expect(photo, isNotNull);
     addTearDown(photo!.dispose);
 
+    final blurPhoto = await tester.runAsync(() => makeBlurBackdrop(photo));
+    expect(blurPhoto, isNotNull);
+    addTearDown(blurPhoto!.dispose);
+
     final layout = FrameComposition(
       template: paperTemplate,
       caption: _caption,
       photo: photo,
+      blurPhoto: blurPhoto,
       paper: const FramePaper.blur(),
     );
     addTearDown(layout.dispose);
@@ -264,6 +293,7 @@ void main() {
                 width: 300,
                 child: FramePreview(
                   photo: photo,
+                  blurPhoto: blurPhoto,
                   caption: _caption,
                   template: paperTemplate,
                   paper: const FramePaper.blur(),

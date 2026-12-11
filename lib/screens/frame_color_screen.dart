@@ -10,6 +10,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/editor_workbench.dart';
 import '../widgets/frame_preview.dart';
+import '../widgets/full_frame_view.dart';
 import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
@@ -30,12 +31,14 @@ class FrameColorScreen extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.blurPhoto,
     this.alignment,
     this.paper,
     this.aspect,
   });
 
   final ui.Image photo;
+  final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
   final CaptionAlignment? alignment;
@@ -90,6 +93,16 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
                 previewKey: const Key('colour-preview'),
                 preview: FramePreview(
                   photo: widget.photo,
+                  blurPhoto: widget.blurPhoto,
+                  caption: widget.caption,
+                  template: widget.template,
+                  alignment: widget.alignment,
+                  paper: _paper,
+                  aspect: widget.aspect,
+                ),
+                fullPreview: FullFrameScreen(
+                  photo: widget.photo,
+                  blurPhoto: widget.blurPhoto,
                   caption: widget.caption,
                   template: widget.template,
                   alignment: widget.alignment,
@@ -223,8 +236,7 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
                           for (final color in frameColorPresets)
                             _Swatch(
                               color: color,
-                              selected:
-                                  color.toARGB32() == _color.toARGB32(),
+                              selected: color.toARGB32() == _color.toARGB32(),
                               onTap: () => _setColor(color),
                             ),
                         ],
