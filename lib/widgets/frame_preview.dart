@@ -16,13 +16,18 @@ class FramePreview extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.blurPhoto,
     this.alignment,
     this.paper,
     this.aspect,
     this.shadow = true,
+    this.cacheRaster = true,
   });
 
   final ui.Image photo;
+
+  /// The shared, already blurred copy of [photo] for the blur paper.
+  final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
   final CaptionAlignment? alignment;
@@ -31,6 +36,10 @@ class FramePreview extends StatefulWidget {
   /// Shape of the frame. Null keeps the template shape.
   final double? aspect;
   final bool shadow;
+
+  /// Keeps a painted copy for a large, still frame. Small template cards turn
+  /// this off, so their bitmaps do not fill the memory.
+  final bool cacheRaster;
 
   @override
   State<FramePreview> createState() => _FramePreviewState();
@@ -49,6 +58,7 @@ class _FramePreviewState extends State<FramePreview> {
   void didUpdateWidget(FramePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.photo != widget.photo ||
+        oldWidget.blurPhoto != widget.blurPhoto ||
         oldWidget.template != widget.template ||
         oldWidget.caption != widget.caption ||
         oldWidget.alignment != widget.alignment ||
@@ -64,6 +74,7 @@ class _FramePreviewState extends State<FramePreview> {
     template: widget.template,
     caption: widget.caption,
     photo: widget.photo,
+    blurPhoto: widget.blurPhoto,
     alignment: widget.alignment,
     paper: widget.paper,
     aspect: widget.aspect,
@@ -104,7 +115,7 @@ class _FramePreviewState extends State<FramePreview> {
         aspectRatio: size.width / size.height,
         child: CustomPaint(
           painter: _FramePainter(_composition),
-          isComplex: true,
+          isComplex: widget.cacheRaster,
         ),
       ),
     );

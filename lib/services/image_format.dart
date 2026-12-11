@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 /// The image formats Frames can write. A saved frame keeps the format of the
@@ -30,6 +31,17 @@ enum ImageFormat {
     'mif1',
     'msf1',
   ];
+
+  /// Reads the format from the first bytes of a file, without loading the
+  /// whole photo into memory.
+  static Future<ImageFormat> fromFile(String path) async {
+    final file = await File(path).open();
+    try {
+      return fromBytes(await file.read(16));
+    } finally {
+      await file.close();
+    }
+  }
 
   /// Reads the format from the first bytes of a file.
   ///
