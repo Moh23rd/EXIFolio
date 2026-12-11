@@ -102,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The editor opens on the first template.
-    expect(find.text('SWIPE · 1 / 6'), findsOneWidget);
+    expect(find.text('SWIPE · 1 / 5'), findsOneWidget);
     expect(_title('Paper'), findsOneWidget);
     expect(_arrowOpacity(tester, 'Previous template'), 0.3);
     _expectSelected(tester, 'Paper', selected: true);
@@ -110,14 +110,14 @@ void main() {
     // A step forward moves the row one card and keeps the pick as it was.
     await tester.tap(find.byTooltip('Next template'));
     await tester.pumpAndSettle();
-    expect(find.text('SWIPE · 2 / 6'), findsOneWidget);
+    expect(find.text('SWIPE · 2 / 5'), findsOneWidget);
     expect(_title('Paper'), findsOneWidget);
     expect(_arrowOpacity(tester, 'Previous template'), 1);
 
     // A step back returns the row to the start, and the arrow goes dim.
     await tester.tap(find.byTooltip('Previous template'));
     await tester.pumpAndSettle();
-    expect(find.text('SWIPE · 1 / 6'), findsOneWidget);
+    expect(find.text('SWIPE · 1 / 5'), findsOneWidget);
     expect(_arrowOpacity(tester, 'Previous template'), 0.3);
 
     // A tap on a card picks that template.
