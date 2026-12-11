@@ -45,12 +45,13 @@ Everything runs on the phone. There is no account, no server and no ad.
    or Drive). Allow it for this one app.
 3. Tap **Install**, then **Open**.
 
-The first pass is debug-signed, so Android may warn that the app comes from an
-unknown developer. That warning is expected. Play Protect may also ask to scan
-the file.
+The APK is signed with the Frames release key. Android may warn that the app
+comes from an unknown developer when you install it from a file. That warning
+is expected. Play Protect may also ask to scan the file.
 
-Each CI build makes a new debug key, so uninstall an older Frames before you
-install a newer one. Your photos and settings are not in the app data you lose.
+The release key is stable, so a newer APK installs over an older one. The old
+debug-signed APK needs one uninstall before the first release-key install.
+Your photos and settings are not in the app data you lose.
 
 ## Run it from source
 
@@ -105,6 +106,10 @@ what you get, including the colour, the blur, the aspect ratio and the caption
 position. The export draws at up to 3600 px on the long edge, with vector type,
 and writes the file in the format of the source photo.
 
+The release APK is signed with the Frames release key. The key and its
+passwords are not in the source; the CI reads them from the repository secrets.
+See [SIGNING.md](SIGNING.md) to make, use or back up the key.
+
 ### Add a frame design
 
 Add one `const FrameTemplate` in `lib/frames/templates.dart` and put it in
@@ -140,7 +145,8 @@ from `assets/fonts`. They are tools, not part of the app or the workflow.
   phone has a HEIF encoder; otherwise the saved file is a JPEG.
 - The app icon is a layered vector, drawn in code: a medallion, a paper disc, a
   photo with sun and hills, and two caption bars.
-- The release APK is debug-signed for now.
+- The release APK is signed with the Frames release key. Keep the key and its
+  passwords safe; see [SIGNING.md](SIGNING.md).
 - The theme choice is saved. The other choices last while the editor is open.
 
 ## Fonts
