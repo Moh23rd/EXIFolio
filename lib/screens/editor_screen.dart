@@ -53,6 +53,9 @@ class _EditorScreenState extends State<EditorScreen> {
 
   FrameCaption get _caption => FrameCaption.fromExif(_exif ?? PhotoExif.empty);
 
+  /// The paper in use: the user's choice, or the template's own default.
+  FramePaper? get _effectivePaper => _paper ?? _template.defaultPaper;
+
   @override
   void initState() {
     super.initState();
@@ -73,7 +76,7 @@ class _EditorScreenState extends State<EditorScreen> {
       });
     } on Object catch (error) {
       if (mounted) {
-        setState(() => _error = 'This photo could not be opened.\n$error');
+        setState(() => _error = 'This photo could not be opened.\\n$error');
       }
     }
   }
@@ -112,7 +115,7 @@ class _EditorScreenState extends State<EditorScreen> {
           caption: _caption,
           template: _template,
           alignment: _alignment,
-          paper: _paper,
+          paper: _effectivePaper,
           aspect: _aspect,
         ),
       ),
@@ -125,9 +128,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final original = _originalExif;
     if (exif == null || original == null) return;
     final result = await Navigator.of(context).push<PhotoExif>(
-      appRoute(
-        (context) => MetadataEditScreen(exif: exif, original: original),
-      ),
+      appRoute((context) => MetadataEditScreen(exif: exif, original: original)),
     );
     if (result != null && mounted) setState(() => _exif = result);
   }
@@ -159,10 +160,7 @@ class _EditorScreenState extends State<EditorScreen> {
             content: Text(
               'Saved to Photos · ${result.format.label} ${result.pixelLabel}',
             ),
-            action: SnackBarAction(
-              label: 'OPEN',
-              onPressed: () => Gal.open(),
-            ),
+            action: SnackBarAction(label: 'OPEN', onPressed: () => Gal.open()),
           ),
         );
     } on GalException catch (error) {
@@ -240,18 +238,27 @@ class _EditorScreenState extends State<EditorScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 280),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: FramePreview(
-                  key: ValueKey(_template.id),
-                  photo: session.preview,
-                  caption: _caption,
-                  template: _template,
-                  alignment: _alignment,
-                  paper: _paper,
-                  aspect: _aspect,
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 420),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: (currentChild, previousChildren) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [...previousChildren, ?currentChild],
+                  ),
+                  child: FramePreview(
+                    key: ValueKey((_template.id, _aspect, _paper)),
+                    photo: session.preview,
+                    caption: _caption,
+                    template: _template,
+                    alignment: _alignment,
+                    paper: _paper,
+                    aspect: _aspect,
+                  ),
                 ),
               ),
             ),
@@ -270,13 +277,13 @@ class _EditorScreenState extends State<EditorScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: ActionTile(
-                icon: _paper?.blur == true
+                icon: _effectivePaper?.blur == true
                     ? Icons.blur_on
                     : Icons.palette_outlined,
                 label: 'Colour',
-                swatch: _paper?.blur == true
+                swatch: _effectivePaper?.blur == true
                     ? null
-                    : (_paper?.color ?? _template.paper),
+                    : (_effectivePaper?.color ?? _template.paper),
                 onPressed: _openColor,
               ),
             ),
@@ -300,24 +307,26 @@ class _EditorScreenState extends State<EditorScreen> {
           selected: _template.id,
           onSelected: (template) => setState(() => _template = template),
         ),
-        const SizedBox(height: 26),
-        SectionHeader(label: 'Caption position'),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            for (final option in CaptionAlignment.values) ...[
-              if (option != CaptionAlignment.left) const SizedBox(width: 8),
-              Expanded(
-                child: _AlignmentOption(
-                  alignment: option,
-                  selected: (_alignment ?? _template.captionAlignment) ==
-                      option,
-                  onTap: () => setState(() => _alignment = option),
+        if (_template.usesCaptionAlignment) ...[
+          const SizedBox(height: 26),
+          SectionHeader(label: 'Caption position'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final option in CaptionAlignment.values) ...[
+                if (option != CaptionAlignment.left) const SizedBox(width: 8),
+                Expanded(
+                  child: _AlignmentOption(
+                    alignment: option,
+                    selected:
+                        (_alignment ?? _template.captionAlignment) == option,
+                    onTap: () => setState(() => _alignment = option),
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
-        ),
+          ),
+        ],
         const SizedBox(height: 30),
         SectionHeader(
           label: 'Metadata',
@@ -501,9 +510,10 @@ class _TemplateStripState extends State<_TemplateStrip> {
     final position = _controller.position;
     final back = position.pixels > 2;
     final forward = position.pixels < position.maxScrollExtent - 2;
-    final index = (position.pixels / _step)
-        .round()
-        .clamp(0, frameTemplates.length - 1);
+    final index = (position.pixels / _step).round().clamp(
+      0,
+      frameTemplates.length - 1,
+    );
     if (back == _back && forward == _forward && index == _index) return;
     setState(() {
       _back = back;

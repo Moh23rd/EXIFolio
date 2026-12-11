@@ -56,8 +56,9 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
   @override
   void initState() {
     super.initState();
-    _hsl = HSLColor.fromColor(widget.paper?.color ?? widget.template.paper);
-    _blur = widget.paper?.blur ?? false;
+    final initial = widget.paper ?? widget.template.defaultPaper;
+    _hsl = HSLColor.fromColor(initial?.color ?? widget.template.paper);
+    _blur = initial?.blur ?? false;
   }
 
   void _setColor(Color color) {
@@ -167,10 +168,18 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
                     _GradientSlider(
                       gradient: LinearGradient(
                         colors: [
-                          HSLColor.fromAHSL(1, _hsl.hue, 0, _hsl.lightness)
-                              .toColor(),
-                          HSLColor.fromAHSL(1, _hsl.hue, 1, _hsl.lightness)
-                              .toColor(),
+                          HSLColor.fromAHSL(
+                            1,
+                            _hsl.hue,
+                            0,
+                            _hsl.lightness,
+                          ).toColor(),
+                          HSLColor.fromAHSL(
+                            1,
+                            _hsl.hue,
+                            1,
+                            _hsl.lightness,
+                          ).toColor(),
                         ],
                       ),
                       value: _hsl.saturation,
@@ -188,8 +197,12 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
                       gradient: LinearGradient(
                         colors: [
                           Colors.black,
-                          HSLColor.fromAHSL(1, _hsl.hue, _hsl.saturation, 0.5)
-                              .toColor(),
+                          HSLColor.fromAHSL(
+                            1,
+                            _hsl.hue,
+                            _hsl.saturation,
+                            0.5,
+                          ).toColor(),
                           Colors.white,
                         ],
                       ),
@@ -223,9 +236,11 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
                     alignment: Alignment.centerLeft,
                     child: TextAction(
                       label: 'Use the template colour',
-                      onPressed: () => Navigator.of(
-                        context,
-                      ).pop(const FrameColorResult(FramePaper.template())),
+                      onPressed: () => Navigator.of(context).pop(
+                        FrameColorResult(
+                          FramePaper.color(widget.template.paper),
+                        ),
+                      ),
                     ),
                   ),
                 ],
