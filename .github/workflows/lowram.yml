@@ -128,8 +128,11 @@ jobs:
             kill "$SAMPLER" 2>/dev/null || true
             trap - EXIT
 
+            adb exec-out cat "$DEVICE_DIR/memory_report.txt" > lowram-report.txt || true
+            cp /tmp/mem.log lowram-mem.log || true
+
             echo "== memory report from the app =="
-            adb shell cat "$DEVICE_DIR/memory_report.txt" || true
+            cat lowram-report.txt || true
 
             echo "== host samples =="
             echo "samples=$(wc -l < /tmp/mem.log)"
@@ -156,11 +159,22 @@ jobs:
             adb shell "ls -l '$APK_PATH'"
             APP_KB=$(adb shell "du -sk '$CODE_DIR'" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
             DATA_KB=$(adb shell "du -sk /data/data/app.exifframe" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
-            [ -z "$APP_KB" ] && APP_KB=0
-            [ -z "$DATA_KB" ] && DATA_KB=0
+            if [ -z "$APP_KB" ]; then APP_KB=0; fi
+            if [ -z "$DATA_KB" ]; then DATA_KB=0; fi
             echo "release_installed_code_kb=$APP_KB"
             echo "release_installed_data_kb=$DATA_KB"
             echo "release_installed_total_mb=$(( (APP_KB + DATA_KB) / 1024 ))"
             adb shell "du -sk '$CODE_DIR' /data/data/app.exifframe" || true
 
             exit "$TEST_EXIT"
+
+      - name: Upload the memory report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowram-report
+          path: |
+            lowram-report.txt
+            lowram-mem.log
+          if-no-files-found: warn
+          retention-days: 30
