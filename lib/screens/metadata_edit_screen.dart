@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/photo_exif.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import '../widgets/page_scroll.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
 
@@ -123,7 +124,8 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
           latitude.abs() > 90 ||
           longitude.abs() > 180) {
         setState(() {
-          _gpsError = 'Enter both coordinates as decimal degrees: '
+          _gpsError =
+              'Enter both coordinates as decimal degrees: '
               'latitude -90 to 90, longitude -180 to 180.';
         });
         return;
@@ -159,7 +161,8 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
               trailing: TextAction(label: 'Save', onPressed: _save),
             ),
             Expanded(
-              child: ListView(
+              child: PageScroll(
+                maxWidth: 680,
                 padding: const EdgeInsets.fromLTRB(24, 22, 24, 40),
                 children: [
                   Text(
@@ -358,10 +361,7 @@ class _DateField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'TAKEN',
-            style: AppText.label.copyWith(color: palette.inkSoft),
-          ),
+          Text('TAKEN', style: AppText.label.copyWith(color: palette.inkSoft)),
           const SizedBox(height: 4),
           Row(
             children: [

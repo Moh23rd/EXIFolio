@@ -4,6 +4,7 @@ import '../app_info.dart';
 import '../settings/settings_controller.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import '../widgets/page_scroll.dart';
 import '../widgets/screen_bar.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -19,7 +20,8 @@ class SettingsScreen extends StatelessWidget {
           children: [
             const ScreenBar(title: 'Settings'),
             Expanded(
-              child: ListView(
+              child: PageScroll(
+                maxWidth: 680,
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 44),
                 children: [
                   _SectionLabel('Appearance'),
@@ -116,10 +118,7 @@ class _InfoLine extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            value,
-            style: AppText.value.copyWith(color: palette.ink),
-          ),
+          child: Text(value, style: AppText.value.copyWith(color: palette.ink)),
         ),
       ],
     );
@@ -205,11 +204,7 @@ class _ThemeRow extends StatelessWidget {
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 160),
                     opacity: selected ? 1 : 0,
-                    child: Icon(
-                      Icons.check,
-                      size: 14,
-                      color: palette.paper,
-                    ),
+                    child: Icon(Icons.check, size: 14, color: palette.paper),
                   ),
                 ),
               ),

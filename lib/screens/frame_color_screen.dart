@@ -8,7 +8,9 @@ import '../frames/frame_template.dart';
 import '../frames/templates.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import '../widgets/editor_workbench.dart';
 import '../widgets/frame_preview.dart';
+import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
@@ -21,7 +23,7 @@ class FrameColorResult {
 }
 
 /// Picks the frame paper: any colour, or a blurred copy of the photo, with a
-/// live preview behind it.
+/// live preview that stays in view.
 class FrameColorScreen extends StatefulWidget {
   const FrameColorScreen({
     super.key,
@@ -84,166 +86,164 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 420),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: FramePreview(
-                          photo: widget.photo,
-                          caption: widget.caption,
-                          template: widget.template,
-                          alignment: widget.alignment,
-                          paper: _paper,
-                          aspect: widget.aspect,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-                  Text(
-                    'BACKGROUND',
-                    style: AppText.label.copyWith(color: palette.inkSoft),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _ModeOption(
-                          icon: Icons.palette_outlined,
-                          label: 'Colour',
-                          selected: !_blur,
-                          onTap: () => setState(() => _blur = false),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _ModeOption(
-                          icon: Icons.blur_on,
-                          label: 'Blur',
-                          selected: _blur,
-                          onTap: () => setState(() => _blur = true),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
-                  if (_blur)
+              child: EditorWorkbench(
+                previewKey: const Key('colour-preview'),
+                preview: FramePreview(
+                  photo: widget.photo,
+                  caption: widget.caption,
+                  template: widget.template,
+                  alignment: widget.alignment,
+                  paper: _paper,
+                  aspect: widget.aspect,
+                ),
+                status: _blur ? 'Paper · Blur' : 'Paper · Colour',
+                controls: PageScroll(
+                  key: const Key('colour-controls'),
+                  maxWidth: 560,
+                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 40),
+                  children: [
                     Text(
-                      'The frame uses a soft, blurred copy of your photo.',
-                      style: AppText.body.copyWith(color: palette.inkSoft),
-                    )
-                  else ...[
-                    Text(
-                      'HUE',
+                      'BACKGROUND',
                       style: AppText.label.copyWith(color: palette.inkSoft),
                     ),
-                    const SizedBox(height: 4),
-                    _GradientSlider(
-                      gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFFFF0000),
-                          Color(0xFFFFFF00),
-                          Color(0xFF00FF00),
-                          Color(0xFF00FFFF),
-                          Color(0xFF0000FF),
-                          Color(0xFFFF00FF),
-                          Color(0xFFFF0000),
-                        ],
-                      ),
-                      value: _hsl.hue,
-                      max: 360,
-                      onChanged: (value) =>
-                          setState(() => _hsl = _hsl.withHue(value)),
-                    ),
-                    const SizedBox(height: 22),
-                    Text(
-                      'SATURATION',
-                      style: AppText.label.copyWith(color: palette.inkSoft),
-                    ),
-                    const SizedBox(height: 4),
-                    _GradientSlider(
-                      gradient: LinearGradient(
-                        colors: [
-                          HSLColor.fromAHSL(
-                            1,
-                            _hsl.hue,
-                            0,
-                            _hsl.lightness,
-                          ).toColor(),
-                          HSLColor.fromAHSL(
-                            1,
-                            _hsl.hue,
-                            1,
-                            _hsl.lightness,
-                          ).toColor(),
-                        ],
-                      ),
-                      value: _hsl.saturation,
-                      max: 1,
-                      onChanged: (value) =>
-                          setState(() => _hsl = _hsl.withSaturation(value)),
-                    ),
-                    const SizedBox(height: 22),
-                    Text(
-                      'LIGHTNESS',
-                      style: AppText.label.copyWith(color: palette.inkSoft),
-                    ),
-                    const SizedBox(height: 4),
-                    _GradientSlider(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.black,
-                          HSLColor.fromAHSL(
-                            1,
-                            _hsl.hue,
-                            _hsl.saturation,
-                            0.5,
-                          ).toColor(),
-                          Colors.white,
-                        ],
-                      ),
-                      value: _hsl.lightness,
-                      max: 0.95,
-                      min: 0.05,
-                      onChanged: (value) =>
-                          setState(() => _hsl = _hsl.withLightness(value)),
-                    ),
-                    const SizedBox(height: 32),
-                    Text(
-                      'PAPER PRESETS',
-                      style: AppText.label.copyWith(color: palette.inkSoft),
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 14,
-                      runSpacing: 14,
+                    const SizedBox(height: 10),
+                    Row(
                       children: [
-                        for (final color in frameColorPresets)
-                          _Swatch(
-                            color: color,
-                            selected: color.toARGB32() == _color.toARGB32(),
-                            onTap: () => _setColor(color),
+                        Expanded(
+                          child: _ModeOption(
+                            icon: Icons.palette_outlined,
+                            label: 'Colour',
+                            selected: !_blur,
+                            onTap: () => setState(() => _blur = false),
                           ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _ModeOption(
+                            icon: Icons.blur_on,
+                            label: 'Blur',
+                            selected: _blur,
+                            onTap: () => setState(() => _blur = true),
+                          ),
+                        ),
                       ],
                     ),
-                  ],
-                  const SizedBox(height: 26),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextAction(
-                      label: 'Use the template colour',
-                      onPressed: () => Navigator.of(context).pop(
-                        FrameColorResult(
-                          FramePaper.color(widget.template.paper),
+                    const SizedBox(height: 22),
+                    if (_blur)
+                      Text(
+                        'The frame uses a soft, blurred copy of your photo.',
+                        style: AppText.body.copyWith(color: palette.inkSoft),
+                      )
+                    else ...[
+                      Text(
+                        'HUE',
+                        style: AppText.label.copyWith(color: palette.inkSoft),
+                      ),
+                      const SizedBox(height: 4),
+                      _GradientSlider(
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0xFFFF0000),
+                            Color(0xFFFFFF00),
+                            Color(0xFF00FF00),
+                            Color(0xFF00FFFF),
+                            Color(0xFF0000FF),
+                            Color(0xFFFF00FF),
+                            Color(0xFFFF0000),
+                          ],
+                        ),
+                        value: _hsl.hue,
+                        max: 360,
+                        onChanged: (value) =>
+                            setState(() => _hsl = _hsl.withHue(value)),
+                      ),
+                      const SizedBox(height: 22),
+                      Text(
+                        'SATURATION',
+                        style: AppText.label.copyWith(color: palette.inkSoft),
+                      ),
+                      const SizedBox(height: 4),
+                      _GradientSlider(
+                        gradient: LinearGradient(
+                          colors: [
+                            HSLColor.fromAHSL(
+                              1,
+                              _hsl.hue,
+                              0,
+                              _hsl.lightness,
+                            ).toColor(),
+                            HSLColor.fromAHSL(
+                              1,
+                              _hsl.hue,
+                              1,
+                              _hsl.lightness,
+                            ).toColor(),
+                          ],
+                        ),
+                        value: _hsl.saturation,
+                        max: 1,
+                        onChanged: (value) =>
+                            setState(() => _hsl = _hsl.withSaturation(value)),
+                      ),
+                      const SizedBox(height: 22),
+                      Text(
+                        'LIGHTNESS',
+                        style: AppText.label.copyWith(color: palette.inkSoft),
+                      ),
+                      const SizedBox(height: 4),
+                      _GradientSlider(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.black,
+                            HSLColor.fromAHSL(
+                              1,
+                              _hsl.hue,
+                              _hsl.saturation,
+                              0.5,
+                            ).toColor(),
+                            Colors.white,
+                          ],
+                        ),
+                        value: _hsl.lightness,
+                        max: 0.95,
+                        min: 0.05,
+                        onChanged: (value) =>
+                            setState(() => _hsl = _hsl.withLightness(value)),
+                      ),
+                      const SizedBox(height: 32),
+                      Text(
+                        'PAPER PRESETS',
+                        style: AppText.label.copyWith(color: palette.inkSoft),
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 14,
+                        children: [
+                          for (final color in frameColorPresets)
+                            _Swatch(
+                              color: color,
+                              selected:
+                                  color.toARGB32() == _color.toARGB32(),
+                              onTap: () => _setColor(color),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 26),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextAction(
+                        label: 'Use the template colour',
+                        onPressed: () => Navigator.of(context).pop(
+                          FrameColorResult(
+                            FramePaper.color(widget.template.paper),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
