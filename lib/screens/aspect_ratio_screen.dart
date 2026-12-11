@@ -7,7 +7,7 @@ import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
-import '../widgets/frame_preview.dart';
+import '../widgets/animated_frame_preview.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
@@ -83,7 +83,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                       constraints: const BoxConstraints(maxHeight: 420),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: FramePreview(
+                        child: AnimatedFramePreview(
                           photo: widget.photo,
                           caption: widget.caption,
                           template: widget.template,

@@ -1,0 +1,133 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import '../frames/frame_caption.dart';
+import '../frames/frame_composition.dart';
+import '../frames/frame_paper.dart';
+import '../frames/frame_template.dart';
+import 'frame_preview.dart';
+
+/// A [FramePreview] that turns an aspect-ratio change into a short, smooth
+/// resize.
+///
+/// The frame shape is tweened from the old ratio to the new ratio, so the
+/// photo and caption stay in one frame. A crossfade of two frames would show
+/// two captions and a hard size step, which this avoids.
+class AnimatedFramePreview extends StatefulWidget {
+  const AnimatedFramePreview({
+    super.key,
+    required this.photo,
+    required this.caption,
+    required this.template,
+    this.alignment,
+    this.paper,
+    this.aspect,
+    this.shadow = true,
+    this.duration = const Duration(milliseconds: 460),
+    this.curve = Curves.easeInOutCubic,
+  });
+
+  final ui.Image photo;
+  final FrameCaption caption;
+  final FrameTemplate template;
+  final CaptionAlignment? alignment;
+  final FramePaper? paper;
+
+  /// Shape of the frame. Null keeps the template shape.
+  final double? aspect;
+
+  final bool shadow;
+  final Duration duration;
+  final Curve curve;
+
+  @override
+  State<AnimatedFramePreview> createState() => _AnimatedFramePreviewState();
+}
+
+class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late double _from;
+  late double _to;
+
+  /// The frame ratio the preview is heading to. A null [widget.aspect] means
+  /// the template's own ratio, which the composer already knows.
+  double get _target {
+    final aspect = widget.aspect;
+    if (aspect != null) return aspect;
+    final probe = FrameComposition(
+      template: widget.template,
+      caption: widget.caption,
+      photo: widget.photo,
+      alignment: widget.alignment,
+      paper: widget.paper,
+    );
+    final value = probe.size.width / probe.size.height;
+    probe.dispose();
+    return value;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _from = _target;
+    _to = _from;
+    _controller.value = 1;
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedFramePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.duration;
+
+    final aspectChanged = oldWidget.aspect != widget.aspect;
+    final layoutChanged =
+        oldWidget.template != widget.template ||
+        oldWidget.photo != widget.photo ||
+        oldWidget.caption != widget.caption ||
+        oldWidget.paper != widget.paper;
+    if (!aspectChanged && !layoutChanged) return;
+
+    final target = _target;
+    final current =
+        _from + (_to - _from) * widget.curve.transform(_controller.value);
+    if ((target - current).abs() < 0.0001) {
+      _from = target;
+      _to = target;
+      _controller.value = 1;
+      return;
+    }
+
+    // Start from the ratio on screen now, so a quick second tap stays smooth.
+    _from = current;
+    _to = target;
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = widget.curve.transform(_controller.value);
+        return FramePreview(
+          photo: widget.photo,
+          caption: widget.caption,
+          template: widget.template,
+          alignment: widget.alignment,
+          paper: widget.paper,
+          aspect: _from + (_to - _from) * t,
+          shadow: widget.shadow,
+        );
+      },
+    );
+  }
+}

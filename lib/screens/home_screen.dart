@@ -36,9 +36,8 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final path = await const PhotoImporter().pickFromGallery();
       if (!mounted || path == null) return;
-      await Navigator.of(context).push(
-        appRoute((context) => EditorScreen(photoPath: path)),
-      );
+      await Navigator.of(context)
+          .push(appRoute((context) => EditorScreen(photoPath: path)));
     } on PhotoImportException catch (error) {
       _showMessage(error.message);
     } finally {
@@ -53,18 +52,14 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _openSettings() async {
-    await Navigator.of(context).push(
-      appRoute((context) => const SettingsScreen()),
-    );
+    await Navigator.of(context)
+        .push(appRoute((context) => const SettingsScreen()));
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final rise = CurvedAnimation(
-      parent: _entrance,
-      curve: Curves.easeOutCubic,
-    );
+    final rise = CurvedAnimation(parent: _entrance, curve: Curves.easeOutCubic);
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -85,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen>
                   Pressable(
                     child: IconButton(
                       onPressed: _openSettings,
-                      icon: const Icon(Icons.tune, size: 20),
+                      icon: const Icon(Icons.settings_outlined, size: 20),
                       color: palette.ink,
                       tooltip: 'Settings',
                     ),
