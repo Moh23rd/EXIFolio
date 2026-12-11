@@ -2,20 +2,24 @@
 
 An Android photo-frame app. Pick a photo, read its EXIF data, and put it in a
 paper frame with the camera, lens, settings, date and place set in type.
-Change any detail, choose a frame colour, then save the frame to your gallery
-in the photo's own format.
+Change any detail, choose a frame colour or a blurred copy of the photo, pick a
+shape, then save the frame to your gallery in the photo's own format.
 
 Everything runs on the phone. There is no account, no server and no ad.
 
 ## What it does
 
-- **Six frame designs, not presets**: Paper (a rule over the caption), Gallery
+- **Five frame designs, not presets**: Paper (a rule over the caption), Gallery
   (white mount board with a cut mat line), Polaroid (deep bottom lip), Instax
-  (small print, rounded photo edge), Editorial (photo to the paper edge) and
-  Film (black rebate with amber sprocket holes). Each one has its own shape,
-  ornaments and type.
-- **Any frame colour**: hue, saturation and lightness sliders, plus ten paper
-  presets. The caption ink flips to light when the paper is dark.
+  (small print, rounded photo edge) and Editorial (photo to the paper edge).
+  Each one has its own shape, ornaments and type.
+- **Any frame colour, or a blurred photo**: hue, saturation and lightness
+  sliders, plus ten paper presets. Or choose **Blur** to fill the frame with a
+  soft copy of the photo itself. The caption ink flips to light when the paper
+  is dark or blurred.
+- **Aspect ratio**: Auto, 1:1, 4:5, 3:2 or 9:16. The whole photo stays
+  visible, and the frame grows around it. The extra space uses the paper colour
+  or the blur.
 - **Caption position**: left, centre or right, for any template.
 - **Editable details**: every word in the frame, including the place and the
   GPS coordinates. Tap **Details** in the editor.
@@ -72,7 +76,8 @@ lib/
   app_info.dart           name, version and the About text
   frames/
     frame_template.dart   the model: geometry, type, ornaments
-    templates.dart        the six designs and the colour presets
+    frame_paper.dart      the frame paper: template colour, colour or blur
+    templates.dart        the five designs and the colour presets
     frame_composition.dart  layout and painting, in one shared coordinate space
     frame_caption.dart    the three caption lines
   models/photo_exif.dart  the parsed EXIF values
@@ -86,7 +91,7 @@ lib/
     photo_importer.dart   Android photo picker
     photo_session.dart    one imported photo, ready for the editor
   settings/               the saved theme choice
-  screens/                home, editor, settings, details, colour
+  screens/                home, editor, settings, details, colour, aspect
   widgets/                frame preview, bars, buttons, routes
   theme/                  light and dark palettes, type styles
 android/app/src/main/
@@ -96,16 +101,16 @@ android/app/src/main/
 ```
 
 The preview and the export use the same `FrameComposition`, so what you see is
-what you get, including the colour and the caption position. The export draws
-at up to 3600 px on the long edge, with vector type, and writes the file in the
-format of the source photo.
+what you get, including the colour, the blur, the aspect ratio and the caption
+position. The export draws at up to 3600 px on the long edge, with vector type,
+and writes the file in the format of the source photo.
 
 ### Add a frame design
 
 Add one `const FrameTemplate` in `lib/frames/templates.dart` and put it in
 `frameTemplates`. The model holds the paper colour, borders, caption position,
-type sizes, photo radius and an ornament (mat line, sprocket holes or a rule).
-The editor strip and the exporter pick it up with no other change.
+type sizes, photo radius and an ornament (a mat line or a rule). The editor
+strip and the exporter pick it up with no other change.
 
 ### Screen and icon renders
 
