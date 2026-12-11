@@ -76,7 +76,7 @@ class _EditorScreenState extends State<EditorScreen> {
       });
     } on Object catch (error) {
       if (mounted) {
-        setState(() => _error = 'This photo could not be opened.\\n$error');
+        setState(() => _error = 'This photo could not be opened.\n$error');
       }
     }
   }
