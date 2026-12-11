@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
 import '../settings/settings_controller.dart';
+import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_style.dart';
 import '../widgets/page_scroll.dart';
 import '../widgets/screen_bar.dart';
 
@@ -24,11 +26,22 @@ class SettingsScreen extends StatelessWidget {
                 maxWidth: 680,
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 44),
                 children: [
-                  _SectionLabel('Appearance'),
+                  _SectionLabel('Style'),
+                  const SizedBox(height: 6),
+                  for (final option in _styleOptions)
+                    _ChoiceRow(
+                      label: option.label,
+                      note: option.note,
+                      selected: settings.themeStyle == option.style,
+                      onTap: () => settings.setThemeStyle(option.style),
+                    ),
+                  const SizedBox(height: 30),
+                  _SectionLabel('Brightness'),
                   const SizedBox(height: 6),
                   for (final option in _themeOptions)
-                    _ThemeRow(
-                      option: option,
+                    _ChoiceRow(
+                      label: option.label,
+                      note: option.note,
                       selected: settings.themeMode == option.mode,
                       onTap: () => settings.setThemeMode(option.mode),
                     ),
@@ -125,6 +138,27 @@ class _InfoLine extends StatelessWidget {
   }
 }
 
+class _StyleOption {
+  const _StyleOption(this.style, this.label, this.note);
+
+  final ThemeStyle style;
+  final String label;
+  final String note;
+}
+
+const _styleOptions = <_StyleOption>[
+  _StyleOption(
+    ThemeStyle.paper,
+    'Paper',
+    'Warm paper, sharp corners',
+  ),
+  _StyleOption(
+    ThemeStyle.mono,
+    'Mono',
+    'Pure black and white, soft corners',
+  ),
+];
+
 class _ThemeOption {
   const _ThemeOption(this.mode, this.label, this.note);
 
@@ -135,30 +169,37 @@ class _ThemeOption {
 
 const _themeOptions = <_ThemeOption>[
   _ThemeOption(ThemeMode.system, 'Auto', 'Follow the phone setting'),
-  _ThemeOption(ThemeMode.light, 'Light', 'Warm paper, dark ink'),
-  _ThemeOption(ThemeMode.dark, 'Dark', 'Low light, soft ink'),
+  _ThemeOption(ThemeMode.light, 'Light', 'Light paper, dark ink'),
+  _ThemeOption(ThemeMode.dark, 'Dark', 'Dark paper, light ink'),
 ];
 
-class _ThemeRow extends StatelessWidget {
-  const _ThemeRow({
-    required this.option,
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
+    required this.label,
+    required this.note,
     required this.selected,
     required this.onTap,
   });
 
-  final _ThemeOption option;
+  final String label;
+  final String note;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final corners = context.corners;
+    const mark = 22.0;
+    // A small squircle, not a circle: the mark keeps the shape language.
+    final markRadius = corners.inside(16).clamp(4.0, 9.0);
     return Semantics(
       button: true,
       selected: selected,
-      label: '${option.label} theme',
+      label: '$label setting',
       child: InkWell(
         onTap: onTap,
+        borderRadius: corners.circular(corners.inside(4)),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
@@ -168,7 +209,7 @@ class _ThemeRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      option.label,
+                      label,
                       style: AppText.value.copyWith(
                         color: palette.ink,
                         fontSize: 15,
@@ -176,7 +217,7 @@ class _ThemeRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      option.note,
+                      note,
                       style: AppText.body.copyWith(
                         color: palette.inkSoft,
                         fontSize: 12.5,
@@ -189,13 +230,16 @@ class _ThemeRow extends StatelessWidget {
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOut,
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: selected ? palette.ink : Colors.transparent,
-                  border: Border.all(
-                    color: selected ? palette.ink : palette.hairline,
+                width: mark,
+                height: mark,
+                decoration: ShapeDecoration(
+                  shape: corners.shape(
+                    markRadius,
+                    BorderSide(
+                      color: selected ? palette.ink : palette.hairline,
+                    ),
                   ),
+                  color: selected ? palette.ink : Colors.transparent,
                 ),
                 child: AnimatedScale(
                   duration: const Duration(milliseconds: 200),
