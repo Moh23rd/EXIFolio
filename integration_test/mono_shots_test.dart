@@ -1,0 +1,110 @@
+// Captures the Mono look on a real Android device:
+//
+//   flutter drive --driver=test_driver/mono_shots_driver.dart \
+//     --target=integration_test/mono_shots_test.dart -d <device>
+//
+// The shots land in preview/device/. The test uses the real app, so the
+// settings, the theme and the display corner radius are the real ones.
+
+import 'dart:io';
+
+import 'package:exifframe/app.dart';
+import 'package:exifframe/screens/editor_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+Future<void> _waitFor(
+  WidgetTester tester,
+  Finder finder,
+  String label, {
+  int seconds = 60,
+}) async {
+  final end = DateTime.now().add(Duration(seconds: seconds));
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isNotEmpty) return;
+  }
+  throw TestFailure('Timed out after ${seconds}s waiting for $label.');
+}
+
+/// A 4:3 photo with four colour bands, written to the app cache.
+Future<String> _writePhoto() async {
+  final file = File('${Directory.systemTemp.path}/mono_photo.jpg');
+  if (file.existsSync()) return file.path;
+  const width = 1600;
+  const height = 1200;
+  final image = img.Image(width: width, height: height);
+  final bands = <img.Color>[
+    img.ColorRgb8(214, 138, 58),
+    img.ColorRgb8(28, 82, 132),
+    img.ColorRgb8(60, 124, 64),
+    img.ColorRgb8(176, 52, 44),
+  ];
+  final bandWidth = width ~/ bands.length;
+  for (var i = 0; i < bands.length; i++) {
+    img.fillRect(
+      image,
+      x1: i * bandWidth,
+      y1: 0,
+      x2: i == bands.length - 1 ? width - 1 : (i + 1) * bandWidth - 1,
+      y2: height - 1,
+      color: bands[i],
+    );
+  }
+  file.writeAsBytesSync(img.encodeJpg(image, quality: 92));
+  return file.path;
+}
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Mono screens on a device', (tester) async {
+    await binding.convertFlutterSurfaceToImage();
+
+    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pump(const Duration(milliseconds: 900));
+    await _waitFor(tester, find.text('CHOOSE A PHOTO'), 'the home screen');
+    await binding.takeScreenshot('mono-home-light');
+
+    // Settings: pick Mono, then look at both brightnesses.
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await _waitFor(tester, find.text('Mono'), 'the settings screen');
+    await tester.tap(find.text('Mono'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await binding.takeScreenshot('mono-settings-light');
+
+    await tester.tap(find.text('Dark'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await binding.takeScreenshot('mono-settings-dark');
+
+    await tester.tap(find.text('Light'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // The editor, with the real Mono theme and the real display radius.
+    final path = await tester.runAsync(_writePhoto);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => EditorScreen(photoPath: path!)),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await _waitFor(
+      tester,
+      find.byKey(const Key('editor-preview')),
+      'the editor preview',
+      seconds: 90,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await binding.takeScreenshot('mono-editor-light');
+
+    // The colour screen shows the background chips.
+    await tester.tap(find.text('COLOUR'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await _waitFor(tester, find.text('BLUR'), 'the colour screen');
+    await binding.takeScreenshot('mono-colour-light');
+  });
+}

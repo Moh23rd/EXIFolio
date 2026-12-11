@@ -11,10 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lowram:
-    name: 2 GB RAM and 12 MP photo
+  build:
+    name: Build the release APKs and the 12 MP photo
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -68,6 +68,60 @@ jobs:
           flutter build apk --release --split-per-abi
           ls -lh build/app/outputs/flutter-apk/*.apk
 
+      - name: Save the APK and the photo
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowram-build
+          path: |
+            build/photo12mp.jpg
+            build/app/outputs/flutter-apk/app-x86_64-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  device:
+    name: API ${{ matrix.api }} at 2 GB
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 30
+            target: default
+            profile: pixel_2
+          - api: 35
+            target: google_apis
+            profile: pixel_6
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+
+      - name: Fetch fonts
+        run: bash tool/fetch_fonts.sh
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Download the APK and the photo
+        uses: actions/download-artifact@v4
+        with:
+          name: lowram-build
+          path: build
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -83,20 +137,19 @@ jobs:
       - name: Run on a 2 GB emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
-          target: google_apis
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
           arch: x86_64
-          profile: pixel_2
+          profile: ${{ matrix.profile }}
           disk-size: 2048M
+          emulator-boot-timeout: 600
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048
           script: |
             set -e
 
-            DEVICE_DIR=/storage/emulated/0/Android/data/app.exifframe/files
-            adb shell mkdir -p "$DEVICE_DIR"
-            adb push build/photo12mp.jpg "$DEVICE_DIR/photo12mp.jpg"
-            adb shell "ls -l '$DEVICE_DIR/photo12mp.jpg'"
+            adb root
+            adb wait-for-device
 
             echo "== device =="
             adb shell getprop ro.product.model
@@ -104,63 +157,62 @@ jobs:
             adb shell getprop dalvik.vm.heapsize
             adb shell cat /proc/meminfo | head -2
 
-            rm -f /tmp/mem.log
-            (
-              while true; do
-                pid=$(adb shell pidof app.exifframe 2>/dev/null | tr -d '\r' || true)
-                if [ -n "$pid" ]; then
-                  line=$(adb shell "grep -E 'VmHWM|VmRSS' /proc/$pid/status" 2>/dev/null | tr -d '\r' | tr '\n' ' ' || true)
-                  echo "pid=$pid $line" >> /tmp/mem.log
-                fi
-                sleep 0.25
-              done
-            ) &
-            SAMPLER=$!
-            trap 'kill "$SAMPLER" 2>/dev/null || true' EXIT
+            rm -f /tmp/mem.log /tmp/sampler.pid
+            ( while true; do pid=$(adb shell pidof app.exifframe 2>/dev/null | tr -d '\r' || true); if [ -n "$pid" ]; then line=$(adb shell "grep -E 'VmHWM|VmRSS' /proc/$pid/status" 2>/dev/null | tr -d '\r' | tr '\n' ' ' || true); echo "pid=$pid $line" >> /tmp/mem.log; fi; sleep 0.25; done ) & echo $! > /tmp/sampler.pid
 
             adb logcat -c
-            TEST_EXIT=0
-            timeout 900 flutter test integration_test/low_ram_test.dart \
-              -d emulator-5554 --reporter expanded \
-              --dart-define=PHOTO="$DEVICE_DIR/photo12mp.jpg" || TEST_EXIT=$?
-            echo "test_exit=$TEST_EXIT"
+            rm -f /tmp/test_exit
+            timeout 900 flutter test integration_test/low_ram_test.dart -d emulator-5554 --reporter expanded > lowram-test.log 2>&1 || echo $? > /tmp/test_exit
+            echo "test_exit=$(cat /tmp/test_exit 2>/dev/null)"
+            cat lowram-test.log || true
 
-            kill "$SAMPLER" 2>/dev/null || true
-            trap - EXIT
+            kill $(cat /tmp/sampler.pid) 2>/dev/null || true
+
+            adb exec-out run-as app.exifframe cat cache/memory_report.txt > lowram-report.txt || true
+            cp /tmp/mem.log lowram-mem.log || true
 
             echo "== memory report from the app =="
-            adb shell cat "$DEVICE_DIR/memory_report.txt" || true
+            cat lowram-report.txt || true
 
             echo "== host samples =="
             echo "samples=$(wc -l < /tmp/mem.log)"
-            grep -o 'VmHWM:[ ]*[0-9]*' /tmp/mem.log | grep -o '[0-9]*' | sort -n | tail -1 | awk '{print "sampled_peak_vmhwm_kb="$1}'
+            grep -oE 'VmHWM:[[:space:]]*[0-9]+' /tmp/mem.log | grep -oE '[0-9]+' | sort -n | tail -1 | awk '{print "sampled_peak_vmhwm_kb="$1}' || true
             grep -o 'pid=[0-9]*' /tmp/mem.log | sort -u
 
-            echo "== memory after export =="
-            adb shell dumpsys meminfo app.exifframe | head -45 || true
-
-            echo "== flutter log =="
-            adb logcat -d -s flutter:V | tail -40 || true
-
-            echo "== gallery rows =="
-            adb shell content query --uri content://media/external/images/media --projection _display_name:_size:relative_path --sort "_id DESC" | head -4 || true
+            echo "== gallery files =="
+            adb shell "find /sdcard/Pictures /sdcard/DCIM -type f 2>/dev/null | head -10" || true
+            adb shell "ls -l /sdcard/Pictures 2>/dev/null" || true
 
             echo "== installed footprint, release APK =="
-            adb root || true
-            adb wait-for-device
             adb uninstall app.exifframe || true
             adb install -r -t build/app/outputs/flutter-apk/app-x86_64-release.apk
-            APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | tr -d '\r')
+            APK_PATH=""
+            i=0
+            while [ -z "$APK_PATH" ] && [ "$i" -lt 10 ]; do sleep 2; APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | head -1 | tr -d '\r'); i=$((i+1)); done
             CODE_DIR=$(dirname "$APK_PATH")
             echo "code_dir=$CODE_DIR"
-            adb shell "ls -l '$APK_PATH'"
-            APP_KB=$(adb shell "du -sk '$CODE_DIR'" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
+            if [ -n "$APK_PATH" ]; then adb shell "ls -l '$APK_PATH'"; fi
+            APP_KB=0
+            DATA_KB=0
+            if [ -n "$CODE_DIR" ] && [ "$CODE_DIR" != "." ]; then APP_KB=$(adb shell "du -sk '$CODE_DIR'" 2>/dev/null | tr -d '\r' | awk '{print $1}'); fi
             DATA_KB=$(adb shell "du -sk /data/data/app.exifframe" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
-            [ -z "$APP_KB" ] && APP_KB=0
-            [ -z "$DATA_KB" ] && DATA_KB=0
+            if [ -z "$APP_KB" ]; then APP_KB=0; fi
+            if [ -z "$DATA_KB" ]; then DATA_KB=0; fi
             echo "release_installed_code_kb=$APP_KB"
             echo "release_installed_data_kb=$DATA_KB"
             echo "release_installed_total_mb=$(( (APP_KB + DATA_KB) / 1024 ))"
             adb shell "du -sk '$CODE_DIR' /data/data/app.exifframe" || true
 
-            exit "$TEST_EXIT"
+            EXIT_CODE=$(cat /tmp/test_exit 2>/dev/null); if [ -z "$EXIT_CODE" ]; then EXIT_CODE=0; fi; exit "$EXIT_CODE"
+
+      - name: Upload the memory report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowram-report-${{ matrix.api }}
+          path: |
+            lowram-report.txt
+            lowram-mem.log
+            lowram-test.log
+          if-no-files-found: warn
+          retention-days: 30

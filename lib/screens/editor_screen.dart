@@ -12,6 +12,7 @@ import '../models/photo_exif.dart';
 import '../services/frame_exporter.dart';
 import '../services/photo_session.dart';
 import '../services/temp_storage.dart';
+import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
@@ -853,6 +854,7 @@ class _AlignmentOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final radius = context.corners.inside(10);
     return Semantics(
       button: true,
       selected: selected,
@@ -865,12 +867,14 @@ class _AlignmentOption extends StatelessWidget {
             curve: Curves.easeOut,
             height: 46,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: selected ? palette.ink : Colors.transparent,
-              border: Border.all(
-                color: selected ? palette.ink : palette.hairline,
+              shape: context.corners.shape(
+                radius,
+                BorderSide(
+                  color: selected ? palette.ink : palette.hairline,
+                ),
               ),
-              borderRadius: BorderRadius.circular(2),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,

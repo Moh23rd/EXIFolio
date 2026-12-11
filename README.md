@@ -32,8 +32,12 @@ Everything runs on the phone. There is no account, no server and no ad.
 - **Same format**: the saved frame keeps the photo's format: JPEG, PNG, WebP,
   GIF or HEIC. A HEIC photo is written by the HEIF encoder of the phone; on a
   phone without one, the app saves a JPEG and says so.
-- **Settings**: theme Auto, Light or Dark, saved on the phone, plus an About
-  section with the version number.
+- **Two looks in Settings**: **Paper**, the warm paper look with sharp
+  corners, and **Mono**, pure black and white with continuous corners. Each
+  look follows Auto, Light or Dark. The choice is saved on the phone.
+- **One corner rule**: controls use a squircle (a continuous corner) in Mono.
+  The radius comes from the glass corner of the phone, and a nested control
+  takes the outer radius less its gap, so the curves share one centre.
 
 ## Get the APK from GitHub Actions
 
@@ -103,12 +107,13 @@ lib/
     photo_importer.dart   Android photo picker
     photo_session.dart    one imported photo, ready for the editor
     temp_storage.dart     removes the picker copies from the app cache
-  settings/               the saved theme choice
+    device_corners.dart   the glass corner radius of the phone
+  settings/               the saved look and brightness
   screens/                home, editor, settings, details, colour, aspect
   widgets/                frame preview, bars, buttons, routes
-  theme/                  light and dark palettes, type styles
+  theme/                  palettes, type styles, corner language
 android/app/src/main/
-  kotlin/app/exifframe/MainActivity.kt   the HEIF encoder channel
+  kotlin/app/exifframe/MainActivity.kt   the HEIF encoder and the corner radius
   res/drawable/ic_launcher_foreground.xml  the layered app mark
   res/mipmap-anydpi-v26/ic_launcher.xml    the adaptive icon
 ```
@@ -137,6 +142,23 @@ The release APK is signed with the Frames release key. The key and its
 passwords are not in the source; the CI reads them from the repository secrets.
 See [SIGNING.md](SIGNING.md) to make, use or back up the key.
 
+### Low-RAM check
+
+The Android workflow also runs the editor on a 2 GB emulator with a 12 MP
+photo: it opens the editor, chooses **Blur**, exports to the gallery, and writes
+the memory peak to `memory_report.txt` in the app files. The same run prints
+the peak from the host and the installed size of the release APK.
+
+Run the same check by hand on a connected phone:
+
+```sh
+flutter test integration_test/low_ram_test.dart -d <device>
+adb shell run-as app.exifframe cat cache/memory_report.txt
+```
+
+The test writes a 4000x3000 JPEG when no `PHOTO` path is given. To use your own
+photo, add `--dart-define=PHOTO=<path on the phone>`.
+
 ### Add a frame design
 
 Add one `const FrameTemplate` in `lib/frames/templates.dart` and put it in
@@ -156,6 +178,8 @@ flutter test tool/render_icon_test.dart       # preview/icon/
 
 They read the sample photo from `/tmp/exifsample/DSCN0010.jpg` and the fonts
 from `assets/fonts`. They are tools, not part of the app or the workflow.
+The capture tool also writes the Mono look: `01c-home-mono`, `02b-settings-mono`,
+`03b-settings-mono-dark` and `07b-editor-mono`.
 
 ## Notes and known limits
 
@@ -174,7 +198,8 @@ from `assets/fonts`. They are tools, not part of the app or the workflow.
   photo with sun and hills, and two caption bars.
 - The release APK is signed with the Frames release key. Keep the key and its
   passwords safe; see [SIGNING.md](SIGNING.md).
-- The theme choice is saved. The other choices last while the editor is open.
+- The look and the brightness are saved. The other choices last while the
+  editor is open.
 
 ## Fonts
 
