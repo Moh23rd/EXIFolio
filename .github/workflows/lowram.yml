@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build the APKs and the 12 MP photo
+    name: Build the release APKs and the 12 MP photo
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -68,16 +68,12 @@ jobs:
           flutter build apk --release --split-per-abi
           ls -lh build/app/outputs/flutter-apk/*.apk
 
-      - name: Build the debug APK
-        run: flutter build apk --debug
-
-      - name: Save the APKs and the photo
+      - name: Save the APK and the photo
         uses: actions/upload-artifact@v4
         with:
           name: lowram-build
           path: |
             build/photo12mp.jpg
-            build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/app-x86_64-release.apk
           if-no-files-found: error
           retention-days: 7
@@ -120,11 +116,14 @@ jobs:
       - name: Install packages
         run: flutter pub get
 
-      - name: Download the APKs and the photo
+      - name: Download the APK and the photo
         uses: actions/download-artifact@v4
         with:
           name: lowram-build
           path: build
+
+      - name: Build the debug APK
+        run: flutter build apk --debug
 
       - name: Enable KVM
         run: |
@@ -170,9 +169,9 @@ jobs:
             ( while true; do pid=$(adb shell pidof app.exifframe 2>/dev/null | tr -d '\r' || true); if [ -n "$pid" ]; then line=$(adb shell "grep -E 'VmHWM|VmRSS' /proc/$pid/status" 2>/dev/null | tr -d '\r' | tr '\n' ' ' || true); echo "pid=$pid $line" >> /tmp/mem.log; fi; sleep 0.25; done ) & echo $! > /tmp/sampler.pid
 
             adb logcat -c
-            TEST_EXIT=0
-            timeout 900 flutter test integration_test/low_ram_test.dart -d emulator-5554 --reporter expanded --dart-define=PHOTO=/data/user/0/app.exifframe/files/photo12mp.jpg > lowram-test.log 2>&1 || TEST_EXIT=$?
-            echo "test_exit=$TEST_EXIT"
+            rm -f /tmp/test_exit
+            timeout 900 flutter test integration_test/low_ram_test.dart -d emulator-5554 --reporter expanded --dart-define=PHOTO=/data/user/0/app.exifframe/files/photo12mp.jpg > lowram-test.log 2>&1 || echo $? > /tmp/test_exit
+            echo "test_exit=$(cat /tmp/test_exit 2>/dev/null)"
             cat lowram-test.log || true
 
             kill $(cat /tmp/sampler.pid) 2>/dev/null || true
@@ -185,7 +184,7 @@ jobs:
 
             echo "== host samples =="
             echo "samples=$(wc -l < /tmp/mem.log)"
-            grep -o 'VmHWM:[ ]*[0-9]*' /tmp/mem.log | grep -o '[0-9]*' | sort -n | tail -1 | awk '{print "sampled_peak_vmhwm_kb="$1}' || true
+            grep -oE 'VmHWM:[[:space:]]*[0-9]+' /tmp/mem.log | grep -oE '[0-9]+' | sort -n | tail -1 | awk '{print "sampled_peak_vmhwm_kb="$1}' || true
             grep -o 'pid=[0-9]*' /tmp/mem.log | sort -u
 
             echo "== memory after export =="
@@ -202,11 +201,14 @@ jobs:
             adb wait-for-device
             adb uninstall app.exifframe || true
             adb install -r -t build/app/outputs/flutter-apk/app-x86_64-release.apk
-            APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | tr -d '\r')
+            APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | head -1 | tr -d '\r')
+            if [ -z "$APK_PATH" ]; then sleep 5; APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | head -1 | tr -d '\r'); fi
             CODE_DIR=$(dirname "$APK_PATH")
             echo "code_dir=$CODE_DIR"
-            adb shell "ls -l '$APK_PATH'"
-            APP_KB=$(adb shell "du -sk '$CODE_DIR'" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
+            if [ -n "$APK_PATH" ]; then adb shell "ls -l '$APK_PATH'"; fi
+            APP_KB=0
+            DATA_KB=0
+            if [ -n "$CODE_DIR" ] && [ "$CODE_DIR" != "." ]; then APP_KB=$(adb shell "du -sk '$CODE_DIR'" 2>/dev/null | tr -d '\r' | awk '{print $1}'); fi
             DATA_KB=$(adb shell "du -sk /data/data/app.exifframe" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
             if [ -z "$APP_KB" ]; then APP_KB=0; fi
             if [ -z "$DATA_KB" ]; then DATA_KB=0; fi
@@ -215,7 +217,7 @@ jobs:
             echo "release_installed_total_mb=$(( (APP_KB + DATA_KB) / 1024 ))"
             adb shell "du -sk '$CODE_DIR' /data/data/app.exifframe" || true
 
-            exit "$TEST_EXIT"
+            EXIT_CODE=$(cat /tmp/test_exit 2>/dev/null); if [ -z "$EXIT_CODE" ]; then EXIT_CODE=0; fi; exit "$EXIT_CODE"
 
       - name: Upload the memory report
         if: always()
