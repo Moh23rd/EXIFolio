@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:exifframe/frames/frame_caption.dart';
 import 'package:exifframe/frames/frame_composition.dart';
+import 'package:exifframe/frames/frame_paper.dart';
 import 'package:exifframe/frames/frame_template.dart';
 import 'package:exifframe/frames/templates.dart';
 import 'package:exifframe/services/frame_exporter.dart';
@@ -121,7 +122,7 @@ void main() {
         template: paperTemplate,
         caption: _caption,
         alignment: CaptionAlignment.right,
-        paper: _paper,
+        paper: const FramePaper.color(_paper),
       );
 
       expect(result.format, ImageFormat.png);
@@ -137,7 +138,7 @@ void main() {
         caption: _caption,
         photo: photo,
         alignment: CaptionAlignment.right,
-        paper: _paper,
+        paper: const FramePaper.color(_paper),
       );
       var scale = photo.width / composition.contentWidth;
       final longEdge = math.max(
@@ -212,10 +213,10 @@ void main() {
       final path = await _writePhoto(ImageFormat.gif);
       final result = await const FrameExporter().export(
         photoPath: path,
-        template: filmTemplate,
+        template: polaroidTemplate,
         caption: _caption,
         alignment: CaptionAlignment.right,
-        paper: _paper,
+        paper: const FramePaper.color(_paper),
       );
 
       expect(result.format, ImageFormat.gif);
@@ -240,7 +241,7 @@ void main() {
         template: instaxTemplate,
         caption: _caption,
         alignment: CaptionAlignment.right,
-        paper: _paper,
+        paper: const FramePaper.color(_paper),
       );
 
       expect(result.format, ImageFormat.webp);
@@ -270,6 +271,129 @@ void main() {
     });
   });
 
+  testWidgets('the chosen aspect ratio makes a square frame', (tester) async {
+    await tester.runAsync(() async {
+      final path = await _writePhoto(ImageFormat.png);
+      final photo = await decodeImageBytes(await File(path).readAsBytes());
+      final composition = FrameComposition(
+        template: paperTemplate,
+        caption: _caption,
+        photo: photo,
+        aspect: 1,
+      );
+      expect(
+        composition.size.width / composition.size.height,
+        closeTo(1, 0.001),
+      );
+      // The photo window keeps the photo shape, so the whole photo is visible.
+      expect(
+        composition.photoRect.width / composition.photoRect.height,
+        closeTo(photo.width / photo.height, 0.001),
+      );
+      composition.dispose();
+      photo.dispose();
+    });
+  });
+
+  testWidgets('an aspect ratio reaches the saved file', (tester) async {
+    await tester.runAsync(() async {
+      final path = await _writePhoto(ImageFormat.png);
+      const exporter = FrameExporter(maxLongEdge: 2000);
+
+      for (final aspect in [1.0, 1.5, 0.5625]) {
+        final result = await exporter.export(
+          photoPath: path,
+          template: paperTemplate,
+          caption: _caption,
+          aspect: aspect,
+        );
+
+        final photo = await decodeImageBytes(await File(path).readAsBytes());
+        final composition = FrameComposition(
+          template: paperTemplate,
+          caption: _caption,
+          photo: photo,
+          aspect: aspect,
+        );
+        var scale = photo.width / composition.contentWidth;
+        final longEdge = math.max(
+          composition.size.width,
+          composition.size.height,
+        );
+        if (longEdge * scale > exporter.maxLongEdge) {
+          scale = exporter.maxLongEdge / longEdge;
+        }
+
+        expect(
+          result.width,
+          (composition.size.width * scale).round(),
+          reason: 'width at $aspect',
+        );
+        expect(
+          result.height,
+          (composition.size.height * scale).round(),
+          reason: 'height at $aspect',
+        );
+        expect(
+          composition.size.width / composition.size.height,
+          closeTo(aspect, 0.001),
+          reason: 'frame shape at $aspect',
+        );
+        expect(
+          composition.photoRect.width / composition.photoRect.height,
+          closeTo(photo.width / photo.height, 0.001),
+          reason: 'photo shape at $aspect',
+        );
+        composition.dispose();
+        photo.dispose();
+      }
+    });
+  });
+
+  testWidgets('a blur paper fills the border with the photo', (tester) async {
+    await tester.runAsync(() async {
+      final path = await _writePhoto(ImageFormat.png);
+      final result = await const FrameExporter(maxLongEdge: 1200).export(
+        photoPath: path,
+        template: paperTemplate,
+        caption: _caption,
+        paper: const FramePaper.blur(),
+      );
+
+      final saved = await decodeImageBytes(result.bytes);
+      final pixels = await saved.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final data = pixels!.buffer.asUint8List(
+        pixels.offsetInBytes,
+        pixels.lengthInBytes,
+      );
+      // The top-left corner is frame paper. With blur it is a soft copy of the
+      // photo, not the template paper (0xF6, 0xF1, 0xE7).
+      final r = data[0];
+      final g = data[1];
+      final b = data[2];
+      expect(
+        (r - 0xF6).abs() + (g - 0xF1).abs() + (b - 0xE7).abs(),
+        greaterThan(30),
+      );
+      expect(data[3], 255);
+
+      // The border at the photo's centre line is a blend of the two halves, so
+      // it is not close to either sharp quarter colour. This fails if the blur
+      // filter is ignored.
+      final x = result.width ~/ 2;
+      final y = (result.width * 0.036).round();
+      final index = (y * result.width + x) * 4;
+      final br = data[index];
+      final bg = data[index + 1];
+      final bb = data[index + 2];
+      final left = (br - 182).abs() + (bg - 117).abs() + (bb - 49).abs();
+      final right = (br - 20).abs() + (bg - 82).abs() + (bb - 121).abs();
+      expect(left, greaterThan(30));
+      expect(right, greaterThan(30));
+      saved.dispose();
+    });
+  });
+
   testWidgets('a JPEG photo is saved as a JPEG', (tester) async {
     await tester.runAsync(() async {
       final path = await _writePhoto(ImageFormat.jpeg);
@@ -278,7 +402,7 @@ void main() {
         template: galleryTemplate,
         caption: _caption,
         alignment: CaptionAlignment.right,
-        paper: _paper,
+        paper: const FramePaper.color(_paper),
       );
 
       expect(result.format, ImageFormat.jpeg);
