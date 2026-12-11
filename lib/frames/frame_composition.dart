@@ -772,32 +772,45 @@ class FrameComposition {
 
   /// A soft copy of the photo, cropped to cover the page.
   ///
-  /// The cover is drawn into a layer and the layer is blurred. A filter on a
-  /// single draw call fails on some phone renderers and leaves a white page.
-  /// The page is clipped first, so the blur has no soft, transparent edge.
+  /// The blur comes from 25 normal image draws with a Gaussian weight. A GPU
+  /// image filter leaves a white page on some phone renderers, so the border
+  /// uses no image filter. Each draw covers the page, so the border has no
+  /// soft, transparent edge.
   void _paintBlurredPhoto(ui.Canvas canvas, ui.Rect page) {
-    final sigma = referenceWidth * 0.06;
+    const weights = [1, 4, 6, 4, 1];
+    const totalWeight = 256; // 16 × 16
+    final step = referenceWidth * 0.06;
+    final spread = step * 2;
+    final cover = page.inflate(spread + 1);
     final source = ui.Size(photo.width.toDouble(), photo.height.toDouble());
-    final sourceRect = _cropTo(page.width / page.height, source);
+    final sourceRect = _cropTo(cover.width / cover.height, source);
+    final paint = ui.Paint()
+      ..filterQuality = ui.FilterQuality.high
+      ..isAntiAlias = true
+      ..blendMode = ui.BlendMode.plus;
     canvas.save();
     canvas.clipRect(page);
-    canvas.saveLayer(
-      page,
-      ui.Paint()
-        ..imageFilter = ui.ImageFilter.blur(
-          sigmaX: sigma,
-          sigmaY: sigma,
-          tileMode: ui.TileMode.clamp,
-        ),
-    );
-    canvas.drawImageRect(
-      photo,
-      sourceRect,
-      page,
-      ui.Paint()
-        ..filterQuality = ui.FilterQuality.high
-        ..isAntiAlias = true,
-    );
+    // A plain layer, with no filter: every phone renderer can draw it.
+    canvas.saveLayer(page, ui.Paint());
+    for (var row = 0; row < weights.length; row++) {
+      for (var col = 0; col < weights.length; col++) {
+        final weight = weights[col] * weights[row];
+        final dx = (col - 2) * step;
+        final dy = (row - 2) * step;
+        canvas.drawImageRect(
+          photo,
+          sourceRect,
+          cover.shift(ui.Offset(dx, dy)),
+          paint
+            ..color = ui.Color.fromARGB(
+              (weight * 255 / totalWeight).round(),
+              255,
+              255,
+              255,
+            ),
+        );
+      }
+    }
     canvas.restore();
     canvas.restore();
   }
