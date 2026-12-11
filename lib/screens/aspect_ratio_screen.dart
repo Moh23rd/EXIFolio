@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../frames/frame_caption.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
-import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
@@ -162,7 +161,6 @@ class _RatioChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final corners = context.corners;
     return Semantics(
       button: true,
       selected: selected,
@@ -176,9 +174,8 @@ class _RatioChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
             decoration: ShapeDecoration(
               color: selected ? palette.ink : Colors.transparent,
-              shape: corners.shape(
-                corners.inside(12),
-                BorderSide(
+              shape: StadiumBorder(
+                side: BorderSide(
                   color: selected ? palette.ink : palette.hairline,
                 ),
               ),
