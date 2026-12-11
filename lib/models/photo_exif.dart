@@ -89,6 +89,21 @@ class PhotoExif {
     return date == null ? null : formatExifDate(date);
   }
 
+  /// `December 12`. Used by the Collage and One Day templates.
+  String? get monthDay {
+    final date = dateTaken;
+    return date == null ? null : '${_months[date.month - 1]} ${date.day}';
+  }
+
+  /// `Saturday`. Used by the One Day template.
+  String? get weekday {
+    final date = dateTaken;
+    return date == null ? null : _weekdays[date.weekday - 1];
+  }
+
+  /// `2026`. Used by the Phone and One Day templates.
+  String? get year => dateTaken?.year.toString();
+
   /// Coordinates in a short form: `35.6812° N, 139.7671° E`.
   String? get coordinatesLabel {
     final lat = latitude;
@@ -151,4 +166,14 @@ const _months = <String>[
   'October',
   'November',
   'December',
+];
+
+const _weekdays = <String>[
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
 ];

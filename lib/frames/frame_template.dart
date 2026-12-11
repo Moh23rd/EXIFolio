@@ -1,5 +1,7 @@
 import 'package:flutter/painting.dart';
 
+import 'frame_paper.dart';
+
 /// Where the caption block sits in the frame.
 enum CaptionPlacement { belowPhoto, overlayBottom }
 
@@ -22,12 +24,23 @@ enum FrameOrnament {
   ruleAboveCaption,
 }
 
+/// The layout family of a template.
+enum FrameLayout {
+  /// One photo and an optional caption.
+  standard,
+
+  /// Four crops of the photo on one page.
+  collage,
+
+  /// One photo with a header and a footer in a wide margin.
+  journal,
+}
+
 /// A frame design. All sizes are fractions of the frame width, so one template
 /// renders the same at preview size and at export size.
 ///
 /// To add a design, make one more `const FrameTemplate` and add it to
-/// `frameTemplates` in `templates.dart`. Nothing else changes: the composer
-/// lays out any template from these values.
+/// `frameTemplates` in `templates.dart`. Most designs need only these values.
 class FrameTemplate {
   const FrameTemplate({
     required this.id,
@@ -54,6 +67,16 @@ class FrameTemplate {
     this.ornament = FrameOrnament.none,
     this.bleedPhoto = false,
     this.headlineItalic = true,
+    this.layout = FrameLayout.standard,
+    this.splitCaption = false,
+    this.showDate = true,
+    this.defaultPaper,
+    this.blurInk,
+    this.blurInkMuted,
+    this.blurAccent,
+    this.photoBorder,
+    this.photoBorderWidth = 0.0024,
+    this.headerTitle,
   });
 
   final String id;
@@ -118,4 +141,41 @@ class FrameTemplate {
   final bool bleedPhoto;
 
   final bool headlineItalic;
+
+  /// The layout family. The standard layout has one photo and a caption. The
+  /// collage splits the photo into four crops. The journal adds a header and a
+  /// footer in a wide margin.
+  final FrameLayout layout;
+
+  /// Draws the camera part of the settings on the left and the rest on the
+  /// right, with the date under the right part. Used by Phone and Haze.
+  final bool splitCaption;
+
+  /// Shows the date in a split caption. Haze hides it.
+  final bool showDate;
+
+  /// The paper a template starts with. A blur here shows the design with a
+  /// blurred photo border before the user picks a paper.
+  final FramePaper? defaultPaper;
+
+  /// Ink over a blurred photo. The default is light.
+  final Color? blurInk;
+
+  final Color? blurInkMuted;
+
+  final Color? blurAccent;
+
+  /// A thin line just outside the photo. Phone and Haze use a light line.
+  final Color? photoBorder;
+
+  /// Width of [photoBorder], as a fraction of the frame width.
+  final double photoBorderWidth;
+
+  /// Fixed title in the journal header, for example `One Day, One Frame`.
+  final String? headerTitle;
+
+  /// True when the caption position buttons change this template. The split,
+  /// collage and journal layouts set their own caption positions.
+  bool get usesCaptionAlignment =>
+      layout == FrameLayout.standard && !splitCaption;
 }

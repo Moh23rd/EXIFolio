@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 
+import 'frame_paper.dart';
 import 'frame_template.dart';
 
 /// A card of warm paper with a short rule over the caption. The quiet default.
@@ -133,6 +134,125 @@ const editorialTemplate = FrameTemplate(
   headlineItalic: false,
 );
 
+/// The phone camera look: a near full-frame print, a thin light edge, and a
+/// dark band with the camera on the left and the settings and date on the
+/// right.
+const phoneTemplate = FrameTemplate(
+  id: 'phone',
+  name: 'Phone',
+  description: 'Near full frame, dark band, camera and settings.',
+  paper: Color(0xFF302C29),
+  ink: Color(0xFFF6F1E8),
+  inkMuted: Color(0xFFD8D0C4),
+  accent: Color(0xFFEDE6DA),
+  pageMargin: 0.008,
+  captionGap: 0.018,
+  captionTrailing: 1.15,
+  captionPlacement: CaptionPlacement.belowPhoto,
+  captionAlignment: CaptionAlignment.left,
+  headlineSize: 0.03,
+  detailSize: 0.02,
+  dateSize: 0.018,
+  detailTracking: 0.04,
+  dateTracking: 0.06,
+  lineGap: 0.012,
+  photoRadius: 0,
+  captionInset: 0.035,
+  splitCaption: true,
+  photoBorder: Color(0xFFF3EDE2),
+  photoBorderWidth: 0.002,
+  bleedPhoto: true,
+);
+
+/// The soft border: a blurred copy of the photo around a sharp print, a white
+/// hairline, and the camera and settings in split lines.
+const hazeTemplate = FrameTemplate(
+  id: 'haze',
+  name: 'Haze',
+  description: 'Blurred border, hairline print edge, split caption.',
+  paper: Color(0xFFD9D2C8),
+  ink: Color(0xFF2A2620),
+  inkMuted: Color(0xFF6F675C),
+  accent: Color(0xFFFFFFFF),
+  pageMargin: 0.062,
+  captionGap: 0.026,
+  captionTrailing: 0.75,
+  captionPlacement: CaptionPlacement.belowPhoto,
+  captionAlignment: CaptionAlignment.left,
+  headlineSize: 0.03,
+  detailSize: 0.02,
+  dateSize: 0.018,
+  detailTracking: 0.04,
+  dateTracking: 0.06,
+  lineGap: 0.012,
+  photoRadius: 0,
+  photoInner: 0.006,
+  captionInset: 0.062,
+  splitCaption: true,
+  showDate: false,
+  defaultPaper: FramePaper.blur(),
+  blurInk: Color(0xFF2A2620),
+  blurInkMuted: Color(0xFF6F675C),
+  blurAccent: Color(0xFFFFFFFF),
+  photoBorder: Color(0xFFFFFFFF),
+  photoBorderWidth: 0.0024,
+);
+
+/// The contact sheet: four crops of the photo on warm paper, with the date and
+/// the settings below.
+const collageTemplate = FrameTemplate(
+  id: 'collage',
+  name: 'Collage',
+  description: 'Four crops on warm paper, date and settings.',
+  paper: Color(0xFFF3F0E4),
+  ink: Color(0xFF1F1D1A),
+  inkMuted: Color(0xFF5E5A52),
+  accent: Color(0xFF1F1D1A),
+  pageMargin: 0.125,
+  captionGap: 0.032,
+  captionTrailing: 0.7,
+  captionPlacement: CaptionPlacement.belowPhoto,
+  captionAlignment: CaptionAlignment.left,
+  headlineSize: 0.026,
+  detailSize: 0.018,
+  dateSize: 0.0125,
+  detailTracking: 0.02,
+  dateTracking: 0.04,
+  lineGap: 0.012,
+  photoRadius: 0,
+  layout: FrameLayout.collage,
+);
+
+/// The daily page: one sharp photo in a wide blurred margin, with a title and
+/// the year at the top and the date and weekday at the foot.
+const journalTemplate = FrameTemplate(
+  id: 'journal',
+  name: 'One Day',
+  description: 'Wide blur margin, header and footer, one photo.',
+  paper: Color(0xFF6A645B),
+  ink: Color(0xFFF7F2E8),
+  inkMuted: Color(0xFFD8D0C2),
+  accent: Color(0xFFF7F2E8),
+  pageMargin: 0.18,
+  captionGap: 0.03,
+  captionTrailing: 0.6,
+  captionPlacement: CaptionPlacement.belowPhoto,
+  captionAlignment: CaptionAlignment.left,
+  headlineSize: 0.028,
+  detailSize: 0.012,
+  dateSize: 0.012,
+  detailTracking: 0.04,
+  dateTracking: 0.04,
+  lineGap: 0.012,
+  photoRadius: 0,
+  layout: FrameLayout.journal,
+  defaultPaper: FramePaper.blur(),
+  blurInk: Color(0xFFF7F2E8),
+  blurInkMuted: Color(0xFFD8D0C2),
+  blurAccent: Color(0xCCF7F2E8),
+  headerTitle: 'One Day, One Frame',
+);
+
 /// Every template the editor can show.
 const frameTemplates = <FrameTemplate>[
   paperTemplate,
@@ -140,6 +260,10 @@ const frameTemplates = <FrameTemplate>[
   polaroidTemplate,
   instaxTemplate,
   editorialTemplate,
+  phoneTemplate,
+  hazeTemplate,
+  collageTemplate,
+  journalTemplate,
 ];
 
 /// A short line about a saved colour for the frame picker.
