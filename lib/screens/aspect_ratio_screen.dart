@@ -9,6 +9,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
 import '../widgets/editor_workbench.dart';
+import '../widgets/full_frame_view.dart';
 import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
@@ -28,12 +29,14 @@ class AspectRatioScreen extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.blurPhoto,
     this.aspect,
     this.alignment,
     this.paper,
   });
 
   final ui.Image photo;
+  final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
   final double? aspect;
@@ -88,6 +91,16 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                 previewKey: const Key('aspect-preview'),
                 preview: AnimatedFramePreview(
                   photo: widget.photo,
+                  blurPhoto: widget.blurPhoto,
+                  caption: widget.caption,
+                  template: widget.template,
+                  alignment: widget.alignment,
+                  paper: widget.paper,
+                  aspect: _aspect,
+                ),
+                fullPreview: FullFrameScreen(
+                  photo: widget.photo,
+                  blurPhoto: widget.blurPhoto,
                   caption: widget.caption,
                   template: widget.template,
                   alignment: widget.alignment,
