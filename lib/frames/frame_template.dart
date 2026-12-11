@@ -8,18 +8,15 @@ enum CaptionAlignment { left, center, right }
 
 /// The structural mark a template draws around the photo.
 ///
-/// These are shapes, not settings: a mat line, a film rebate with sprocket
-/// holes, or a short rule above the caption. They are what makes one template
-/// look unlike another, even with the same photo and text.
+/// These are shapes, not settings: a mat line or a short rule above the
+/// caption. They are what makes one template look unlike another, even with the
+/// same photo and text.
 enum FrameOrnament {
   /// No mark. The photo edge is the only frame.
   none,
 
   /// A thin line around the mat opening, as on a mounted print.
   matLine,
-
-  /// Sprocket holes above and below the photo, as on a film rebate.
-  sprockets,
 
   /// A short rule above the caption block.
   ruleAboveCaption,
@@ -72,7 +69,7 @@ class FrameTemplate {
   /// Colour of the date line.
   final Color inkMuted;
 
-  /// Small marks: the mat line, the sprocket holes, the caption rule.
+  /// Small marks: the mat line and the caption rule.
   final Color accent;
 
   /// Page margin on every side, as a fraction of the frame width.

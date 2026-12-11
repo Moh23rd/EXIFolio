@@ -133,32 +133,6 @@ const editorialTemplate = FrameTemplate(
   headlineItalic: false,
 );
 
-/// The film rebate: black stock, amber sprocket holes above and below the
-/// frame, and tiny tracked type in the margin.
-const filmTemplate = FrameTemplate(
-  id: 'film',
-  name: 'Film',
-  description: 'Black rebate, amber sprocket holes, tiny tracked type.',
-  paper: Color(0xFF15130F),
-  ink: Color(0xFFF2EADA),
-  inkMuted: Color(0xFF9E9484),
-  accent: Color(0xFFC8935A),
-  pageMargin: 0.035,
-  captionGap: 0.032,
-  captionTrailing: 1.3,
-  captionPlacement: CaptionPlacement.belowPhoto,
-  captionAlignment: CaptionAlignment.left,
-  headlineSize: 0.032,
-  detailSize: 0.011,
-  dateSize: 0.0105,
-  detailTracking: 0.22,
-  dateTracking: 0.22,
-  lineGap: 0.012,
-  photoRadius: 0.002,
-  ornament: FrameOrnament.sprockets,
-  headlineItalic: true,
-);
-
 /// Every template the editor can show.
 const frameTemplates = <FrameTemplate>[
   paperTemplate,
@@ -166,7 +140,6 @@ const frameTemplates = <FrameTemplate>[
   polaroidTemplate,
   instaxTemplate,
   editorialTemplate,
-  filmTemplate,
 ];
 
 /// A short line about a saved colour for the frame picker.
