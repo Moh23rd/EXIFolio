@@ -6,7 +6,6 @@ import '../frames/frame_caption.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../frames/templates.dart';
-import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/editor_workbench.dart';
@@ -283,7 +282,6 @@ class _ModeOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final radius = context.corners.inside(10);
     return Semantics(
       button: true,
       selected: selected,
@@ -298,9 +296,8 @@ class _ModeOption extends StatelessWidget {
             alignment: Alignment.center,
             decoration: ShapeDecoration(
               color: selected ? palette.ink : Colors.transparent,
-              shape: context.corners.shape(
-                radius,
-                BorderSide(
+              shape: StadiumBorder(
+                side: BorderSide(
                   color: selected ? palette.ink : palette.hairline,
                 ),
               ),
