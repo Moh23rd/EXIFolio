@@ -4,6 +4,7 @@ import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
+import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../frames/templates.dart';
 import '../models/photo_exif.dart';
@@ -17,6 +18,7 @@ import '../widgets/metadata_table.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
+import 'aspect_ratio_screen.dart';
 import 'frame_color_screen.dart';
 import 'metadata_edit_screen.dart';
 
@@ -46,7 +48,8 @@ class _EditorScreenState extends State<EditorScreen> {
 
   FrameTemplate _template = paperTemplate;
   CaptionAlignment? _alignment;
-  Color? _paper;
+  FramePaper? _paper;
+  double? _aspect;
 
   FrameCaption get _caption => FrameCaption.fromExif(_exif ?? PhotoExif.empty);
 
@@ -81,6 +84,24 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
+  Future<void> _openAspect() async {
+    final session = _session;
+    if (session == null) return;
+    final result = await Navigator.of(context).push<AspectRatioResult>(
+      appRoute(
+        (context) => AspectRatioScreen(
+          photo: session.preview,
+          caption: _caption,
+          template: _template,
+          aspect: _aspect,
+          alignment: _alignment,
+          paper: _paper,
+        ),
+      ),
+    );
+    if (result != null && mounted) setState(() => _aspect = result.aspect);
+  }
+
   Future<void> _openColor() async {
     final session = _session;
     if (session == null) return;
@@ -92,10 +113,11 @@ class _EditorScreenState extends State<EditorScreen> {
           template: _template,
           alignment: _alignment,
           paper: _paper,
+          aspect: _aspect,
         ),
       ),
     );
-    if (result != null && mounted) setState(() => _paper = result.color);
+    if (result != null && mounted) setState(() => _paper = result.paper);
   }
 
   Future<void> _openDetails() async {
@@ -121,6 +143,7 @@ class _EditorScreenState extends State<EditorScreen> {
         caption: _caption,
         alignment: _alignment,
         paper: _paper,
+        aspect: _aspect,
       );
       await Gal.putImageBytes(
         result.bytes,
@@ -228,6 +251,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   template: _template,
                   alignment: _alignment,
                   paper: _paper,
+                  aspect: _aspect,
                 ),
               ),
             ),
@@ -238,9 +262,21 @@ class _EditorScreenState extends State<EditorScreen> {
           children: [
             Expanded(
               child: ActionTile(
-                icon: Icons.palette_outlined,
+                icon: Icons.aspect_ratio,
+                label: 'Aspect',
+                onPressed: _openAspect,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ActionTile(
+                icon: _paper?.blur == true
+                    ? Icons.blur_on
+                    : Icons.palette_outlined,
                 label: 'Colour',
-                swatch: _paper ?? _template.paper,
+                swatch: _paper?.blur == true
+                    ? null
+                    : (_paper?.color ?? _template.paper),
                 onPressed: _openColor,
               ),
             ),
@@ -260,6 +296,7 @@ class _EditorScreenState extends State<EditorScreen> {
           caption: _caption,
           alignment: _alignment,
           paper: _paper,
+          aspect: _aspect,
           selected: _template.id,
           onSelected: (template) => setState(() => _template = template),
         ),
@@ -346,13 +383,15 @@ class _TemplateCard extends StatelessWidget {
     required this.onTap,
     this.alignment,
     this.paper,
+    this.aspect,
   });
 
   final FrameTemplate template;
   final ui.Image photo;
   final FrameCaption caption;
   final CaptionAlignment? alignment;
-  final Color? paper;
+  final FramePaper? paper;
+  final double? aspect;
   final bool selected;
   final VoidCallback onTap;
 
@@ -378,6 +417,7 @@ class _TemplateCard extends StatelessWidget {
                       template: template,
                       alignment: alignment,
                       paper: paper,
+                      aspect: aspect,
                       shadow: false,
                     ),
                   ),
@@ -417,6 +457,7 @@ class _TemplateStrip extends StatefulWidget {
     required this.onSelected,
     this.alignment,
     this.paper,
+    this.aspect,
   });
 
   final ui.Image photo;
@@ -424,7 +465,8 @@ class _TemplateStrip extends StatefulWidget {
   final String selected;
   final ValueChanged<FrameTemplate> onSelected;
   final CaptionAlignment? alignment;
-  final Color? paper;
+  final FramePaper? paper;
+  final double? aspect;
 
   @override
   State<_TemplateStrip> createState() => _TemplateStripState();
@@ -545,6 +587,7 @@ class _TemplateStripState extends State<_TemplateStrip> {
                 caption: widget.caption,
                 alignment: widget.alignment,
                 paper: widget.paper,
+                aspect: widget.aspect,
                 selected: template.id == widget.selected,
                 onTap: () {
                   widget.onSelected(template);
