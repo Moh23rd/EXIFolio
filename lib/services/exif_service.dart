@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:exif_reader/exif_reader.dart';
+import 'package:random_access_source/random_access_source.dart';
 
 import '../models/photo_exif.dart';
 
@@ -10,9 +10,21 @@ import '../models/photo_exif.dart';
 class ExifService {
   const ExifService();
 
+  /// Reads the tags from a file. The file is read in small pieces at the
+  /// offsets the EXIF block names, so a large photo does not fill the memory.
   Future<PhotoExif> readFile(String path) async {
-    final bytes = await File(path).readAsBytes();
-    return readBytes(bytes);
+    try {
+      final source = await FileRASource.openPath(path);
+      try {
+        final data = await readExifFromSource(source);
+        return const ExifMapper().map(data.tags);
+      } finally {
+        await source.close();
+      }
+    } on Object {
+      // A broken or unusual file must never stop the import.
+      return PhotoExif.empty;
+    }
   }
 
   Future<PhotoExif> readBytes(Uint8List bytes) async {
@@ -35,7 +47,8 @@ class ExifMapper {
   PhotoExif map(Map<String, IfdTag> tags) {
     final make = _prettifyMake(_text(tags, const ['Image Make', 'EXIF Make']));
     var model = _model(tags);
-    if (make != null && model != null &&
+    if (make != null &&
+        model != null &&
         model.toLowerCase().startsWith(make.toLowerCase())) {
       model = model.substring(make.length).trim();
       if (model.isEmpty) model = null;
@@ -118,9 +131,10 @@ class ExifMapper {
     final known = _makeNames[raw.toUpperCase()];
     if (known != null) return known;
     if (raw == raw.toUpperCase() && raw.length > 3) {
-      return raw
-          .toLowerCase()
-          .replaceAllMapped(RegExp(r'(^|\s)([a-z])'), (m) => '${m[1]}${m[2]!.toUpperCase()}');
+      return raw.toLowerCase().replaceAllMapped(
+        RegExp(r'(^|\s)([a-z])'),
+        (m) => '${m[1]}${m[2]!.toUpperCase()}',
+      );
     }
     return raw;
   }
@@ -171,7 +185,8 @@ class ExifMapper {
   }
 
   String? _iso(Map<String, IfdTag> tags) {
-    final numbers = _numbers(tags['EXIF ISOSpeedRatings']) ??
+    final numbers =
+        _numbers(tags['EXIF ISOSpeedRatings']) ??
         _numbers(tags['EXIF PhotographicSensitivity']);
     if (numbers == null || numbers.isEmpty) return null;
     return numbers.first.round().toString();
@@ -193,21 +208,20 @@ class ExifMapper {
     int part(int index) => int.tryParse(match.group(index) ?? '') ?? 0;
     final year = part(1);
     if (year < 1900) return null;
-    return DateTime(
-      year,
-      part(2),
-      part(3),
-      part(4),
-      part(5),
-      part(6),
-    );
+    return DateTime(year, part(2), part(3), part(4), part(5), part(6));
   }
 
   // -------------------------------------------------------------------- GPS
 
   (double, double)? _gps(Map<String, IfdTag> tags) {
-    final lat = _coordinate(tags['GPS GPSLatitude'], tags['GPS GPSLatitudeRef']);
-    final lon = _coordinate(tags['GPS GPSLongitude'], tags['GPS GPSLongitudeRef']);
+    final lat = _coordinate(
+      tags['GPS GPSLatitude'],
+      tags['GPS GPSLatitudeRef'],
+    );
+    final lon = _coordinate(
+      tags['GPS GPSLongitude'],
+      tags['GPS GPSLongitudeRef'],
+    );
     if (lat == null || lon == null) return null;
     if (lat == 0 && lon == 0) return null;
     return (lat, lon);
@@ -251,7 +265,9 @@ class ExifMapper {
     }
     final printable = _clean(tag.printable).replaceAll(RegExp(r'[\[\]]'), '');
     if (printable.isEmpty) return null;
-    final parts = printable.split(RegExp(r'[,\s]+')).where((part) => part.isNotEmpty);
+    final parts = printable
+        .split(RegExp(r'[,\s]+'))
+        .where((part) => part.isNotEmpty);
     final result = <double>[];
     for (final part in parts) {
       final value = _toDouble(part);
@@ -271,16 +287,16 @@ class ExifMapper {
     if (slash > 0) {
       final numerator = double.tryParse(raw.substring(0, slash));
       final denominator = double.tryParse(raw.substring(slash + 1));
-      if (numerator == null || denominator == null || denominator == 0) return null;
+      if (numerator == null || denominator == null || denominator == 0) {
+        return null;
+      }
       return numerator / denominator;
     }
     return double.tryParse(raw);
   }
 
-  static String _clean(String raw) => raw
-      .replaceAll('\u0000', '')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  static String _clean(String raw) =>
+      raw.replaceAll('\u0000', '').replaceAll(RegExp(r'\s+'), ' ').trim();
 
   static String _formatMm(double value) {
     if ((value - value.roundToDouble()).abs() < 0.05) {
