@@ -1,3 +1,6 @@
+# Captures the Mono screens on a Pixel 6 emulator (API 35) with flutter drive.
+# The screenshots land in the mono-screens artifact.
+
 name: Mono screenshots
 
 on:

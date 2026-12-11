@@ -29,6 +29,20 @@ Future<void> _waitFor(
   throw TestFailure('Timed out after ${seconds}s waiting for $label.');
 }
 
+Future<void> _waitUntilGone(
+  WidgetTester tester,
+  Finder finder,
+  String label, {
+  int seconds = 60,
+}) async {
+  final end = DateTime.now().add(Duration(seconds: seconds));
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isEmpty) return;
+  }
+  throw TestFailure('Timed out after ${seconds}s waiting for $label.');
+}
+
 /// A 4:3 photo with four colour bands, written to the app cache.
 Future<String> _writePhoto() async {
   final file = File('${Directory.systemTemp.path}/mono_photo.jpg');
@@ -65,8 +79,6 @@ void main() {
 
     await tester.pumpWidget(const ExifFrameApp());
     await tester.pump(const Duration(milliseconds: 900));
-    await _waitFor(tester, find.text('CHOOSE A PHOTO'), 'the home screen');
-    await binding.takeScreenshot('mono-home-light');
 
     // Settings: pick Mono, then look at both brightnesses.
     await tester.tap(find.byTooltip('Settings'));
@@ -83,7 +95,12 @@ void main() {
     await tester.tap(find.text('Light'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byTooltip('Back'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    // The home screen in Mono: white paper, black corner button.
+    await _waitFor(tester, find.text('CHOOSE A PHOTO'), 'the home screen');
+    await tester.pump(const Duration(milliseconds: 400));
+    await binding.takeScreenshot('mono-home-light');
 
     // The editor, with the real Mono theme and the real display radius.
     final path = await tester.runAsync(_writePhoto);
@@ -98,13 +115,26 @@ void main() {
       'the editor preview',
       seconds: 90,
     );
-    await tester.pump(const Duration(milliseconds: 400));
+    await _waitUntilGone(
+      tester,
+      find.byType(CircularProgressIndicator),
+      'the photo to load',
+      seconds: 90,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
     await binding.takeScreenshot('mono-editor-light');
 
     // The colour screen shows the background chips.
     await tester.tap(find.text('COLOUR'));
     await tester.pump(const Duration(milliseconds: 600));
     await _waitFor(tester, find.text('BLUR'), 'the colour screen');
+    await _waitUntilGone(
+      tester,
+      find.byType(CircularProgressIndicator),
+      'the colour preview to load',
+      seconds: 90,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
     await binding.takeScreenshot('mono-colour-light');
   });
 }
