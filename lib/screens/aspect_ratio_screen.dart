@@ -1,0 +1,176 @@
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../frames/frame_caption.dart';
+import '../frames/frame_paper.dart';
+import '../frames/frame_template.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_theme.dart';
+import '../widgets/frame_preview.dart';
+import '../widgets/pressable.dart';
+import '../widgets/primary_button.dart';
+import '../widgets/screen_bar.dart';
+
+/// The chosen frame shape. A null [aspect] keeps the template shape.
+class AspectRatioResult {
+  const AspectRatioResult(this.aspect);
+
+  final double? aspect;
+}
+
+/// Sets the shape of the frame. The whole photo stays visible.
+class AspectRatioScreen extends StatefulWidget {
+  const AspectRatioScreen({
+    super.key,
+    required this.photo,
+    required this.caption,
+    required this.template,
+    this.aspect,
+    this.alignment,
+    this.paper,
+  });
+
+  final ui.Image photo;
+  final FrameCaption caption;
+  final FrameTemplate template;
+  final double? aspect;
+  final CaptionAlignment? alignment;
+  final FramePaper? paper;
+
+  @override
+  State<AspectRatioScreen> createState() => _AspectRatioScreenState();
+}
+
+class _AspectRatioScreenState extends State<AspectRatioScreen> {
+  static const _ratios = <(String, double?)>[
+    ('Auto', null),
+    ('1:1', 1),
+    ('4:5', 0.8),
+    ('3:2', 1.5),
+    ('9:16', 0.5625),
+  ];
+
+  double? _aspect;
+
+  @override
+  void initState() {
+    super.initState();
+    _aspect = widget.aspect;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            ScreenBar(
+              title: 'Aspect ratio',
+              trailing: TextAction(
+                label: 'Done',
+                onPressed: () =>
+                    Navigator.of(context).pop(AspectRatioResult(_aspect)),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 420),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: FramePreview(
+                          photo: widget.photo,
+                          caption: widget.caption,
+                          template: widget.template,
+                          alignment: widget.alignment,
+                          paper: widget.paper,
+                          aspect: _aspect,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+                  Text(
+                    'FRAME SHAPE',
+                    style: AppText.label.copyWith(color: palette.inkSoft),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (label, aspect) in _ratios)
+                        _RatioChip(
+                          label: label,
+                          selected: _aspect == aspect,
+                          onTap: () => setState(() => _aspect = aspect),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'The whole photo stays visible. The frame grows around it, '
+                    'and the extra space uses the paper colour or the blur.',
+                    style: AppText.body.copyWith(color: palette.inkSoft),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RatioChip extends StatelessWidget {
+  const _RatioChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label shape',
+      child: Pressable(
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+            decoration: BoxDecoration(
+              color: selected ? palette.ink : Colors.transparent,
+              border: Border.all(
+                color: selected ? palette.ink : palette.hairline,
+              ),
+              borderRadius: BorderRadius.circular(2),
+            ),
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 180),
+              style: AppText.button.copyWith(
+                color: selected ? palette.paper : palette.ink,
+                fontSize: 11,
+              ),
+              child: Text(label.toUpperCase()),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
