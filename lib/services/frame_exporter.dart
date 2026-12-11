@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
+import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import 'heic_encoder.dart';
 import 'image_decoding.dart';
@@ -47,7 +48,8 @@ class FrameExporter {
     required FrameTemplate template,
     required FrameCaption caption,
     CaptionAlignment? alignment,
-    ui.Color? paper,
+    FramePaper? paper,
+    double? aspect,
   }) async {
     final bytes = await File(photoPath).readAsBytes();
     final format = ImageFormat.fromBytes(bytes);
@@ -58,6 +60,7 @@ class FrameExporter {
       photo: photo,
       alignment: alignment,
       paper: paper,
+      aspect: aspect,
     );
 
     ui.Image? rendered;

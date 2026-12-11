@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
+import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../theme/app_palette.dart';
 
@@ -17,6 +18,7 @@ class FramePreview extends StatefulWidget {
     required this.template,
     this.alignment,
     this.paper,
+    this.aspect,
     this.shadow = true,
   });
 
@@ -24,7 +26,10 @@ class FramePreview extends StatefulWidget {
   final FrameCaption caption;
   final FrameTemplate template;
   final CaptionAlignment? alignment;
-  final Color? paper;
+  final FramePaper? paper;
+
+  /// Shape of the frame. Null keeps the template shape.
+  final double? aspect;
   final bool shadow;
 
   @override
@@ -47,7 +52,8 @@ class _FramePreviewState extends State<FramePreview> {
         oldWidget.template != widget.template ||
         oldWidget.caption != widget.caption ||
         oldWidget.alignment != widget.alignment ||
-        oldWidget.paper != widget.paper) {
+        oldWidget.paper != widget.paper ||
+        oldWidget.aspect != widget.aspect) {
       final previous = _composition;
       _composition = _build();
       WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
@@ -60,6 +66,7 @@ class _FramePreviewState extends State<FramePreview> {
     photo: widget.photo,
     alignment: widget.alignment,
     paper: widget.paper,
+    aspect: widget.aspect,
   );
 
   @override
