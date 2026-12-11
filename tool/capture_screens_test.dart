@@ -10,7 +10,9 @@ import 'dart:ui' as ui;
 
 import 'package:exifframe/app.dart';
 import 'package:exifframe/frames/frame_caption.dart';
+import 'package:exifframe/frames/frame_paper.dart';
 import 'package:exifframe/frames/templates.dart';
+import 'package:exifframe/screens/aspect_ratio_screen.dart';
 import 'package:exifframe/screens/editor_screen.dart';
 import 'package:exifframe/screens/frame_color_screen.dart';
 import 'package:exifframe/screens/metadata_edit_screen.dart';
@@ -20,6 +22,7 @@ import 'package:exifframe/services/image_decoding.dart';
 import 'package:exifframe/services/image_format.dart';
 import 'package:exifframe/services/photo_session.dart';
 import 'package:exifframe/settings/settings_controller.dart';
+import 'package:exifframe/widgets/frame_preview.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -172,6 +175,39 @@ void main() {
     debugDisableShadows = true;
   });
 
+  testWidgets('editor scrolled', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExifFrameApp());
+    await _settle(tester);
+
+    late PhotoSession session;
+    await tester.runAsync(() async => session = await _session());
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
+      ),
+    );
+    await _settle(tester);
+
+    // The main frame is the first preview in the tree; the strip is later.
+    final page = Scrollable.of(
+      tester.element(find.byType(FramePreview).first),
+    );
+    await tester.drag(find.byType(FramePreview).first, const Offset(0, -560));
+    await _settle(tester);
+    expect(page.position.pixels, greaterThan(0));
+    await tester.runAsync(() => _capture(tester, '04b-editor-scrolled'));
+
+    navigator.pop();
+    await _settle(tester);
+    debugDisableShadows = true;
+  });
+
   testWidgets('template strip steps', (tester) async {
     debugDisableShadows = false;
     _size(tester, 360, 800);
@@ -222,14 +258,90 @@ void main() {
     }
 
     await push(
+      AspectRatioScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: paperTemplate,
+        aspect: 1,
+        paper: const FramePaper.color(Color(0xFF2F4636)),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '08-aspect'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
+      AspectRatioScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: paperTemplate,
+        aspect: 0.8,
+        paper: const FramePaper.blur(),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '08b-aspect-blur'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
+      AspectRatioScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: paperTemplate,
+        aspect: 1.5,
+        paper: const FramePaper.color(Color(0xFF2F4636)),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '08c-aspect-wide'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
+      AspectRatioScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: paperTemplate,
+        aspect: 0.5625,
+        paper: const FramePaper.blur(),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '08d-aspect-tall'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
       FrameColorScreen(
         photo: session.preview,
         caption: session.caption,
         template: paperTemplate,
-        paper: const Color(0xFF2F4636),
+        paper: const FramePaper.color(Color(0xFF2F4636)),
       ),
     );
     await tester.runAsync(() => _capture(tester, '09-colour'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
+      FrameColorScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: paperTemplate,
+        paper: const FramePaper.blur(),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '09b-colour-blur'));
+    navigator.pop();
+    await _settle(tester);
+
+    await push(
+      FrameColorScreen(
+        photo: session.preview,
+        caption: session.caption,
+        template: galleryTemplate,
+        paper: const FramePaper.blur(),
+      ),
+    );
+    await tester.runAsync(() => _capture(tester, '09c-colour-blur-gallery'));
     navigator.pop();
     await _settle(tester);
 

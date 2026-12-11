@@ -70,7 +70,6 @@ void main() {
       'Polaroid',
       'Instax',
       'Editorial',
-      'Film',
     ],
     files: const [
       'preview/templates/paper.png',
@@ -78,20 +77,20 @@ void main() {
       'preview/templates/polaroid.png',
       'preview/templates/instax.png',
       'preview/templates/editorial.png',
-      'preview/templates/film.png',
     ],
     cellHeight: 520,
     columns: 3,
   );
   _sheet(
     out: 'preview/sheet-editor.png',
-    titles: const ['Editor', 'Colour'],
+    titles: const ['Editor', 'Editor scrolled', 'Colour'],
     files: const [
       'preview/screens/04-editor-phone.png',
+      'preview/screens/04b-editor-scrolled.png',
       'preview/screens/09-colour.png',
     ],
     cellHeight: 720,
-    columns: 2,
+    columns: 3,
   );
   _sheet(
     out: 'preview/sheet-strip.png',
