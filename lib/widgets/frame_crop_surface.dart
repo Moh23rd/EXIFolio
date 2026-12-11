@@ -169,7 +169,10 @@ class _FrameCropSurfaceState extends State<FrameCropSurface> {
     final direction = _growDirection;
     if (direction == null) return;
     _grown += delta.dx * direction.dx + delta.dy * direction.dy;
-    final next = (_start.inset - _grown / _frameWidth).clamp(
+    // A slow drag: two and a half screen widths for the full border change, so
+    // a short swipe does not snap the print to the paper edge.
+    const damping = 2.5;
+    final next = (_start.inset - _grown / (_frameWidth * damping)).clamp(
       _minInset,
       _maxInset,
     );

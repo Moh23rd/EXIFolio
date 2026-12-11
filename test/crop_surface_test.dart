@@ -73,6 +73,94 @@ void main() {
     expect(last.inset, greaterThanOrEqualTo(PhotoCrop.minInset));
   });
 
+  testWidgets('a drag with no zoom changes the border at once', (tester) async {
+    final image = await tester.runAsync(_square);
+    late PhotoCrop last;
+    var crop = PhotoCrop.original;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 320,
+              child: FrameCropSurface(
+                photo: image!,
+                caption: const FrameCaption(
+                  headline: 'Kamakura, Japan',
+                  details: 'Nikon COOLPIX P6000 · 24mm',
+                ),
+                template: paperTemplate,
+                crop: crop,
+                onCropChanged: (value) {
+                  last = value;
+                  crop = value;
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final box = tester.getRect(find.byType(FrameCropSurface));
+    final gesture = await tester.startGesture(box.center);
+    await gesture.moveBy(const Offset(20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(30, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    expect(last.inset, lessThan(0));
+    expect(last.inset, greaterThanOrEqualTo(PhotoCrop.minInset));
+  });
+
+  testWidgets('a drag on a zoomed photo moves it', (tester) async {
+    final image = await tester.runAsync(_square);
+    late PhotoCrop last;
+    var crop = const PhotoCrop(zoom: 2);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 320,
+              child: FrameCropSurface(
+                photo: image!,
+                caption: const FrameCaption(
+                  headline: 'Kamakura, Japan',
+                  details: 'Nikon COOLPIX P6000 · 24mm',
+                ),
+                template: paperTemplate,
+                crop: crop,
+                onCropChanged: (value) {
+                  last = value;
+                  crop = value;
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final box = tester.getRect(find.byType(FrameCropSurface));
+    final gesture = await tester.startGesture(box.center);
+    await gesture.moveBy(const Offset(30, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(30, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    expect(last.offsetX, greaterThan(0.05));
+    expect(last.inset, 0);
+  });
+
   testWidgets('the surface still draws without a session', (tester) async {
     final image = await tester.runAsync(_square);
     await tester.pumpWidget(
