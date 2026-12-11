@@ -50,3 +50,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local build output and the downloaded APK
+dist/
+
+# Release signing. Keep the key and the passwords out of Git.
+/android/key.properties
+/android/app/frames-release.p12
+/android/signing/
