@@ -44,7 +44,6 @@ void main() {
     expect(editorialTemplate.usesCaptionAlignment, isTrue);
     expect(phoneTemplate.usesCaptionAlignment, isFalse);
     expect(hazeTemplate.usesCaptionAlignment, isFalse);
-    expect(collageTemplate.usesCaptionAlignment, isFalse);
     expect(journalTemplate.usesCaptionAlignment, isFalse);
   });
 

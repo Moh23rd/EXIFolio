@@ -430,7 +430,6 @@ void main() {
       const templates = [
         phoneTemplate,
         hazeTemplate,
-        collageTemplate,
         journalTemplate,
       ];
 
