@@ -54,11 +54,14 @@ else
   exit 1
 fi
 
+# Gradle reads storeFile from android/app, so this path is relative to that
+# directory. A local clone then finds the key without an absolute path.
+store_file="../signing/$(basename "$keystore")"
 cat > "$props" <<EOF
 storePassword=$password
 keyPassword=$password
 keyAlias=$alias
-storeFile=$keystore
+storeFile=$store_file
 storeType=PKCS12
 EOF
 

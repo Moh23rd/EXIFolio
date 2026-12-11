@@ -18,6 +18,10 @@ a new install.
 
 The alias is `frames`. The key is RSA 2048 and valid for 10,000 days.
 
+The `storeFile` value in `android/key.properties` is relative to `android/app`.
+It is `../signing/frames-release.p12`. Keep the key at
+`android/signing/frames-release.p12`.
+
 ## Make the key (one time)
 
 Run:
@@ -46,6 +50,8 @@ If the secrets are missing, the build stops with a clear message.
 ## Build locally
 
 Copy the key and `android/key.properties` to the same paths on your machine.
+The `storeFile` line is relative to `android/app`, so it finds the key. If your
+file has an absolute path, replace it with `../signing/frames-release.p12`.
 Then run:
 
 ```sh
