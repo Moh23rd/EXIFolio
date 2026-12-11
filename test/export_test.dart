@@ -33,13 +33,7 @@ Future<String> _writePhoto(ImageFormat format) async {
     for (var x = 0; x < image.width; x++) {
       final left = x < image.width ~/ 2;
       final top = y < image.height ~/ 2;
-      image.setPixelRgb(
-        x,
-        y,
-        left ? 214 : 24,
-        top ? 138 : 96,
-        left ? 58 : 142,
-      );
+      image.setPixelRgb(x, y, left ? 214 : 24, top ? 138 : 96, left ? 58 : 142);
     }
   }
   final bytes = switch (format) {
@@ -77,9 +71,7 @@ void main() {
       ImageFormat.png,
     );
     expect(
-      ImageFormat.fromBytes(
-        Uint8List.fromList('RIFF....WEBPVP8 '.codeUnits),
-      ),
+      ImageFormat.fromBytes(Uint8List.fromList('RIFF....WEBPVP8 '.codeUnits)),
       ImageFormat.webp,
     );
     expect(
@@ -103,16 +95,13 @@ void main() {
   });
 
   test('the HEIC encoder reports no encoder in the test runner', () async {
-    final bytes = await const HeicEncoder().encode(
-      Uint8List(4 * 4 * 4),
-      4,
-      4,
-    );
+    final bytes = await const HeicEncoder().encode(Uint8List(4 * 4 * 4), 4, 4);
     expect(bytes, isNull);
   });
 
-  testWidgets('the saved PNG matches the preview with colour and right text',
-      (tester) async {
+  testWidgets('the saved PNG matches the preview with colour and right text', (
+    tester,
+  ) async {
     await tester.runAsync(() async {
       final path = await _writePhoto(ImageFormat.png);
       const exporter = FrameExporter(maxLongEdge: 2000);
@@ -126,10 +115,16 @@ void main() {
       );
 
       expect(result.format, ImageFormat.png);
-      expect(
-        result.bytes.sublist(0, 8),
-        [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
-      );
+      expect(result.bytes.sublist(0, 8), [
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+      ]);
 
       // Draw the same frame the preview shows, at the size of the saved file.
       final photo = await decodeImageBytes(await File(path).readAsBytes());
@@ -202,7 +197,8 @@ void main() {
       expect(
         different,
         0,
-        reason: 'The saved PNG must match the preview pixel for pixel, but '
+        reason:
+            'The saved PNG must match the preview pixel for pixel, but '
             '$different pixels differ.',
       );
     });
@@ -232,8 +228,9 @@ void main() {
     });
   });
 
-  testWidgets('a WebP photo is saved as a valid WebP of the right size',
-      (tester) async {
+  testWidgets('a WebP photo is saved as a valid WebP of the right size', (
+    tester,
+  ) async {
     await tester.runAsync(() async {
       final path = await _writePhoto(ImageFormat.webp);
       final result = await const FrameExporter().export(
@@ -390,7 +387,104 @@ void main() {
       final right = (br - 20).abs() + (bg - 82).abs() + (bb - 121).abs();
       expect(left, greaterThan(30));
       expect(right, greaterThan(30));
+
+      // The sharp photo must show inside the border. An all-white file passes
+      // the border checks above, so check the top-left quarter of the photo.
+      final photo = await decodeImageBytes(await File(path).readAsBytes());
+      final composition = FrameComposition(
+        template: paperTemplate,
+        caption: _caption,
+        photo: photo,
+        paper: const FramePaper.blur(),
+      );
+      final px =
+          ((composition.photoRect.left + composition.photoRect.width * 0.25) /
+                  composition.size.width *
+                  result.width)
+              .round();
+      final py =
+          ((composition.photoRect.top + composition.photoRect.height * 0.25) /
+                  composition.size.height *
+                  result.height)
+              .round();
+      final opening = (py * result.width + px) * 4;
+      expect(
+        data[opening],
+        closeTo(214, 12),
+        reason: 'the photo opening must show the photo, not white',
+      );
+      expect(data[opening + 1], closeTo(138, 12));
+      expect(data[opening + 2], closeTo(58, 12));
+      composition.dispose();
+      photo.dispose();
       saved.dispose();
+    });
+  });
+
+  testWidgets('the new templates save the photo, not a blank page', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final path = await _writePhoto(ImageFormat.png);
+      const exporter = FrameExporter(maxLongEdge: 1200);
+      const templates = [
+        phoneTemplate,
+        hazeTemplate,
+        collageTemplate,
+        journalTemplate,
+      ];
+
+      for (final template in templates) {
+        final result = await exporter.export(
+          photoPath: path,
+          template: template,
+          caption: _caption,
+        );
+
+        final photo = await decodeImageBytes(await File(path).readAsBytes());
+        final composition = FrameComposition(
+          template: template,
+          caption: _caption,
+          photo: photo,
+        );
+        // Haze and One Day start with a blur paper, so the export must show
+        // the blurred border without any paper argument.
+        if (template == hazeTemplate || template == journalTemplate) {
+          expect(composition.useBlur, isTrue, reason: template.name);
+        }
+
+        final px =
+            ((composition.photoRect.left + composition.photoRect.width * 0.25) /
+                    composition.size.width *
+                    result.width)
+                .round();
+        final py =
+            ((composition.photoRect.top + composition.photoRect.height * 0.25) /
+                    composition.size.height *
+                    result.height)
+                .round();
+
+        final saved = await decodeImageBytes(result.bytes);
+        final pixels = await saved.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        final data = pixels!.buffer.asUint8List(
+          pixels.offsetInBytes,
+          pixels.lengthInBytes,
+        );
+        final index = (py * result.width + px) * 4;
+        final rgb = [data[index], data[index + 1], data[index + 2]];
+        expect(
+          rgb.every((value) => value < 236),
+          isTrue,
+          reason: '${template.name} saved paper at the photo point: $rgb',
+        );
+        expect(data[index + 3], 255);
+
+        composition.dispose();
+        saved.dispose();
+        photo.dispose();
+      }
     });
   });
 
