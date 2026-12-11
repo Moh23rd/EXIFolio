@@ -129,3 +129,139 @@ jobs:
           path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
           retention-days: 30
+
+  lowram:
+    name: 2 GB RAM and 12 MP memory test
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+
+      - name: Fetch fonts
+        run: bash tool/fetch_fonts.sh
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Download the release APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: exifframe-release-apk
+          path: release-apk
+
+      - name: Make a 12 MP photo
+        run: |
+          dart run tool/make_test_photo.dart build/photo12mp.jpg
+          file build/photo12mp.jpg
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/system-images
+          sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/share/dotnet /opt/ghc
+          df -h /
+
+      - name: Run on a 2 GB emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048
+          script: |
+            set -e
+
+            DEVICE_DIR=/storage/emulated/0/Android/data/app.exifframe/files
+            adb shell mkdir -p "$DEVICE_DIR"
+            adb push build/photo12mp.jpg "$DEVICE_DIR/photo12mp.jpg"
+            adb shell "ls -l '$DEVICE_DIR/photo12mp.jpg'"
+
+            echo "== device =="
+            adb shell getprop ro.product.model
+            adb shell getprop ro.build.version.release
+            adb shell cat /proc/meminfo | head -2
+
+            rm -f /tmp/mem.log
+            (
+              while true; do
+                pid=$(adb shell pidof app.exifframe 2>/dev/null | tr -d '\r' || true)
+                if [ -n "$pid" ]; then
+                  line=$(adb shell "grep -E 'VmHWM|VmRSS' /proc/$pid/status" 2>/dev/null | tr -d '\r' | tr '\n' ' ' || true)
+                  echo "pid=$pid $line" >> /tmp/mem.log
+                fi
+                sleep 0.25
+              done
+            ) &
+            SAMPLER=$!
+            trap 'kill "$SAMPLER" 2>/dev/null || true' EXIT
+
+            set +e
+            flutter drive \
+              --driver=test_driver/integration_test.dart \
+              --target=integration_test/low_ram_test.dart \
+              --profile \
+              -d emulator-5554 \
+              --dart-define=PHOTO="$DEVICE_DIR/photo12mp.jpg"
+            DRIVE_EXIT=$?
+            set -e
+            echo "drive_exit=$DRIVE_EXIT"
+
+            kill "$SAMPLER" 2>/dev/null || true
+            trap - EXIT
+
+            echo "== memory report from the app =="
+            adb shell cat "$DEVICE_DIR/memory_report.txt" || true
+
+            echo "== host samples =="
+            echo "samples=$(wc -l < /tmp/mem.log)"
+            grep -o 'VmHWM:[ ]*[0-9]*' /tmp/mem.log | grep -o '[0-9]*' | sort -n | tail -1 | awk '{print "sampled_peak_vmhwm_kb="$1}'
+            grep -o 'pid=[0-9]*' /tmp/mem.log | sort -u
+
+            echo "== memory after export =="
+            adb shell dumpsys meminfo app.exifframe | head -45 || true
+
+            echo "== gallery rows =="
+            adb shell content query --uri content://media/external/images/media --projection _display_name:_size:relative_path --sort "_id DESC" | head -4 || true
+
+            echo "== installed footprint, release APK =="
+            adb root || true
+            adb wait-for-device
+            adb uninstall app.exifframe || true
+            adb install -r -t release-apk/app-x86_64-release.apk
+            APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | tr -d '\r')
+            CODE_DIR=$(dirname "$APK_PATH")
+            echo "code_dir=$CODE_DIR"
+            adb shell "ls -l '$APK_PATH'"
+            APP_KB=$(adb shell "du -sk '$CODE_DIR'" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
+            DATA_KB=$(adb shell "du -sk /data/data/app.exifframe" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
+            [ -z "$APP_KB" ] && APP_KB=0
+            [ -z "$DATA_KB" ] && DATA_KB=0
+            echo "release_installed_code_kb=$APP_KB"
+            echo "release_installed_data_kb=$DATA_KB"
+            echo "release_installed_total_mb=$(( (APP_KB + DATA_KB) / 1024 ))"
+            adb shell "du -sk '$CODE_DIR' /data/data/app.exifframe" || true
+
+            exit "$DRIVE_EXIT"
