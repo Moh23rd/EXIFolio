@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'pressable.dart';
@@ -22,6 +23,8 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final corners = context.corners;
+    final radius = corners.inside(8);
     final enabled = onPressed != null && !busy;
     return Semantics(
       button: true,
@@ -29,15 +32,13 @@ class PrimaryButton extends StatelessWidget {
       child: Pressable(
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(2)),
+          decoration: ShapeDecoration(shape: corners.shape(radius)),
           child: Material(
-            color: enabled
-                ? palette.ink
-                : palette.ink.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(2),
+            color: enabled ? palette.ink : palette.ink.withValues(alpha: 0.55),
+            borderRadius: corners.circular(radius),
             child: InkWell(
               onTap: enabled ? onPressed : null,
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: corners.circular(radius),
               child: Container(
                 height: 58,
                 alignment: Alignment.center,
@@ -98,6 +99,7 @@ class TextAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final corners = context.corners;
     return Pressable(
       child: TextButton(
         onPressed: busy ? null : onPressed,
@@ -106,9 +108,7 @@ class TextAction extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           minimumSize: const Size(0, 40),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(2)),
-          ),
+          shape: corners.shape(corners.inside(10)),
         ),
         child: busy
             ? const SizedBox(
@@ -125,6 +125,62 @@ class TextAction extends StatelessWidget {
   }
 }
 
+/// A bar icon: settings, back. The mono style puts it in a squircle that is
+/// concentric with the display corner; the paper style keeps a bare icon.
+class IconAction extends StatelessWidget {
+  const IconAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final corners = context.corners;
+    if (!corners.continuous) {
+      return Pressable(
+        child: IconButton(
+          onPressed: onPressed,
+          icon: Icon(icon, size: 20),
+          color: palette.ink,
+          tooltip: tooltip,
+        ),
+      );
+    }
+    return Pressable(
+      child: Tooltip(
+        message: tooltip,
+        child: Semantics(
+          button: true,
+          label: tooltip,
+          child: GestureDetector(
+            onTap: onPressed,
+            child: Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                shape: corners.shape(
+                  corners.inside(10),
+                  BorderSide(color: palette.hairline),
+                ),
+                color: Colors.transparent,
+              ),
+              child: Icon(icon, size: 20, color: palette.ink),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The back arrow used in the top bar of the inner screens.
 class BackArrow extends StatelessWidget {
   const BackArrow({super.key, this.onPressed});
@@ -133,13 +189,10 @@ class BackArrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Pressable(
-      child: IconButton(
-        onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
-        icon: const Icon(Icons.arrow_back, size: 20),
-        color: context.palette.ink,
-        tooltip: 'Back',
-      ),
+    return IconAction(
+      icon: Icons.arrow_back,
+      tooltip: 'Back',
+      onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
     );
   }
 }
