@@ -5,12 +5,11 @@
 //   3. export the frame to the gallery,
 //   4. write the memory peak to a file next to the photo.
 //
-// The photo is made on the host (tool/make_test_photo.dart) and pushed to
-// /sdcard/Android/data/app.exifframe/files/ before the test. The test needs a
-// device:
+// The photo is made on the host (tool/make_test_photo.dart) and copied into
+// the app sandbox with `adb run-as` before the test. The test needs a device:
 //
 //   flutter test integration_test/low_ram_test.dart -d <device> \
-//     --dart-define=PHOTO=/storage/emulated/0/Android/data/app.exifframe/files/photo12mp.jpg
+//     --dart-define=PHOTO=/data/user/0/app.exifframe/files/photo12mp.jpg
 //
 // The Android low RAM workflow runs this on a 2 GB emulator.
 
@@ -25,8 +24,7 @@ import 'package:material_ui/material_ui.dart';
 
 const _photoPath = String.fromEnvironment(
   'PHOTO',
-  defaultValue:
-      '/storage/emulated/0/Android/data/app.exifframe/files/photo12mp.jpg',
+  defaultValue: '/data/user/0/app.exifframe/files/photo12mp.jpg',
 );
 
 void main() {

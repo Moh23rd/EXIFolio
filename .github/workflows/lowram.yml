@@ -68,6 +68,9 @@ jobs:
           flutter build apk --release --split-per-abi
           ls -lh build/app/outputs/flutter-apk/*.apk
 
+      - name: Build the debug APK
+        run: flutter build apk --debug
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -94,10 +97,9 @@ jobs:
           script: |
             set -e
 
-            DEVICE_DIR=/storage/emulated/0/Android/data/app.exifframe/files
-            adb shell mkdir -p "$DEVICE_DIR"
-            adb push build/photo12mp.jpg "$DEVICE_DIR/photo12mp.jpg"
-            adb shell "ls -l '$DEVICE_DIR/photo12mp.jpg'"
+            adb install -r -t build/app/outputs/flutter-apk/app-debug.apk
+            adb exec-out run-as app.exifframe sh -c 'cat > files/photo12mp.jpg' < build/photo12mp.jpg
+            adb shell run-as app.exifframe ls -l files/photo12mp.jpg
 
             echo "== device =="
             adb shell getprop ro.product.model
@@ -124,14 +126,14 @@ jobs:
             TEST_EXIT=0
             timeout 900 flutter test integration_test/low_ram_test.dart \
               -d emulator-5554 --reporter expanded \
-              --dart-define=PHOTO="$DEVICE_DIR/photo12mp.jpg" 2>&1 \
+              --dart-define=PHOTO=/data/user/0/app.exifframe/files/photo12mp.jpg 2>&1 \
               | tee lowram-test.log || TEST_EXIT=$?
             echo "test_exit=$TEST_EXIT"
 
             kill "$SAMPLER" 2>/dev/null || true
             trap - EXIT
 
-            adb exec-out cat "$DEVICE_DIR/memory_report.txt" > lowram-report.txt || true
+            adb exec-out run-as app.exifframe cat files/memory_report.txt > lowram-report.txt || true
             cp /tmp/mem.log lowram-mem.log || true
 
             echo "== memory report from the app =="
