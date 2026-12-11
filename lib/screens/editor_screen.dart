@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
 import '../frames/frame_template.dart';
-import '../frames/photo_crop.dart';
 import '../frames/templates.dart';
 import '../models/photo_exif.dart';
 import '../services/frame_exporter.dart';
@@ -13,13 +12,11 @@ import '../services/photo_session.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_route.dart';
-import '../widgets/frame_crop_surface.dart';
 import '../widgets/frame_preview.dart';
 import '../widgets/metadata_table.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
-import 'aspect_ratio_screen.dart';
 import 'frame_color_screen.dart';
 import 'metadata_edit_screen.dart';
 
@@ -50,7 +47,6 @@ class _EditorScreenState extends State<EditorScreen> {
   FrameTemplate _template = paperTemplate;
   CaptionAlignment? _alignment;
   Color? _paper;
-  PhotoCrop _crop = PhotoCrop.original;
 
   FrameCaption get _caption => FrameCaption.fromExif(_exif ?? PhotoExif.empty);
 
@@ -85,24 +81,6 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
-  Future<void> _openAspectRatio() async {
-    final session = _session;
-    if (session == null) return;
-    final result = await Navigator.of(context).push<PhotoCrop>(
-      appRoute(
-        (context) => AspectRatioScreen(
-          photo: session.preview,
-          caption: _caption,
-          template: _template,
-          crop: _crop,
-          alignment: _alignment,
-          paper: _paper,
-        ),
-      ),
-    );
-    if (result != null && mounted) setState(() => _crop = result);
-  }
-
   Future<void> _openColor() async {
     final session = _session;
     if (session == null) return;
@@ -112,7 +90,6 @@ class _EditorScreenState extends State<EditorScreen> {
           photo: session.preview,
           caption: _caption,
           template: _template,
-          crop: _crop,
           alignment: _alignment,
           paper: _paper,
         ),
@@ -142,7 +119,6 @@ class _EditorScreenState extends State<EditorScreen> {
         photoPath: session.path,
         template: _template,
         caption: _caption,
-        crop: _crop,
         alignment: _alignment,
         paper: _paper,
       );
@@ -233,143 +209,103 @@ class _EditorScreenState extends State<EditorScreen> {
 
     final exif = _exif ?? PhotoExif.empty;
     final palette = context.palette;
-    final frameHeight = (MediaQuery.sizeOf(context).height * 0.44).clamp(
-      220.0,
-      460.0,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 34),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: frameHeight),
-            child: Center(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 280),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
-                child: FrameCropSurface(
+                child: FramePreview(
                   key: ValueKey(_template.id),
                   photo: session.preview,
                   caption: _caption,
                   template: _template,
-                  crop: _crop,
                   alignment: _alignment,
                   paper: _paper,
-                  onCropChanged: (crop) => setState(() => _crop = crop),
                 ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'TAP THE PHOTO · DRAG TO MOVE · PINCH TO ZOOM · '
-          'PULL A CORNER FOR THE BORDER',
-          textAlign: TextAlign.center,
-          style: AppText.label.copyWith(color: palette.inkSoft, fontSize: 9),
-        ),
-        if (!_crop.isDefault)
-          Center(
-            child: TextAction(
-              label: 'Reset photo',
-              onPressed: () => setState(() => _crop = PhotoCrop.original),
-            ),
-          ),
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
-            children: [
-              Expanded(
-                child: ActionTile(
-                  icon: Icons.aspect_ratio,
-                  label: 'Aspect',
-                  onPressed: _openAspectRatio,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ActionTile(
-                  icon: Icons.palette_outlined,
-                  label: 'Colour',
-                  swatch: _paper ?? _template.paper,
-                  onPressed: _openColor,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ActionTile(
-                  icon: Icons.edit_outlined,
-                  label: 'Details',
-                  onPressed: _openDetails,
-                ),
-              ),
-            ],
           ),
         ),
         const SizedBox(height: 18),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 34),
-            children: [
-              _TemplateStrip(
-                photo: session.preview,
-                caption: _caption,
-                crop: _crop,
-                alignment: _alignment,
-                paper: _paper,
-                selected: _template.id,
-                onSelected: (template) =>
-                    setState(() => _template = template),
+        Row(
+          children: [
+            Expanded(
+              child: ActionTile(
+                icon: Icons.palette_outlined,
+                label: 'Colour',
+                swatch: _paper ?? _template.paper,
+                onPressed: _openColor,
               ),
-              const SizedBox(height: 26),
-              SectionHeader(label: 'Caption position'),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final option in CaptionAlignment.values) ...[
-                if (option != CaptionAlignment.left) const SizedBox(width: 8),
-                Expanded(
-                  child: _AlignmentOption(
-                    alignment: option,
-                    selected: (_alignment ?? _template.captionAlignment) ==
-                        option,
-                    onTap: () => setState(() => _alignment = option),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 30),
-          SectionHeader(
-            label: 'Metadata',
-            trailing: exif.hasMetadata
-                ? '${exif.tagCount} tags read'
-                : 'none found',
-          ),
-          MetadataTable(exif: exif),
-          if (!exif.hasMetadata) ...[
-            const SizedBox(height: 14),
-            Text(
-              'This file has no EXIF block. Some apps and chat apps remove it '
-              'when they send a photo. Try the original file from the camera.',
-              style: AppText.body.copyWith(color: palette.inkSoft),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ActionTile(
+                icon: Icons.edit_outlined,
+                label: 'Details',
+                onPressed: _openDetails,
+              ),
             ),
           ],
-          const SizedBox(height: 28),
-          Center(
-            child: Text(
-              _lastExport == null
-                  ? '${session.format.label} · FULL RESOLUTION'
-                  : 'LAST SAVE · ${_lastExport!.format.label} '
-                        '${_lastExport!.pixelLabel}',
-              style: AppText.label.copyWith(color: palette.inkSoft),
-              textAlign: TextAlign.center,
-            ),
-          ),
+        ),
+        const SizedBox(height: 22),
+        _TemplateStrip(
+          photo: session.preview,
+          caption: _caption,
+          alignment: _alignment,
+          paper: _paper,
+          selected: _template.id,
+          onSelected: (template) => setState(() => _template = template),
+        ),
+        const SizedBox(height: 26),
+        SectionHeader(label: 'Caption position'),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final option in CaptionAlignment.values) ...[
+              if (option != CaptionAlignment.left) const SizedBox(width: 8),
+              Expanded(
+                child: _AlignmentOption(
+                  alignment: option,
+                  selected: (_alignment ?? _template.captionAlignment) ==
+                      option,
+                  onTap: () => setState(() => _alignment = option),
+                ),
+              ),
             ],
+          ],
+        ),
+        const SizedBox(height: 30),
+        SectionHeader(
+          label: 'Metadata',
+          trailing: exif.hasMetadata
+              ? '${exif.tagCount} tags read'
+              : 'none found',
+        ),
+        MetadataTable(exif: exif),
+        if (!exif.hasMetadata) ...[
+          const SizedBox(height: 14),
+          Text(
+            'This file has no EXIF block. Some apps and chat apps remove it '
+            'when they send a photo. Try the original file from the camera.',
+            style: AppText.body.copyWith(color: palette.inkSoft),
+          ),
+        ],
+        const SizedBox(height: 28),
+        Center(
+          child: Text(
+            _lastExport == null
+                ? '${session.format.label} · FULL RESOLUTION'
+                : 'LAST SAVE · ${_lastExport!.format.label} '
+                      '${_lastExport!.pixelLabel}',
+            style: AppText.label.copyWith(color: palette.inkSoft),
+            textAlign: TextAlign.center,
           ),
         ),
       ],
@@ -406,7 +342,6 @@ class _TemplateCard extends StatelessWidget {
     required this.template,
     required this.photo,
     required this.caption,
-    required this.crop,
     required this.selected,
     required this.onTap,
     this.alignment,
@@ -416,7 +351,6 @@ class _TemplateCard extends StatelessWidget {
   final FrameTemplate template;
   final ui.Image photo;
   final FrameCaption caption;
-  final PhotoCrop crop;
   final CaptionAlignment? alignment;
   final Color? paper;
   final bool selected;
@@ -442,7 +376,6 @@ class _TemplateCard extends StatelessWidget {
                       photo: photo,
                       caption: caption,
                       template: template,
-                      crop: crop,
                       alignment: alignment,
                       paper: paper,
                       shadow: false,
@@ -480,7 +413,6 @@ class _TemplateStrip extends StatefulWidget {
   const _TemplateStrip({
     required this.photo,
     required this.caption,
-    required this.crop,
     required this.selected,
     required this.onSelected,
     this.alignment,
@@ -489,7 +421,6 @@ class _TemplateStrip extends StatefulWidget {
 
   final ui.Image photo;
   final FrameCaption caption;
-  final PhotoCrop crop;
   final String selected;
   final ValueChanged<FrameTemplate> onSelected;
   final CaptionAlignment? alignment;
@@ -612,7 +543,6 @@ class _TemplateStripState extends State<_TemplateStrip> {
                 template: template,
                 photo: widget.photo,
                 caption: widget.caption,
-                crop: widget.crop,
                 alignment: widget.alignment,
                 paper: widget.paper,
                 selected: template.id == widget.selected,

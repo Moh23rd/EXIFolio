@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 import 'package:exifframe/frames/frame_caption.dart';
 import 'package:exifframe/frames/frame_composition.dart';
 import 'package:exifframe/frames/frame_template.dart';
-import 'package:exifframe/frames/photo_crop.dart';
 import 'package:exifframe/frames/templates.dart';
 import 'package:exifframe/services/frame_exporter.dart';
 import 'package:exifframe/services/heic_encoder.dart';
@@ -22,12 +21,11 @@ const _caption = FrameCaption(
   dateLine: '22 October 2008 · 16:28',
 );
 
-const _crop = PhotoCrop(aspect: 1, zoom: 1.35, offsetX: 0.4, offsetY: -0.3);
 const _paper = Color(0xFF2F4636);
 
 late Directory _dir;
 
-/// A photo with four colour quarters, so a crop and a pan are visible.
+/// A photo with four colour quarters, so the photo edge is visible.
 Future<String> _writePhoto(ImageFormat format) async {
   final image = img.Image(width: 800, height: 600);
   for (var y = 0; y < image.height; y++) {
@@ -112,8 +110,8 @@ void main() {
     expect(bytes, isNull);
   });
 
-  testWidgets('the saved PNG matches the preview with crop, colour and right '
-      'text', (tester) async {
+  testWidgets('the saved PNG matches the preview with colour and right text',
+      (tester) async {
     await tester.runAsync(() async {
       final path = await _writePhoto(ImageFormat.png);
       const exporter = FrameExporter(maxLongEdge: 2000);
@@ -122,7 +120,6 @@ void main() {
         photoPath: path,
         template: paperTemplate,
         caption: _caption,
-        crop: _crop,
         alignment: CaptionAlignment.right,
         paper: _paper,
       );
@@ -139,14 +136,10 @@ void main() {
         template: paperTemplate,
         caption: _caption,
         photo: photo,
-        crop: _crop,
         alignment: CaptionAlignment.right,
         paper: _paper,
       );
-      var scale =
-          _crop.sourceRect(ui.Size(photo.width.toDouble(), photo.height.toDouble()))
-                  .width /
-              composition.contentWidth;
+      var scale = photo.width / composition.contentWidth;
       final longEdge = math.max(
         composition.size.width,
         composition.size.height,
@@ -221,7 +214,6 @@ void main() {
         photoPath: path,
         template: filmTemplate,
         caption: _caption,
-        crop: _crop,
         alignment: CaptionAlignment.right,
         paper: _paper,
       );
@@ -247,7 +239,6 @@ void main() {
         photoPath: path,
         template: instaxTemplate,
         caption: _caption,
-        crop: _crop,
         alignment: CaptionAlignment.right,
         paper: _paper,
       );
@@ -286,7 +277,6 @@ void main() {
         photoPath: path,
         template: galleryTemplate,
         caption: _caption,
-        crop: _crop,
         alignment: CaptionAlignment.right,
         paper: _paper,
       );
