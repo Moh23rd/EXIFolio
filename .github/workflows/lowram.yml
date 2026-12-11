@@ -124,6 +124,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: lowram-build
+          path: build
 
       - name: Enable KVM
         run: |
