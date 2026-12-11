@@ -2,8 +2,8 @@
 
 An Android photo-frame app. Pick a photo, read its EXIF data, and put it in a
 paper frame with the camera, lens, settings, date and place set in type.
-Change any detail, move and stretch the photo inside the frame, choose a frame
-colour, then save the frame to your gallery in the photo's own format.
+Change any detail, choose a frame colour, then save the frame to your gallery
+in the photo's own format.
 
 Everything runs on the phone. There is no account, no server and no ad.
 
@@ -14,11 +14,6 @@ Everything runs on the phone. There is no account, no server and no ad.
   (small print, rounded photo edge), Editorial (photo to the paper edge) and
   Film (black rebate with amber sprocket holes). Each one has its own shape,
   ornaments and type.
-- **Direct photo control**: tap the photo in the editor, then drag it to move
-  it, pinch to zoom, or pull a corner to grow the print and take paper away
-  from the border. You can also add paper back for a wider frame.
-- **Aspect ratio**: a separate screen for the exact window shape (original,
-  1:1, 4:5, 3:2, 9:16) with a zoom slider.
 - **Any frame colour**: hue, saturation and lightness sliders, plus ten paper
   presets. The caption ink flips to light when the paper is dark.
 - **Caption position**: left, centre or right, for any template.
@@ -79,7 +74,6 @@ lib/
     frame_template.dart   the model: geometry, type, ornaments
     templates.dart        the six designs and the colour presets
     frame_composition.dart  layout and painting, in one shared coordinate space
-    photo_crop.dart       window shape, zoom, pan and border inset
     frame_caption.dart    the three caption lines
   models/photo_exif.dart  the parsed EXIF values
   services/
@@ -92,8 +86,8 @@ lib/
     photo_importer.dart   Android photo picker
     photo_session.dart    one imported photo, ready for the editor
   settings/               the saved theme choice
-  screens/                home, editor, settings, details, aspect ratio, colour
-  widgets/                frame preview, crop surface, bars, buttons, routes
+  screens/                home, editor, settings, details, colour
+  widgets/                frame preview, bars, buttons, routes
   theme/                  light and dark palettes, type styles
 android/app/src/main/
   kotlin/app/exifframe/MainActivity.kt   the HEIF encoder channel
@@ -102,9 +96,9 @@ android/app/src/main/
 ```
 
 The preview and the export use the same `FrameComposition`, so what you see is
-what you get, including the crop, the border, the colour and the caption
-position. The export draws at up to 3600 px on the long edge, with vector type,
-and writes the file in the format of the source photo.
+what you get, including the colour and the caption position. The export draws
+at up to 3600 px on the long edge, with vector type, and writes the file in the
+format of the source photo.
 
 ### Add a frame design
 
