@@ -814,13 +814,15 @@ class _StripArrow extends StatelessWidget {
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: enabled
-                    ? palette.hairline
-                    : palette.hairline.withValues(alpha: 0.4),
+            decoration: ShapeDecoration(
+              shape: context.corners.shape(
+                15,
+                BorderSide(
+                  color: enabled
+                      ? palette.hairline
+                      : palette.hairline.withValues(alpha: 0.4),
+                ),
               ),
-              borderRadius: BorderRadius.circular(15),
             ),
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 180),
@@ -854,7 +856,6 @@ class _AlignmentOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final radius = context.corners.inside(10);
     return Semantics(
       button: true,
       selected: selected,
@@ -869,9 +870,8 @@ class _AlignmentOption extends StatelessWidget {
             alignment: Alignment.center,
             decoration: ShapeDecoration(
               color: selected ? palette.ink : Colors.transparent,
-              shape: context.corners.shape(
-                radius,
-                BorderSide(
+              shape: StadiumBorder(
+                side: BorderSide(
                   color: selected ? palette.ink : palette.hairline,
                 ),
               ),
