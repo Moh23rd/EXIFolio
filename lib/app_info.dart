@@ -2,8 +2,8 @@
 /// `version` in `pubspec.yaml`.
 abstract final class AppInfo {
   static const name = 'Frames';
-  static const version = '0.3.0';
-  static const build = 3;
+  static const version = '0.4.0';
+  static const build = 4;
 
   static const summary =
       'Frames reads the camera, lens, settings, date and place from a photo, '
