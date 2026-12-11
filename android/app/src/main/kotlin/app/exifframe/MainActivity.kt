@@ -14,6 +14,10 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
+                if (call.method == "displayCornerRadius") {
+                    result.success(displayCornerRadius())
+                    return@setMethodCallHandler
+                }
                 if (call.method != "encodeHeic") {
                     result.notImplemented()
                     return@setMethodCallHandler
@@ -38,6 +42,19 @@ class MainActivity : FlutterActivity() {
                     main.post { result.success(bytes) }
                 }.start()
             }
+    }
+
+    /// The radius of the top left glass corner, in pixels. Android 12 and later
+    /// report it; older phones return 0.
+    @android.annotation.TargetApi(Build.VERSION_CODES.S)
+    private fun displayCornerRadius(): Double {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0.0
+        return try {
+            display?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)
+                ?.radius?.toDouble() ?: 0.0
+        } catch (_: Throwable) {
+            0.0
+        }
     }
 
     /// Writes a HEIC file with the media stack of the phone. A phone without a
