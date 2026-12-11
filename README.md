@@ -137,6 +137,25 @@ The release APK is signed with the Frames release key. The key and its
 passwords are not in the source; the CI reads them from the repository secrets.
 See [SIGNING.md](SIGNING.md) to make, use or back up the key.
 
+### Low-RAM check
+
+The Android workflow also runs the editor on a 2 GB emulator with a 12 MP
+photo: it opens the editor, chooses **Blur**, exports to the gallery, and writes
+the memory peak to `memory_report.txt` in the app files. The same run prints
+the peak from the host and the installed size of the release APK.
+
+Run the same check by hand on a connected phone:
+
+```sh
+dart run tool/make_test_photo.dart build/photo12mp.jpg
+adb shell mkdir -p /sdcard/Android/data/app.exifframe/files
+adb push build/photo12mp.jpg /sdcard/Android/data/app.exifframe/files/
+flutter drive --driver=test_driver/integration_test.dart \
+  --target=integration_test/low_ram_test.dart --profile \
+  --dart-define=PHOTO=/storage/emulated/0/Android/data/app.exifframe/files/photo12mp.jpg
+adb shell cat /sdcard/Android/data/app.exifframe/files/memory_report.txt
+```
+
 ### Add a frame design
 
 Add one `const FrameTemplate` in `lib/frames/templates.dart` and put it in
