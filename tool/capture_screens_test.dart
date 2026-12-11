@@ -17,6 +17,7 @@ import 'package:exifframe/screens/editor_screen.dart';
 import 'package:exifframe/screens/frame_color_screen.dart';
 import 'package:exifframe/screens/metadata_edit_screen.dart';
 import 'package:exifframe/screens/settings_screen.dart';
+import 'package:exifframe/services/blur_backdrop.dart';
 import 'package:exifframe/services/exif_service.dart';
 import 'package:exifframe/services/image_decoding.dart';
 import 'package:exifframe/services/image_format.dart';
@@ -82,6 +83,7 @@ Future<PhotoSession> _session() async {
   return PhotoSession(
     path: _photo,
     preview: preview,
+    blurPhoto: await makeBlurBackdrop(preview),
     exif: enriched,
     caption: FrameCaption.fromExif(enriched),
     format: ImageFormat.fromBytes(bytes),
@@ -157,6 +159,12 @@ void main() {
     );
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '04-editor-phone'));
+
+    await tester.tap(find.byTooltip('Open full preview'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '04c-editor-fullscreen'));
+    navigator.pop();
+    await _settle(tester);
 
     _size(tester, 360, 1620);
     await _settle(tester);
