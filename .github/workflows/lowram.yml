@@ -83,11 +83,12 @@ jobs:
       - name: Run on a 2 GB emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
-          target: google_apis
+          api-level: 30
+          target: default
           arch: x86_64
           profile: pixel_2
           disk-size: 2048M
+          emulator-boot-timeout: 900
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048
           script: |
@@ -119,10 +120,12 @@ jobs:
             trap 'kill "$SAMPLER" 2>/dev/null || true' EXIT
 
             adb logcat -c
+            set -o pipefail
             TEST_EXIT=0
             timeout 900 flutter test integration_test/low_ram_test.dart \
               -d emulator-5554 --reporter expanded \
-              --dart-define=PHOTO="$DEVICE_DIR/photo12mp.jpg" || TEST_EXIT=$?
+              --dart-define=PHOTO="$DEVICE_DIR/photo12mp.jpg" 2>&1 \
+              | tee lowram-test.log || TEST_EXIT=$?
             echo "test_exit=$TEST_EXIT"
 
             kill "$SAMPLER" 2>/dev/null || true
@@ -136,7 +139,7 @@ jobs:
 
             echo "== host samples =="
             echo "samples=$(wc -l < /tmp/mem.log)"
-            grep -o 'VmHWM:[ ]*[0-9]*' /tmp/mem.log | grep -o '[0-9]*' | sort -n | tail -1 | awk '{print "sampled_peak_vmhwm_kb="$1}'
+            grep -o 'VmHWM:[ ]*[0-9]*' /tmp/mem.log | grep -o '[0-9]*' | sort -n | tail -1 | awk '{print "sampled_peak_vmhwm_kb="$1}' || true
             grep -o 'pid=[0-9]*' /tmp/mem.log | sort -u
 
             echo "== memory after export =="
@@ -176,5 +179,6 @@ jobs:
           path: |
             lowram-report.txt
             lowram-mem.log
+            lowram-test.log
           if-no-files-found: warn
           retention-days: 30
