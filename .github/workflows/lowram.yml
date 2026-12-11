@@ -86,7 +86,7 @@ jobs:
     name: API ${{ matrix.api }} at 2 GB
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -153,8 +153,12 @@ jobs:
             set -e
 
             adb install -r -t build/app/outputs/flutter-apk/app-debug.apk
-            adb exec-out run-as app.exifframe sh -c 'mkdir -p files && cat > files/photo12mp.jpg' < build/photo12mp.jpg
-            adb shell run-as app.exifframe ls -l files/photo12mp.jpg
+            adb root
+            adb wait-for-device
+            adb shell mkdir -p /data/user/0/app.exifframe/files
+            adb push build/photo12mp.jpg /data/user/0/app.exifframe/files/photo12mp.jpg
+            adb shell "restorecon -R /data/user/0/app.exifframe/files" || true
+            adb shell ls -l /data/user/0/app.exifframe/files/photo12mp.jpg
 
             echo "== device =="
             adb shell getprop ro.product.model
