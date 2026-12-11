@@ -8,6 +8,8 @@ import '../frames/frame_template.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
+import '../widgets/editor_workbench.dart';
+import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
@@ -53,6 +55,13 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
 
   double? _aspect;
 
+  String get _shapeLabel {
+    for (final (label, aspect) in _ratios) {
+      if (aspect == _aspect) return label;
+    }
+    return 'Custom';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -75,50 +84,47 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 420),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: AnimatedFramePreview(
-                          photo: widget.photo,
-                          caption: widget.caption,
-                          template: widget.template,
-                          alignment: widget.alignment,
-                          paper: widget.paper,
-                          aspect: _aspect,
-                        ),
-                      ),
+              child: EditorWorkbench(
+                previewKey: const Key('aspect-preview'),
+                preview: AnimatedFramePreview(
+                  photo: widget.photo,
+                  caption: widget.caption,
+                  template: widget.template,
+                  alignment: widget.alignment,
+                  paper: widget.paper,
+                  aspect: _aspect,
+                ),
+                status: 'Shape · $_shapeLabel',
+                controls: PageScroll(
+                  key: const Key('aspect-controls'),
+                  maxWidth: 560,
+                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 40),
+                  children: [
+                    Text(
+                      'FRAME SHAPE',
+                      style: AppText.label.copyWith(color: palette.inkSoft),
                     ),
-                  ),
-                  const SizedBox(height: 30),
-                  Text(
-                    'FRAME SHAPE',
-                    style: AppText.label.copyWith(color: palette.inkSoft),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final (label, aspect) in _ratios)
-                        _RatioChip(
-                          label: label,
-                          selected: _aspect == aspect,
-                          onTap: () => setState(() => _aspect = aspect),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'The whole photo stays visible. The frame grows around it, '
-                    'and the extra space uses the paper colour or the blur.',
-                    style: AppText.body.copyWith(color: palette.inkSoft),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (label, aspect) in _ratios)
+                          _RatioChip(
+                            label: label,
+                            selected: _aspect == aspect,
+                            onTap: () => setState(() => _aspect = aspect),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'The whole photo stays visible. The frame grows around it, '
+                      'and the extra space uses the paper colour or the blur.',
+                      style: AppText.body.copyWith(color: palette.inkSoft),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

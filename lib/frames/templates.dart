@@ -198,31 +198,6 @@ const hazeTemplate = FrameTemplate(
   photoBorderWidth: 0.0024,
 );
 
-/// The contact sheet: four crops of the photo on warm paper, with the date and
-/// the settings below.
-const collageTemplate = FrameTemplate(
-  id: 'collage',
-  name: 'Collage',
-  description: 'Four crops on warm paper, date and settings.',
-  paper: Color(0xFFF3F0E4),
-  ink: Color(0xFF1F1D1A),
-  inkMuted: Color(0xFF5E5A52),
-  accent: Color(0xFF1F1D1A),
-  pageMargin: 0.125,
-  captionGap: 0.032,
-  captionTrailing: 0.7,
-  captionPlacement: CaptionPlacement.belowPhoto,
-  captionAlignment: CaptionAlignment.left,
-  headlineSize: 0.026,
-  detailSize: 0.018,
-  dateSize: 0.0125,
-  detailTracking: 0.02,
-  dateTracking: 0.04,
-  lineGap: 0.012,
-  photoRadius: 0,
-  layout: FrameLayout.collage,
-);
-
 /// The daily page: one sharp photo in a wide blurred margin, with a title and
 /// the year at the top and the date and weekday at the foot.
 const journalTemplate = FrameTemplate(
@@ -262,7 +237,6 @@ const frameTemplates = <FrameTemplate>[
   editorialTemplate,
   phoneTemplate,
   hazeTemplate,
-  collageTemplate,
   journalTemplate,
 ];
 

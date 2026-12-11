@@ -29,9 +29,6 @@ enum FrameLayout {
   /// One photo and an optional caption.
   standard,
 
-  /// Four crops of the photo on one page.
-  collage,
-
   /// One photo with a header and a footer in a wide margin.
   journal,
 }
@@ -143,8 +140,7 @@ class FrameTemplate {
   final bool headlineItalic;
 
   /// The layout family. The standard layout has one photo and a caption. The
-  /// collage splits the photo into four crops. The journal adds a header and a
-  /// footer in a wide margin.
+  /// journal adds a header and a footer in a wide margin.
   final FrameLayout layout;
 
   /// Draws the camera part of the settings on the left and the rest on the
@@ -174,8 +170,8 @@ class FrameTemplate {
   /// Fixed title in the journal header, for example `One Day, One Frame`.
   final String? headerTitle;
 
-  /// True when the caption position buttons change this template. The split,
-  /// collage and journal layouts set their own caption positions.
+  /// True when the caption position buttons change this template. The split
+  /// and journal layouts set their own caption positions.
   bool get usesCaptionAlignment =>
       layout == FrameLayout.standard && !splitCaption;
 }

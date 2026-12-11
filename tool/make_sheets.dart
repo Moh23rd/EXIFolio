@@ -72,7 +72,6 @@ void main() {
       'Editorial',
       'Phone',
       'Haze',
-      'Collage',
       'One Day',
     ],
     files: const [
@@ -83,7 +82,6 @@ void main() {
       'preview/templates/editorial.png',
       'preview/templates/phone.png',
       'preview/templates/haze.png',
-      'preview/templates/collage.png',
       'preview/templates/journal.png',
     ],
     cellHeight: 520,

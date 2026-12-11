@@ -12,9 +12,12 @@ import '../services/frame_exporter.dart';
 import '../services/photo_session.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_frame_preview.dart';
 import '../widgets/app_route.dart';
+import '../widgets/editor_workbench.dart';
 import '../widgets/frame_preview.dart';
 import '../widgets/metadata_table.dart';
+import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
@@ -44,7 +47,6 @@ class _EditorScreenState extends State<EditorScreen> {
   PhotoExif? _originalExif;
   String? _error;
   bool _exporting = false;
-  ExportResult? _lastExport;
 
   FrameTemplate _template = paperTemplate;
   CaptionAlignment? _alignment;
@@ -55,6 +57,25 @@ class _EditorScreenState extends State<EditorScreen> {
 
   /// The paper in use: the user's choice, or the template's own default.
   FramePaper? get _effectivePaper => _paper ?? _template.defaultPaper;
+
+  String get _aspectLabel => switch (_aspect) {
+    null => 'Auto',
+    1.0 => '1:1',
+    0.8 => '4:5',
+    1.5 => '3:2',
+    0.5625 => '9:16',
+    _ => 'Custom',
+  };
+
+  String get _paperLabel {
+    final paper = _effectivePaper;
+    if (paper?.blur == true) return 'Blur';
+    if (_paper == null) return 'Template';
+    if (paper?.color?.toARGB32() == _template.paper.toARGB32()) {
+      return 'Template';
+    }
+    return 'Custom';
+  }
 
   @override
   void initState() {
@@ -152,7 +173,6 @@ class _EditorScreenState extends State<EditorScreen> {
             'frames_${DateTime.now().millisecondsSinceEpoch}.${result.format.extension}',
       );
       if (!mounted) return;
-      setState(() => _lastExport = result);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -230,74 +250,33 @@ class _EditorScreenState extends State<EditorScreen> {
 
     final exif = _exif ?? PhotoExif.empty;
     final palette = context.palette;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 34),
+    final preview = AnimatedFramePreview(
+      photo: session.preview,
+      caption: _caption,
+      template: _template,
+      alignment: _alignment,
+      paper: _paper,
+      aspect: _aspect,
+    );
+
+    final controls = PageScroll(
+      key: const Key('editor-controls'),
+      maxWidth: 620,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: AnimatedSize(
-                duration: const Duration(milliseconds: 420),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 320),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  layoutBuilder: (currentChild, previousChildren) => Stack(
-                    alignment: Alignment.topCenter,
-                    children: [...previousChildren, ?currentChild],
-                  ),
-                  child: FramePreview(
-                    key: ValueKey((_template.id, _aspect, _paper)),
-                    photo: session.preview,
-                    caption: _caption,
-                    template: _template,
-                    alignment: _alignment,
-                    paper: _paper,
-                    aspect: _aspect,
-                  ),
-                ),
-              ),
-            ),
-          ),
+        _EditorToolbar(
+          aspect: _aspectLabel,
+          paper: _paperLabel,
+          paperSwatch: _effectivePaper?.blur == true
+              ? null
+              : (_effectivePaper?.color ?? _template.paper),
+          paperBlur: _effectivePaper?.blur == true,
+          details: exif.hasMetadata ? '${exif.tagCount} tags' : 'No EXIF',
+          onAspect: _openAspect,
+          onColour: _openColor,
+          onDetails: _openDetails,
         ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: ActionTile(
-                icon: Icons.aspect_ratio,
-                label: 'Aspect',
-                onPressed: _openAspect,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ActionTile(
-                icon: _effectivePaper?.blur == true
-                    ? Icons.blur_on
-                    : Icons.palette_outlined,
-                label: 'Colour',
-                swatch: _effectivePaper?.blur == true
-                    ? null
-                    : (_effectivePaper?.color ?? _template.paper),
-                onPressed: _openColor,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ActionTile(
-                icon: Icons.edit_outlined,
-                label: 'Details',
-                onPressed: _openDetails,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 24),
         _TemplateStrip(
           photo: session.preview,
           caption: _caption,
@@ -329,7 +308,7 @@ class _EditorScreenState extends State<EditorScreen> {
         ],
         const SizedBox(height: 30),
         SectionHeader(
-          label: 'Metadata',
+          label: 'From the file',
           trailing: exif.hasMetadata
               ? '${exif.tagCount} tags read'
               : 'none found',
@@ -343,18 +322,14 @@ class _EditorScreenState extends State<EditorScreen> {
             style: AppText.body.copyWith(color: palette.inkSoft),
           ),
         ],
-        const SizedBox(height: 28),
-        Center(
-          child: Text(
-            _lastExport == null
-                ? '${session.format.label} · FULL RESOLUTION'
-                : 'LAST SAVE · ${_lastExport!.format.label} '
-                      '${_lastExport!.pixelLabel}',
-            style: AppText.label.copyWith(color: palette.inkSoft),
-            textAlign: TextAlign.center,
-          ),
-        ),
       ],
+    );
+
+    return EditorWorkbench(
+      previewKey: const Key('editor-preview'),
+      preview: preview,
+      status: '$_aspectLabel · $_paperLabel · ${session.format.label}',
+      controls: controls,
     );
   }
 
@@ -364,20 +339,182 @@ class _EditorScreenState extends State<EditorScreen> {
     required Widget action,
   }) {
     final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppText.title.copyWith(color: palette.ink)),
+              const SizedBox(height: 12),
+              Text(body, style: AppText.body.copyWith(color: palette.inkSoft)),
+              const SizedBox(height: 20),
+              action,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Three quiet actions under the preview. The value under each label says what
+/// is active now, so the editor does not need a second status block.
+class _EditorToolbar extends StatelessWidget {
+  const _EditorToolbar({
+    required this.aspect,
+    required this.paper,
+    required this.paperSwatch,
+    required this.paperBlur,
+    required this.details,
+    required this.onAspect,
+    required this.onColour,
+    required this.onDetails,
+  });
+
+  final String aspect;
+  final String paper;
+  final Color? paperSwatch;
+  final bool paperBlur;
+  final String details;
+  final VoidCallback onAspect;
+  final VoidCallback onColour;
+  final VoidCallback onDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: palette.hairline),
+          bottom: BorderSide(color: palette.hairline),
+        ),
+      ),
+      child: Row(
         children: [
-          Text(title, style: AppText.title.copyWith(color: palette.ink)),
-          const SizedBox(height: 12),
-          Text(body, style: AppText.body.copyWith(color: palette.inkSoft)),
-          const SizedBox(height: 20),
-          action,
+          Expanded(
+            child: _Tool(
+              icon: Icons.aspect_ratio,
+              label: 'Aspect',
+              value: aspect,
+              onTap: onAspect,
+            ),
+          ),
+          _ToolDivider(color: palette.hairline),
+          Expanded(
+            child: _Tool(
+              icon: Icons.palette_outlined,
+              label: 'Colour',
+              value: paper,
+              swatch: paperSwatch,
+              blur: paperBlur,
+              onTap: onColour,
+            ),
+          ),
+          _ToolDivider(color: palette.hairline),
+          Expanded(
+            child: _Tool(
+              icon: Icons.edit_outlined,
+              label: 'Details',
+              value: details,
+              onTap: onDetails,
+            ),
+          ),
         ],
       ),
     );
+  }
+}
+
+class _Tool extends StatelessWidget {
+  const _Tool({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.swatch,
+    this.blur = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+  final Color? swatch;
+  final bool blur;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      label: '$label: $value',
+      child: Pressable(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 70,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (swatch != null)
+                    Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: swatch,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: palette.hairline),
+                      ),
+                    )
+                  else
+                    Icon(
+                      blur ? Icons.blur_on : icon,
+                      size: 18,
+                      color: palette.ink,
+                    ),
+                  const SizedBox(height: 7),
+                  Text(
+                    label.toUpperCase(),
+                    style: AppText.label.copyWith(
+                      color: palette.ink,
+                      fontSize: 9.5,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.value.copyWith(
+                      color: palette.inkSoft,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolDivider extends StatelessWidget {
+  const _ToolDivider({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(width: 1, height: 34, color: color);
   }
 }
 
@@ -561,7 +698,7 @@ class _TemplateStripState extends State<_TemplateStrip> {
             ),
             const Spacer(),
             Text(
-              'SWIPE · ${_index + 1} / ${frameTemplates.length}',
+              '${_index + 1} / ${frameTemplates.length}',
               style: AppText.label.copyWith(
                 color: palette.inkSoft,
                 fontSize: 9,
@@ -581,30 +718,41 @@ class _TemplateStripState extends State<_TemplateStrip> {
             ),
           ],
         ),
+        const SizedBox(height: 9),
+        Container(height: 1, color: palette.hairline),
         const SizedBox(height: 10),
         SizedBox(
           height: 186,
-          child: ListView.separated(
-            controller: _controller,
-            scrollDirection: Axis.horizontal,
-            itemCount: frameTemplates.length,
-            separatorBuilder: (_, _) => const SizedBox(width: _gap),
-            itemBuilder: (context, index) {
-              final template = frameTemplates[index];
-              return _TemplateCard(
-                template: template,
-                photo: widget.photo,
-                caption: widget.caption,
-                alignment: widget.alignment,
-                paper: widget.paper,
-                aspect: widget.aspect,
-                selected: template.id == widget.selected,
-                onTap: () {
-                  widget.onSelected(template);
-                  _reveal(index);
-                },
-              );
-            },
+          child: ShaderMask(
+            shaderCallback: (rect) => const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Colors.white, Colors.white, Colors.transparent],
+              stops: [0, 0.92, 1],
+            ).createShader(rect),
+            blendMode: BlendMode.dstIn,
+            child: ListView.separated(
+              controller: _controller,
+              scrollDirection: Axis.horizontal,
+              itemCount: frameTemplates.length,
+              separatorBuilder: (_, _) => const SizedBox(width: _gap),
+              itemBuilder: (context, index) {
+                final template = frameTemplates[index];
+                return _TemplateCard(
+                  template: template,
+                  photo: widget.photo,
+                  caption: widget.caption,
+                  alignment: widget.alignment,
+                  paper: widget.paper,
+                  aspect: widget.aspect,
+                  selected: template.id == widget.selected,
+                  onTap: () {
+                    widget.onSelected(template);
+                    _reveal(index);
+                  },
+                );
+              },
+            ),
           ),
         ),
       ],
