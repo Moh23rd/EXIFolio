@@ -45,7 +45,6 @@ class _EditorScreenState extends State<EditorScreen> {
   PhotoExif? _originalExif;
   String? _error;
   bool _exporting = false;
-  bool _frameGesture = false;
   ExportResult? _lastExport;
 
   FrameTemplate _template = paperTemplate;
@@ -234,43 +233,54 @@ class _EditorScreenState extends State<EditorScreen> {
 
     final exif = _exif ?? PhotoExif.empty;
     final palette = context.palette;
-    return SingleChildScrollView(
-      physics: _frameGesture ? const NeverScrollableScrollPhysics() : null,
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 34),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 280),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            child: FrameCropSurface(
-              key: ValueKey(_template.id),
-              photo: session.preview,
-              caption: _caption,
-              template: _template,
-              crop: _crop,
-              alignment: _alignment,
-              paper: _paper,
-              onGestureChanged: (active) =>
-                  setState(() => _frameGesture = active),
-              onCropChanged: (crop) => setState(() => _crop = crop),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Center(
-            child: Text(
-              'TAP THE PHOTO · DRAG TO MOVE · PINCH TO ZOOM · '
-              'PULL A CORNER FOR THE BORDER',
-              textAlign: TextAlign.center,
-              style: AppText.label.copyWith(
-                color: palette.inkSoft,
-                fontSize: 9,
+    final frameHeight = (MediaQuery.sizeOf(context).height * 0.44).clamp(
+      220.0,
+      460.0,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: frameHeight),
+            child: Center(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: FrameCropSurface(
+                  key: ValueKey(_template.id),
+                  photo: session.preview,
+                  caption: _caption,
+                  template: _template,
+                  crop: _crop,
+                  alignment: _alignment,
+                  paper: _paper,
+                  onCropChanged: (crop) => setState(() => _crop = crop),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          Row(
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'TAP THE PHOTO · DRAG TO MOVE · PINCH TO ZOOM · '
+          'PULL A CORNER FOR THE BORDER',
+          textAlign: TextAlign.center,
+          style: AppText.label.copyWith(color: palette.inkSoft, fontSize: 9),
+        ),
+        if (!_crop.isDefault)
+          Center(
+            child: TextAction(
+              label: 'Reset photo',
+              onPressed: () => setState(() => _crop = PhotoCrop.original),
+            ),
+          ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
             children: [
               Expanded(
                 child: ActionTile(
@@ -298,32 +308,24 @@ class _EditorScreenState extends State<EditorScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 30),
-          SectionHeader(label: 'Template'),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 186,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: frameTemplates.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final template = frameTemplates[index];
-                return _TemplateCard(
-                  template: template,
-                  photo: session.preview,
-                  caption: _caption,
-                  crop: _crop,
-                  alignment: _alignment,
-                  paper: _paper,
-                  selected: template.id == _template.id,
-                  onTap: () => setState(() => _template = template),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 30),
-          SectionHeader(label: 'Caption position'),
+        ),
+        const SizedBox(height: 18),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 34),
+            children: [
+              _TemplateStrip(
+                photo: session.preview,
+                caption: _caption,
+                crop: _crop,
+                alignment: _alignment,
+                paper: _paper,
+                selected: _template.id,
+                onSelected: (template) =>
+                    setState(() => _template = template),
+              ),
+              const SizedBox(height: 26),
+              SectionHeader(label: 'Caption position'),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -367,8 +369,10 @@ class _EditorScreenState extends State<EditorScreen> {
               textAlign: TextAlign.center,
             ),
           ),
-        ],
-      ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -462,6 +466,207 @@ class _TemplateCard extends StatelessWidget {
                   child: Text(template.name.toUpperCase()),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The template cards in one row, with arrows that step the row and a counter
+/// that says where the row is.
+class _TemplateStrip extends StatefulWidget {
+  const _TemplateStrip({
+    required this.photo,
+    required this.caption,
+    required this.crop,
+    required this.selected,
+    required this.onSelected,
+    this.alignment,
+    this.paper,
+  });
+
+  final ui.Image photo;
+  final FrameCaption caption;
+  final PhotoCrop crop;
+  final String selected;
+  final ValueChanged<FrameTemplate> onSelected;
+  final CaptionAlignment? alignment;
+  final Color? paper;
+
+  @override
+  State<_TemplateStrip> createState() => _TemplateStripState();
+}
+
+class _TemplateStripState extends State<_TemplateStrip> {
+  static const _card = 116.0;
+  static const _gap = 10.0;
+  static const _step = _card + _gap;
+
+  final ScrollController _controller = ScrollController();
+  bool _back = false;
+  bool _forward = true;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_sync);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_sync);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _sync() {
+    if (!mounted || !_controller.hasClients) return;
+    final position = _controller.position;
+    final back = position.pixels > 2;
+    final forward = position.pixels < position.maxScrollExtent - 2;
+    final index = (position.pixels / _step)
+        .round()
+        .clamp(0, frameTemplates.length - 1);
+    if (back == _back && forward == _forward && index == _index) return;
+    setState(() {
+      _back = back;
+      _forward = forward;
+      _index = index;
+    });
+  }
+
+  void _stepBy(double direction) {
+    if (!_controller.hasClients) return;
+    final target = (_controller.offset + direction * _step).clamp(
+      0.0,
+      _controller.position.maxScrollExtent,
+    );
+    _controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _reveal(int index) {
+    if (!_controller.hasClients) return;
+    final position = _controller.position;
+    final target = (index * _step - (position.viewportDimension - _card) / 2)
+        .clamp(0.0, position.maxScrollExtent);
+    _controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              'TEMPLATE',
+              style: AppText.label.copyWith(color: palette.inkSoft),
+            ),
+            const Spacer(),
+            Text(
+              'SWIPE · ${_index + 1} / ${frameTemplates.length}',
+              style: AppText.label.copyWith(
+                color: palette.inkSoft,
+                fontSize: 9,
+              ),
+            ),
+            const SizedBox(width: 10),
+            _StripArrow(
+              icon: Icons.chevron_left,
+              tooltip: 'Previous template',
+              onPressed: _back ? () => _stepBy(-1) : null,
+            ),
+            const SizedBox(width: 4),
+            _StripArrow(
+              icon: Icons.chevron_right,
+              tooltip: 'Next template',
+              onPressed: _forward ? () => _stepBy(1) : null,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 186,
+          child: ListView.separated(
+            controller: _controller,
+            scrollDirection: Axis.horizontal,
+            itemCount: frameTemplates.length,
+            separatorBuilder: (_, _) => const SizedBox(width: _gap),
+            itemBuilder: (context, index) {
+              final template = frameTemplates[index];
+              return _TemplateCard(
+                template: template,
+                photo: widget.photo,
+                caption: widget.caption,
+                crop: widget.crop,
+                alignment: widget.alignment,
+                paper: widget.paper,
+                selected: template.id == widget.selected,
+                onTap: () {
+                  widget.onSelected(template);
+                  _reveal(index);
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One arrow of the template strip. A dim arrow does nothing at the ends.
+class _StripArrow extends StatelessWidget {
+  const _StripArrow({
+    required this.icon,
+    required this.tooltip,
+    this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final enabled = onPressed != null;
+    return Tooltip(
+      message: tooltip,
+      child: Pressable(
+        child: GestureDetector(
+          onTap: onPressed,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: enabled
+                    ? palette.hairline
+                    : palette.hairline.withValues(alpha: 0.4),
+              ),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 180),
+              opacity: enabled ? 1 : 0.3,
+              child: Icon(icon, size: 18, color: palette.ink),
             ),
           ),
         ),
