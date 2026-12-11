@@ -11,9 +11,12 @@ import 'frame_preview.dart';
 
 /// The frame as a surface the user can work on directly.
 ///
-/// Drag the photo to move it under the frame, pinch to zoom, and pull a corner
-/// to grow the print into the paper or give it a wider border. There is no
-/// separate screen to open: the photo is the control.
+/// Tap the photo to show the handles. Drag to move the photo when it is
+/// zoomed in; drag to grow or shrink the print when it is not. Pinch to zoom.
+/// Pull a corner to change the border. There is no separate screen to open.
+///
+/// Put this widget in a column with a bounded height. Do not put it inside a
+/// scroll view: the scroll gesture would take the drag away from the photo.
 class FrameCropSurface extends StatefulWidget {
   const FrameCropSurface({
     super.key,
@@ -26,7 +29,6 @@ class FrameCropSurface extends StatefulWidget {
     this.paper,
     this.shadow = true,
     this.enabled = true,
-    this.onGestureChanged,
   });
 
   final ui.Image photo;
@@ -39,28 +41,39 @@ class FrameCropSurface extends StatefulWidget {
   final bool shadow;
   final bool enabled;
 
-  /// Tells the editor to stop the page from scrolling while the photo moves.
-  final ValueChanged<bool>? onGestureChanged;
-
   @override
   State<FrameCropSurface> createState() => _FrameCropSurfaceState();
 }
 
 class _FrameCropSurfaceState extends State<FrameCropSurface> {
-  static const _hitRadius = 28.0;
+  static const _hitRadius = 30.0;
+  static const _referenceWidth = 1000.0;
 
   bool _selected = false;
   int _corner = 0;
   late PhotoCrop _start;
   Offset _pan = Offset.zero;
-  Size _box = Size.zero;
+  Offset? _growDirection;
+  double _grown = 0;
+
+  /// Size of the frame as painted. The hit areas use this, so a corner sits
+  /// under the handle on every screen.
+  ui.Size _painted = ui.Size.zero;
 
   ui.Size get _imageSize => ui.Size(
     widget.photo.width.toDouble(),
     widget.photo.height.toDouble(),
   );
 
-  double get _unit => _box.width <= 0 ? 1 : _box.width / 1000;
+  double get _unit => _painted.width <= 0 ? 1 : _painted.width / _referenceWidth;
+
+  double get _frameWidth => _painted.width <= 0 ? 1 : _painted.width;
+
+  /// The photo cannot grow past the paper edge, so the drag never goes dead.
+  double get _minInset =>
+      widget.template.bleedPhoto ? 0.0 : -widget.template.pageMargin;
+
+  double get _maxInset => PhotoCrop.maxInset;
 
   ui.Rect _window(PhotoCrop crop) {
     final rect = FrameComposition.photoWindow(
@@ -68,16 +81,17 @@ class _FrameCropSurfaceState extends State<FrameCropSurface> {
       crop,
       _imageSize,
     );
+    final unit = _unit;
     return ui.Rect.fromLTRB(
-      rect.left * _unit,
-      rect.top * _unit,
-      rect.right * _unit,
-      rect.bottom * _unit,
+      rect.left * unit,
+      rect.top * unit,
+      rect.right * unit,
+      rect.bottom * unit,
     );
   }
 
   int _cornerAt(Offset local) {
-    if (_box.width <= 0) return 0;
+    if (_painted.width <= 0) return 0;
     final rect = _window(widget.crop);
     bool near(Offset point) => (local - point).distance <= _hitRadius;
     if (near(rect.topLeft)) return 1;
@@ -89,19 +103,22 @@ class _FrameCropSurfaceState extends State<FrameCropSurface> {
 
   void _onTapUp(TapUpDetails details) {
     if (!widget.enabled) return;
-    final inside = _window(widget.crop).inflate(16).contains(details.localPosition);
-    setState(() => _selected = inside || _cornerAt(details.localPosition) != 0);
+    final inside = _window(widget.crop).inflate(20).contains(details.localPosition);
+    final selected = inside || _cornerAt(details.localPosition) != 0;
+    if (selected != _selected) setState(() => _selected = selected);
   }
 
   void _onScaleStart(ScaleStartDetails details) {
     _start = widget.crop;
     _pan = Offset.zero;
+    _grown = 0;
+    _growDirection = null;
     _corner = _cornerAt(details.localFocalPoint);
-    if (_corner != 0 && !_selected) setState(() => _selected = true);
+    if (!_selected) setState(() => _selected = true);
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details) {
-    if (!widget.enabled || _box.width <= 0) return;
+    if (!widget.enabled || _painted.width <= 0) return;
     final delta = details.focalPointDelta;
 
     if (_corner != 0) {
@@ -111,33 +128,63 @@ class _FrameCropSurfaceState extends State<FrameCropSurface> {
         3 => (delta.dx + delta.dy) / 2,
         _ => (-delta.dx + delta.dy) / 2,
       };
-      final next = (_start.inset - outward / _box.width).clamp(
-        PhotoCrop.minInset,
-        PhotoCrop.maxInset,
+      _grown += outward;
+      final next = (_start.inset - _grown / _frameWidth).clamp(
+        _minInset,
+        _maxInset,
       );
       widget.onCropChanged(_start.withInset(next));
       return;
     }
 
-    _pan += delta;
-    final aspect = _start.aspectOf(_imageSize);
-    final contentWidth = _window(_start).width;
-    final contentHeight = contentWidth / aspect;
     final zoom = (_start.zoom * details.scale).clamp(
       PhotoCrop.minZoom,
       PhotoCrop.maxZoom,
     );
-    final slackX = contentWidth * (zoom - 1) / 2;
-    final slackY = contentHeight * (zoom - 1) / 2;
 
-    var offsetX = _start.offsetX;
-    var offsetY = _start.offsetY;
-    if (slackX > 0) offsetX += _pan.dx / slackX;
-    if (slackY > 0) offsetY += _pan.dy / slackY;
-    widget.onCropChanged(_start.withZoom(zoom).withOffset(offsetX, offsetY));
+    // With two fingers, or a photo that is already zoomed in, a drag moves the
+    // photo inside its window.
+    if (details.pointerCount >= 2 || _start.zoom > 1.001) {
+      _pan += delta;
+      final aspect = _start.aspectOf(_imageSize);
+      final contentWidth = _window(_start).width;
+      final contentHeight = contentWidth / aspect;
+      final slackX = contentWidth * (zoom - 1) / 2;
+      final slackY = contentHeight * (zoom - 1) / 2;
+
+      var offsetX = _start.offsetX;
+      var offsetY = _start.offsetY;
+      if (slackX > 0) offsetX += _pan.dx / slackX;
+      if (slackY > 0) offsetY += _pan.dy / slackY;
+      widget.onCropChanged(_start.withZoom(zoom).withOffset(offsetX, offsetY));
+      return;
+    }
+
+    // No zoom yet, so the photo has no room to move. A drag gives the print
+    // more room instead, or pulls it back into a wider border. The direction
+    // locks on the first move, so the photo does not jump.
+    if (_growDirection == null && delta.distance > 0.01) {
+      _growDirection = delta / delta.distance;
+    }
+    final direction = _growDirection;
+    if (direction == null) return;
+    _grown += delta.dx * direction.dx + delta.dy * direction.dy;
+    final next = (_start.inset - _grown / _frameWidth).clamp(
+      _minInset,
+      _maxInset,
+    );
+    widget.onCropChanged(_start.withInset(next));
   }
 
-  void _paintOverlay(ui.Canvas canvas, FrameComposition composition, double scale) {
+  void _paintOverlay(
+    ui.Canvas canvas,
+    FrameComposition composition,
+    double scale,
+  ) {
+    _painted = ui.Size(
+      composition.size.width * scale,
+      composition.size.height * scale,
+    );
     final palette = context.palette;
     final ink = palette.ink;
     final rect = ui.Rect.fromLTRB(
@@ -151,15 +198,15 @@ class _FrameCropSurfaceState extends State<FrameCropSurface> {
       ui.Paint()
         ..style = ui.PaintingStyle.stroke
         ..strokeWidth = 1.1
-        ..color = ink.withValues(alpha: _selected ? 0.6 : 0.22),
+        ..color = ink.withValues(alpha: _selected ? 0.6 : 0.26),
     );
 
-    const arm = 15.0;
+    const arm = 16.0;
     final bracket = ui.Paint()
       ..style = ui.PaintingStyle.stroke
       ..strokeWidth = 2
       ..strokeCap = ui.StrokeCap.round
-      ..color = ink.withValues(alpha: _selected ? 0.9 : 0.35);
+      ..color = ink.withValues(alpha: _selected ? 0.9 : 0.5);
 
     void drawBracket(Offset corner, double sx, double sy) {
       canvas.drawLine(corner, corner + Offset(arm * sx, 0), bracket);
@@ -171,53 +218,44 @@ class _FrameCropSurfaceState extends State<FrameCropSurface> {
     drawBracket(rect.bottomRight, -1, -1);
     drawBracket(rect.bottomLeft, 1, -1);
 
-    if (_selected) {
-      final handle = ui.Paint()..color = palette.paper;
-      final handleEdge = ui.Paint()
-        ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = ink;
-      for (final corner in [
-        rect.topLeft,
-        rect.topRight,
-        rect.bottomRight,
-        rect.bottomLeft,
-      ]) {
-        canvas.drawCircle(corner, 6, handle);
-        canvas.drawCircle(corner, 6, handleEdge);
-      }
+    final handle = ui.Paint()..color = palette.paper;
+    final handleEdge = ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = ink.withValues(alpha: _selected ? 1 : 0.55);
+    for (final corner in [
+      rect.topLeft,
+      rect.topRight,
+      rect.bottomRight,
+      rect.bottomLeft,
+    ]) {
+      canvas.drawCircle(corner, _selected ? 6 : 4, handle);
+      canvas.drawCircle(corner, _selected ? 6 : 4, handleEdge);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        _box = Size(constraints.maxWidth, constraints.maxHeight);
-        // A finger on the photo holds the page still, so a drag moves the
-        // photo and not the list.
-        return Listener(
-          onPointerDown: (_) => widget.onGestureChanged?.call(true),
-          onPointerUp: (_) => widget.onGestureChanged?.call(false),
-          onPointerCancel: (_) => widget.onGestureChanged?.call(false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: _onTapUp,
-            onScaleStart: _onScaleStart,
-            onScaleUpdate: _onScaleUpdate,
-            child: FramePreview(
-              photo: widget.photo,
-              caption: widget.caption,
-              template: widget.template,
-              crop: widget.crop,
-              alignment: widget.alignment,
-              paper: widget.paper,
-              shadow: widget.shadow,
-              overlay: _paintOverlay,
-            ),
-          ),
-        );
-      },
+    return Semantics(
+      label:
+          'Photo. Tap to show the handles, drag to move it, pinch to zoom, '
+          'pull a corner for the border.',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: _onTapUp,
+        onScaleStart: _onScaleStart,
+        onScaleUpdate: _onScaleUpdate,
+        child: FramePreview(
+          photo: widget.photo,
+          caption: widget.caption,
+          template: widget.template,
+          crop: widget.crop,
+          alignment: widget.alignment,
+          paper: widget.paper,
+          shadow: widget.shadow,
+          overlay: _paintOverlay,
+        ),
+      ),
     );
   }
 }
