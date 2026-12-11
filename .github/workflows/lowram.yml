@@ -11,10 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lowram:
-    name: 2 GB RAM and 12 MP photo
+  build:
+    name: Build the APKs and the 12 MP photo
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -71,6 +71,60 @@ jobs:
       - name: Build the debug APK
         run: flutter build apk --debug
 
+      - name: Save the APKs and the photo
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowram-build
+          path: |
+            build/photo12mp.jpg
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-x86_64-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  device:
+    name: API ${{ matrix.api }} at 2 GB
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 30
+            target: default
+            profile: pixel_2
+          - api: 35
+            target: google_apis
+            profile: pixel_6
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+
+      - name: Fetch fonts
+        run: bash tool/fetch_fonts.sh
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Download the APKs and the photo
+        uses: actions/download-artifact@v4
+        with:
+          name: lowram-build
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -86,12 +140,12 @@ jobs:
       - name: Run on a 2 GB emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
-          target: google_apis
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ matrix.profile }}
           disk-size: 2048M
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 600
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048
           script: |
@@ -177,7 +231,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lowram-report
+          name: lowram-report-${{ matrix.api }}
           path: |
             lowram-report.txt
             lowram-mem.log
