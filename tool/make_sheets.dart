@@ -3,7 +3,7 @@
 //
 //   dart run tool/make_sheets.dart
 //
-// Writes the four review sheets in preview/. This is a tool, not part of the
+// Writes the three review sheets in preview/. This is a tool, not part of the
 // app.
 
 import 'dart:io';
@@ -85,14 +85,13 @@ void main() {
   );
   _sheet(
     out: 'preview/sheet-editor.png',
-    titles: const ['Editor', 'Aspect ratio', 'Colour'],
+    titles: const ['Editor', 'Colour'],
     files: const [
       'preview/screens/04-editor-phone.png',
-      'preview/screens/08-crop.png',
       'preview/screens/09-colour.png',
     ],
     cellHeight: 720,
-    columns: 3,
+    columns: 2,
   );
   _sheet(
     out: 'preview/sheet-strip.png',
@@ -104,15 +103,5 @@ void main() {
     cellHeight: 720,
     columns: 2,
   );
-  _sheet(
-    out: 'preview/sheet-crop.png',
-    titles: const ['Before the drag', 'After the drag'],
-    files: const [
-      'preview/screens/13-crop-before.png',
-      'preview/screens/14-crop-after.png',
-    ],
-    cellHeight: 720,
-    columns: 2,
-  );
-  stdout.writeln('wrote the four review sheets in preview/');
+  stdout.writeln('wrote the three review sheets in preview/');
 }

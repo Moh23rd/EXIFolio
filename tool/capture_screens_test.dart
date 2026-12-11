@@ -10,9 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:exifframe/app.dart';
 import 'package:exifframe/frames/frame_caption.dart';
-import 'package:exifframe/frames/photo_crop.dart';
 import 'package:exifframe/frames/templates.dart';
-import 'package:exifframe/screens/aspect_ratio_screen.dart';
 import 'package:exifframe/screens/editor_screen.dart';
 import 'package:exifframe/screens/frame_color_screen.dart';
 import 'package:exifframe/screens/metadata_edit_screen.dart';
@@ -22,7 +20,6 @@ import 'package:exifframe/services/image_decoding.dart';
 import 'package:exifframe/services/image_format.dart';
 import 'package:exifframe/services/photo_session.dart';
 import 'package:exifframe/settings/settings_controller.dart';
-import 'package:exifframe/widgets/frame_crop_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -207,44 +204,7 @@ void main() {
     debugDisableShadows = true;
   });
 
-  testWidgets('a drag on the photo grows the paper border', (tester) async {
-    debugDisableShadows = false;
-    _size(tester, 360, 800);
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(const ExifFrameApp());
-    await _settle(tester);
-
-    late PhotoSession session;
-    await tester.runAsync(() async => session = await _session());
-
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) => EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
-      ),
-    );
-    await _settle(tester);
-    await tester.runAsync(() => _capture(tester, '13-crop-before'));
-
-    // A drag with no zoom moves the paper border, so the print grows or
-    // shrinks in the hand.
-    final surface = tester.getRect(find.byType(FrameCropSurface));
-    final gesture = await tester.startGesture(surface.center);
-    await gesture.moveBy(const Offset(-30, 0));
-    await _settle(tester);
-    await gesture.moveBy(const Offset(-30, 0));
-    await _settle(tester);
-    await gesture.up();
-    await _settle(tester);
-    await tester.runAsync(() => _capture(tester, '14-crop-after'));
-
-    navigator.pop();
-    await _settle(tester);
-    debugDisableShadows = true;
-  });
-
-  testWidgets('crop, colour and details screens', (tester) async {
+  testWidgets('colour and details screens', (tester) async {
     debugDisableShadows = false;
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
@@ -262,23 +222,10 @@ void main() {
     }
 
     await push(
-      AspectRatioScreen(
-        photo: session.preview,
-        caption: session.caption,
-        template: paperTemplate,
-        crop: const PhotoCrop(aspect: 1, zoom: 1.55, offsetX: 0.2),
-      ),
-    );
-    await tester.runAsync(() => _capture(tester, '08-crop'));
-    navigator.pop();
-    await _settle(tester);
-
-    await push(
       FrameColorScreen(
         photo: session.preview,
         caption: session.caption,
         template: paperTemplate,
-        crop: PhotoCrop.original,
         paper: const Color(0xFF2F4636),
       ),
     );
