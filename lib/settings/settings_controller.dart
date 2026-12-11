@@ -1,32 +1,48 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Holds the choices that outlive one visit to a screen, and saves them to the
-/// phone. For now that is the theme.
-class SettingsController extends ChangeNotifier {
-  static const _themeKey = 'theme_mode';
+import '../theme/theme_style.dart';
 
-  ThemeMode _themeMode = ThemeMode.system;
+/// Holds the choices that outlive one visit to a screen, and saves them to the
+/// phone: the theme style and the brightness.
+class SettingsController extends ChangeNotifier {
+  SettingsController({
+    ThemeMode mode = ThemeMode.system,
+    ThemeStyle style = ThemeStyle.paper,
+  }) : _themeMode = mode,
+       _themeStyle = style;
+
+  static const _themeKey = 'theme_mode';
+  static const _styleKey = 'theme_style';
+
+  ThemeMode _themeMode;
+  ThemeStyle _themeStyle;
 
   ThemeMode get themeMode => _themeMode;
 
-  /// Reads the saved theme. A missing plugin or a broken value keeps the
-  /// system default, so the app always starts.
+  ThemeStyle get themeStyle => _themeStyle;
+
+  /// Reads the saved choices. A missing plugin or a broken value keeps the
+  /// defaults, so the app always starts.
   Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final stored = prefs.getString(_themeKey);
-      final mode = switch (stored) {
+      final mode = switch (prefs.getString(_themeKey)) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       };
-      if (mode != _themeMode) {
+      final style = switch (prefs.getString(_styleKey)) {
+        'mono' => ThemeStyle.mono,
+        _ => ThemeStyle.paper,
+      };
+      if (mode != _themeMode || style != _themeStyle) {
         _themeMode = mode;
+        _themeStyle = style;
         notifyListeners();
       }
     } on Object {
-      // Keep the default.
+      // Keep the defaults.
     }
   }
 
@@ -37,6 +53,18 @@ class SettingsController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_themeKey, mode.name);
+    } on Object {
+      // The choice still applies for this session.
+    }
+  }
+
+  Future<void> setThemeStyle(ThemeStyle style) async {
+    if (style == _themeStyle) return;
+    _themeStyle = style;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_styleKey, style.name);
     } on Object {
       // The choice still applies for this session.
     }

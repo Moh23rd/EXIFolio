@@ -33,6 +33,25 @@ class AppPalette extends ThemeExtension<AppPalette> {
     shadow: Color(0xFF000000),
   );
 
+  /// Pure black and white, no warm tint.
+  static const monoLight = AppPalette(
+    paper: Color(0xFFFFFFFF),
+    surface: Color(0xFFF4F4F4),
+    ink: Color(0xFF000000),
+    inkSoft: Color(0xFF666666),
+    hairline: Color(0xFFE3E3E3),
+    shadow: Color(0xFF000000),
+  );
+
+  static const monoDark = AppPalette(
+    paper: Color(0xFF000000),
+    surface: Color(0xFF0C0C0C),
+    ink: Color(0xFFFFFFFF),
+    inkSoft: Color(0xFF9A9A9A),
+    hairline: Color(0xFF262626),
+    shadow: Color(0xFF000000),
+  );
+
   final Color paper;
   final Color surface;
   final Color ink;

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_corners.dart';
 import 'app_palette.dart';
+import 'theme_style.dart';
 
 abstract final class AppFonts {
   static const serif = 'InstrumentSerif';
@@ -56,10 +58,27 @@ abstract final class AppText {
   );
 }
 
-ThemeData buildAppTheme(Brightness brightness) {
-  final palette = brightness == Brightness.dark
-      ? AppPalette.dark
-      : AppPalette.light;
+/// Builds the shell theme.
+///
+/// [style] picks the warm paper look or the pure black and white look.
+/// [screenRadius] is the corner radius of the phone display, in logical
+/// pixels; the mono style turns its curves at the same rate.
+ThemeData buildAppTheme(
+  Brightness brightness, {
+  ThemeStyle style = ThemeStyle.paper,
+  double screenRadius = 24,
+}) {
+  final dark = brightness == Brightness.dark;
+  final palette = switch (style) {
+    ThemeStyle.paper => dark ? AppPalette.dark : AppPalette.light,
+    ThemeStyle.mono => dark ? AppPalette.monoDark : AppPalette.monoLight,
+  };
+  final corners = style == ThemeStyle.paper
+      ? AppCorners.paper
+      : AppCorners(
+          radius: screenRadius.clamp(20, 30),
+          continuous: true,
+        );
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -70,7 +89,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       brightness: brightness,
       surface: palette.paper,
     ),
-    extensions: [palette],
+    extensions: [palette, corners],
     splashFactory: NoSplash.splashFactory,
     highlightColor: palette.ink.withValues(alpha: 0.06),
     dividerTheme: DividerThemeData(color: palette.hairline, thickness: 1),
@@ -86,7 +105,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         fontSize: 13.5,
         color: palette.paper,
       ),
-      actionTextColor: const Color(0xFFE8D9B8),
+      actionTextColor: palette.paper,
       behavior: SnackBarBehavior.floating,
     ),
   );
