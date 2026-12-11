@@ -4,14 +4,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 import 'frame_caption.dart';
+import 'frame_paper.dart';
 import 'frame_template.dart';
 
 /// Lays out and paints one frame in a fixed coordinate space.
 ///
 /// The composition is built once at [referenceWidth] logical units. The preview
 /// scales that space down and the exporter scales it up, so both show exactly
-/// the same frame. Template values can be changed per frame with [paper] and
-/// [alignment]; a null leaves the template value in place.
+/// the same frame. Template values can be changed per frame with [paper],
+/// [aspect] and [alignment]; a null leaves the template value in place.
 class FrameComposition {
   FrameComposition({
     required this.template,
@@ -19,6 +20,7 @@ class FrameComposition {
     required this.photo,
     this.alignment,
     this.paper,
+    this.aspect,
     this.referenceWidth = 1000,
   }) {
     _layout();
@@ -28,7 +30,15 @@ class FrameComposition {
   final FrameCaption caption;
   final ui.Image photo;
   final CaptionAlignment? alignment;
-  final Color? paper;
+
+  /// The frame paper: the template colour, a chosen colour, or a blurred copy
+  /// of the photo.
+  final FramePaper? paper;
+
+  /// Shape of the frame (width / height). Null keeps the template shape. The
+  /// whole photo stays visible; the extra space uses the paper.
+  final double? aspect;
+
   final double referenceWidth;
 
   late final ui.Size size;
@@ -37,8 +47,9 @@ class FrameComposition {
   /// The full opening of the frame, before the photo shrinks into the mat.
   late final ui.Rect matRect;
 
-  /// Height of one film rebate band; 0 for other templates.
-  late final double rebateBand;
+  /// Scale and offset of the template inside the frame shape.
+  late final double _contentScale;
+  late final ui.Offset _contentOffset;
 
   ui.Rect? captionPanel;
   ui.Rect? captionRule;
@@ -50,17 +61,29 @@ class FrameComposition {
   ui.Offset _detailOffset = ui.Offset.zero;
   ui.Offset _dateOffset = ui.Offset.zero;
 
-  Color get paperColor => paper ?? template.paper;
+  bool get useBlur => paper?.blur ?? false;
 
-  /// Dark paper gets light ink, so a custom frame colour stays readable.
-  Color get inkColor =>
-      paper == null ? template.ink : _readableInk(paperColor);
+  Color get paperColor => paper?.color ?? template.paper;
 
-  Color get inkMutedColor =>
-      paper == null ? template.inkMuted : _readableMuted(paperColor);
+  /// Dark paper gets light ink, so a custom frame colour stays readable. A
+  /// blurred photo always gets light ink, because the photo can be any tone.
+  Color get inkColor {
+    if (useBlur) return const Color(0xFFF7F2E8);
+    if (paper?.color == null) return template.ink;
+    return _readableInk(paperColor);
+  }
 
-  Color get accentColor =>
-      paper == null ? template.accent : inkMutedColor;
+  Color get inkMutedColor {
+    if (useBlur) return const Color(0xFFD8D0C2);
+    if (paper?.color == null) return template.inkMuted;
+    return _readableMuted(paperColor);
+  }
+
+  Color get accentColor {
+    if (useBlur) return const Color(0xCCF7F2E8);
+    if (paper?.color == null) return template.accent;
+    return inkMutedColor;
+  }
 
   CaptionAlignment get captionAlignment => alignment ?? template.captionAlignment;
 
@@ -75,6 +98,9 @@ class FrameComposition {
       ? const Color(0xFFB6AB99)
       : const Color(0xFF8B8375);
 
+  double get _photoAspect =>
+      photo.height <= 0 ? 1.0 : photo.width / photo.height;
+
   void _layout() {
     final width = referenceWidth;
     final bleed = template.bleedPhoto;
@@ -86,14 +112,7 @@ class FrameComposition {
     final inner = width * template.photoInner;
     final photoWidth = math.max(1.0, content - inner * 2);
 
-    final photoAspect = photo.height <= 0
-        ? 1.0
-        : photo.width / photo.height;
-    final photoHeight = photoWidth / photoAspect;
-
-    rebateBand = template.ornament == FrameOrnament.sprockets
-        ? width * 0.026
-        : 0.0;
+    final photoHeight = photoWidth / _photoAspect;
 
     final textInsetFraction = bleed
         ? template.captionInset
@@ -112,25 +131,21 @@ class FrameComposition {
     final blockHeight =
         headlineHeight + headlineGap + detailHeight + dateGap + dateHeight;
 
-    matRect = ui.Rect.fromLTWH(
-      margin,
-      margin,
-      content,
-      photoHeight + rebateBand * 2,
-    );
+    matRect = ui.Rect.fromLTWH(margin, margin, content, photoHeight);
     photoRect = ui.Rect.fromLTWH(
       margin + inner,
-      margin + rebateBand,
+      margin,
       photoWidth,
       photoHeight,
     );
     assert(photoRect.width > 0);
 
-    final printBottom = photoRect.bottom + rebateBand;
+    final printBottom = photoRect.bottom;
     final blockTop = printBottom + width * template.captionGap;
 
+    late final ui.Size naturalSize;
     if (isOverlay) {
-      size = ui.Size(width, printBottom + margin);
+      naturalSize = ui.Size(width, printBottom + margin);
       final overlayTop = printBottom - innerPad - blockHeight;
       captionPanel = ui.Rect.fromLTRB(
         margin,
@@ -148,7 +163,7 @@ class FrameComposition {
     } else {
       final trailingBase = bleed ? template.captionInset : marginFraction;
       final bottomPad = width * trailingBase * template.captionTrailing;
-      size = ui.Size(width, blockTop + blockHeight + bottomPad);
+      naturalSize = ui.Size(width, blockTop + blockHeight + bottomPad);
       _placeText(textLeft, blockTop, textWidth, headlineGap, dateGap);
 
       if (template.ornament == FrameOrnament.ruleAboveCaption) {
@@ -156,6 +171,36 @@ class FrameComposition {
         final y = blockTop - width * 0.03;
         captionRule = ui.Rect.fromLTWH(textLeft, y, ruleWidth, width * 0.0024);
       }
+    }
+
+    _fitToFrame(naturalSize);
+  }
+
+  /// Fits the template into the chosen frame shape. The whole photo stays
+  /// visible: a taller frame gets paper above and below, and a shorter frame
+  /// gets a smaller print with paper at the sides.
+  void _fitToFrame(ui.Size natural) {
+    final target = aspect;
+    if (target == null || !target.isFinite || target <= 0) {
+      size = natural;
+      _contentScale = 1;
+      _contentOffset = ui.Offset.zero;
+      return;
+    }
+
+    final targetHeight = referenceWidth / target;
+    if (targetHeight >= natural.height) {
+      size = ui.Size(referenceWidth, targetHeight);
+      _contentScale = 1;
+      _contentOffset = ui.Offset(0, (targetHeight - natural.height) / 2);
+    } else {
+      final scale = targetHeight / natural.height;
+      size = ui.Size(referenceWidth, targetHeight);
+      _contentScale = scale;
+      _contentOffset = ui.Offset(
+        (referenceWidth - referenceWidth * scale) / 2,
+        0,
+      );
     }
   }
 
@@ -268,24 +313,23 @@ class FrameComposition {
   }
 
   void paint(ui.Canvas canvas) {
-    canvas.drawRect(ui.Offset.zero & size, ui.Paint()..color = paperColor);
+    final page = ui.Offset.zero & size;
+    canvas.drawRect(page, ui.Paint()..color = paperColor);
 
-    if (rebateBand > 0) _paintSprockets(canvas);
+    if (useBlur) _paintBlurredPhoto(canvas, page);
+
+    canvas.save();
+    canvas.translate(_contentOffset.dx, _contentOffset.dy);
+    canvas.scale(_contentScale);
 
     final radius = referenceWidth * template.photoRadius;
-    final source = ui.Rect.fromLTWH(
-      0,
-      0,
-      photo.width.toDouble(),
-      photo.height.toDouble(),
-    );
     canvas.save();
     canvas.clipRRect(
       ui.RRect.fromRectAndRadius(photoRect, ui.Radius.circular(radius)),
     );
     canvas.drawImageRect(
       photo,
-      source,
+      _sourceRect,
       photoRect,
       ui.Paint()
         ..filterQuality = ui.FilterQuality.high
@@ -307,13 +351,78 @@ class FrameComposition {
     if (panel != null) {
       canvas.drawRect(
         panel,
-        ui.Paint()..color = paperColor.withValues(alpha: 0.9),
+        ui.Paint()
+          ..color = useBlur
+              ? const Color(0x66000000)
+              : paperColor.withValues(alpha: 0.9),
       );
     }
 
     _headline?.paint(canvas, _headlineOffset);
     _detail?.paint(canvas, _detailOffset);
     _date?.paint(canvas, _dateOffset);
+
+    canvas.restore();
+  }
+
+  /// The whole photo. The frame shape never crops it.
+  ui.Rect get _sourceRect => ui.Rect.fromLTWH(
+    0,
+    0,
+    photo.width.toDouble(),
+    photo.height.toDouble(),
+  );
+
+  /// A soft copy of the photo, cropped to cover the page. The page is clipped
+  /// first, so the blur has no soft, transparent edge.
+  void _paintBlurredPhoto(ui.Canvas canvas, ui.Rect page) {
+    final sigma = referenceWidth * 0.045;
+    final source = ui.Size(photo.width.toDouble(), photo.height.toDouble());
+    canvas.save();
+    canvas.clipRect(page);
+    final paint = ui.Paint()
+      ..filterQuality = ui.FilterQuality.medium
+      ..imageFilter = ui.ImageFilter.blur(
+        sigmaX: sigma,
+        sigmaY: sigma,
+        tileMode: ui.TileMode.clamp,
+      );
+    canvas.drawImageRect(
+      photo,
+      _cropTo(page.width / page.height, source),
+      page,
+      paint,
+    );
+    // A light scrim keeps the caption readable on a bright photo.
+    canvas.drawRect(page, ui.Paint()..color = const Color(0x26000000));
+    canvas.restore();
+  }
+
+  /// The centre part of [source] with the shape [target].
+  ui.Rect _cropTo(double target, ui.Size source) {
+    if (source.width <= 0 || source.height <= 0) {
+      return ui.Offset.zero & source;
+    }
+    final shape = source.width / source.height;
+    if (shape > target) {
+      final width = source.height * target;
+      return ui.Rect.fromLTWH(
+        (source.width - width) / 2,
+        0,
+        width,
+        source.height,
+      );
+    }
+    if (shape < target) {
+      final height = source.width / target;
+      return ui.Rect.fromLTWH(
+        0,
+        (source.height - height) / 2,
+        source.width,
+        height,
+      );
+    }
+    return ui.Offset.zero & source;
   }
 
   /// A cut mat line around the print, inside the wide mount border.
@@ -328,26 +437,6 @@ class FrameComposition {
         ..isAntiAlias = true
         ..color = accentColor,
     );
-  }
-
-  /// Amber sprocket holes on the film rebate above and below the frame.
-  void _paintSprockets(ui.Canvas canvas) {
-    final paint = ui.Paint()..color = accentColor.withValues(alpha: 0.8);
-    final count = 8;
-    final holeWidth = matRect.width * 0.055;
-    final holeHeight = rebateBand * 0.5;
-    final gap = (matRect.width - count * holeWidth) / (count + 1);
-    final top = matRect.top + (rebateBand - holeHeight) / 2;
-    final bottom = matRect.bottom - rebateBand + (rebateBand - holeHeight) / 2;
-    for (var index = 0; index < count; index++) {
-      final left = matRect.left + gap + index * (holeWidth + gap);
-      final rrect = ui.RRect.fromRectAndRadius(
-        ui.Rect.fromLTWH(left, top, holeWidth, holeHeight),
-        ui.Radius.circular(holeHeight * 0.28),
-      );
-      canvas.drawRRect(rrect, paint);
-      canvas.drawRRect(rrect.shift(ui.Offset(0, bottom - top)), paint);
-    }
   }
 
   void dispose() {
