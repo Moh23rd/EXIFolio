@@ -9,10 +9,13 @@ Everything runs on the phone. There is no account, no server and no ad.
 
 ## What it does
 
-- **Five frame designs, not presets**: Paper (a rule over the caption), Gallery
+- **Nine frame designs, not presets**: Paper (a rule over the caption), Gallery
   (white mount board with a cut mat line), Polaroid (deep bottom lip), Instax
-  (small print, rounded photo edge) and Editorial (photo to the paper edge).
-  Each one has its own shape, ornaments and type.
+  (small print, rounded photo edge), Editorial (photo to the paper edge), Phone
+  (near full frame with a dark settings band), Haze (blurred border with a white
+  hairline), Collage (four crops of the photo on cream) and One Day (one photo
+  with a wide blur margin, header and footer). Each one has its own shape,
+  ornaments and type.
 - **Any frame colour, or a blurred photo**: hue, saturation and lightness
   sliders, plus ten paper presets. Or choose **Blur** to fill the frame with a
   soft copy of the photo itself. The caption ink flips to light when the paper
@@ -20,7 +23,7 @@ Everything runs on the phone. There is no account, no server and no ad.
 - **Aspect ratio**: Auto, 1:1, 4:5, 3:2 or 9:16. The whole photo stays
   visible, and the frame grows around it. The extra space uses the paper colour
   or the blur.
-- **Caption position**: left, centre or right, for any template.
+- **Caption position**: left, centre or right on the standard layouts.
 - **Editable details**: every word in the frame, including the place and the
   GPS coordinates. Tap **Details** in the editor.
 - **Same format**: the saved frame keeps the photo's format: JPEG, PNG, WebP,
@@ -78,7 +81,7 @@ lib/
   frames/
     frame_template.dart   the model: geometry, type, ornaments
     frame_paper.dart      the frame paper: template colour, colour or blur
-    templates.dart        the five designs and the colour presets
+    templates.dart        the nine designs and the colour presets
     frame_composition.dart  layout and painting, in one shared coordinate space
     frame_caption.dart    the three caption lines
   models/photo_exif.dart  the parsed EXIF values

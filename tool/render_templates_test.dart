@@ -37,6 +37,9 @@ const _caption = FrameCaption(
   headline: 'Kamakura, Japan',
   details: 'Nikon COOLPIX P6000 · 24mm · f/5.9 · 1/75 · ISO 64',
   dateLine: '22 October 2008 · 16:28',
+  monthDay: 'October 22',
+  weekday: 'Wednesday',
+  year: '2008',
 );
 
 void main() {
@@ -70,9 +73,8 @@ void main() {
           final picture = recorder.endRecording();
           final image = await picture.toImage(width, height);
           final data = await image.toByteData(format: ui.ImageByteFormat.png);
-          File(
-            '$_outDir/${template.id}.png',
-          ).writeAsBytesSync(data!.buffer.asUint8List());
+          File('$_outDir/${template.id}.png')
+              .writeAsBytesSync(data!.buffer.asUint8List());
           image.dispose();
           picture.dispose();
         } finally {
