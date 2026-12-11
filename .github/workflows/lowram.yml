@@ -166,31 +166,16 @@ jobs:
             adb shell getprop dalvik.vm.heapsize
             adb shell cat /proc/meminfo | head -2
 
-            rm -f /tmp/mem.log
-            (
-              while true; do
-                pid=$(adb shell pidof app.exifframe 2>/dev/null | tr -d '\r' || true)
-                if [ -n "$pid" ]; then
-                  line=$(adb shell "grep -E 'VmHWM|VmRSS' /proc/$pid/status" 2>/dev/null | tr -d '\r' | tr '\n' ' ' || true)
-                  echo "pid=$pid $line" >> /tmp/mem.log
-                fi
-                sleep 0.25
-              done
-            ) &
-            SAMPLER=$!
-            trap 'kill "$SAMPLER" 2>/dev/null || true' EXIT
+            rm -f /tmp/mem.log /tmp/sampler.pid
+            ( while true; do pid=$(adb shell pidof app.exifframe 2>/dev/null | tr -d '\r' || true); if [ -n "$pid" ]; then line=$(adb shell "grep -E 'VmHWM|VmRSS' /proc/$pid/status" 2>/dev/null | tr -d '\r' | tr '\n' ' ' || true); echo "pid=$pid $line" >> /tmp/mem.log; fi; sleep 0.25; done ) & echo $! > /tmp/sampler.pid
 
             adb logcat -c
-            set -o pipefail
             TEST_EXIT=0
-            timeout 900 flutter test integration_test/low_ram_test.dart \
-              -d emulator-5554 --reporter expanded \
-              --dart-define=PHOTO=/data/user/0/app.exifframe/files/photo12mp.jpg 2>&1 \
-              | tee lowram-test.log || TEST_EXIT=$?
+            timeout 900 flutter test integration_test/low_ram_test.dart -d emulator-5554 --reporter expanded --dart-define=PHOTO=/data/user/0/app.exifframe/files/photo12mp.jpg > lowram-test.log 2>&1 || TEST_EXIT=$?
             echo "test_exit=$TEST_EXIT"
+            cat lowram-test.log || true
 
-            kill "$SAMPLER" 2>/dev/null || true
-            trap - EXIT
+            kill $(cat /tmp/sampler.pid) 2>/dev/null || true
 
             adb exec-out run-as app.exifframe cat files/memory_report.txt > lowram-report.txt || true
             cp /tmp/mem.log lowram-mem.log || true
