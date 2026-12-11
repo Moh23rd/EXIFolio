@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// [paper] keeps a small square corner. The mono style uses a continuous
 /// corner: a squircle where the straight edge bends into the arc with no seam.
+/// It draws with [RoundedSuperellipseBorder], the native superellipse shape.
 /// Its radius comes from the corner of the phone display, so the on-screen
 /// curves turn at the same rate as the hardware corner.
 @immutable
@@ -24,13 +25,10 @@ class AppCorners extends ThemeExtension<AppCorners> {
   double inside(double gap) =>
       continuous ? (radius - gap).clamp(0, radius) : radius;
 
-  BorderRadius circular([double? value]) =>
-      BorderRadius.circular(value ?? radius);
-
   OutlinedBorder shape([double? value, BorderSide side = BorderSide.none]) {
     final corners = BorderRadius.circular(value ?? radius);
     return continuous
-        ? ContinuousRectangleBorder(borderRadius: corners, side: side)
+        ? RoundedSuperellipseBorder(borderRadius: corners, side: side)
         : RoundedRectangleBorder(borderRadius: corners, side: side);
   }
 
