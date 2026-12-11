@@ -199,7 +199,7 @@ class _ChoiceRow extends StatelessWidget {
       label: '$label setting',
       child: InkWell(
         onTap: onTap,
-        borderRadius: corners.circular(corners.inside(4)),
+        customBorder: corners.shape(corners.inside(4)),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(

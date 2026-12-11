@@ -23,8 +23,7 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final corners = context.corners;
-    final radius = corners.inside(8);
+    const shape = StadiumBorder();
     final enabled = onPressed != null && !busy;
     return Semantics(
       button: true,
@@ -32,13 +31,14 @@ class PrimaryButton extends StatelessWidget {
       child: Pressable(
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          decoration: ShapeDecoration(shape: corners.shape(radius)),
+          decoration: ShapeDecoration(shape: shape),
           child: Material(
             color: enabled ? palette.ink : palette.ink.withValues(alpha: 0.55),
-            borderRadius: corners.circular(radius),
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: enabled ? onPressed : null,
-              borderRadius: corners.circular(radius),
+              customBorder: shape,
               child: Container(
                 height: 58,
                 alignment: Alignment.center,
