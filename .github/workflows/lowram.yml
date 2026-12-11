@@ -153,7 +153,7 @@ jobs:
             set -e
 
             adb install -r -t build/app/outputs/flutter-apk/app-debug.apk
-            adb exec-out run-as app.exifframe sh -c 'cat > files/photo12mp.jpg' < build/photo12mp.jpg
+            adb exec-out run-as app.exifframe sh -c 'mkdir -p files && cat > files/photo12mp.jpg' < build/photo12mp.jpg
             adb shell run-as app.exifframe ls -l files/photo12mp.jpg
 
             echo "== device =="
