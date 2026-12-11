@@ -7,14 +7,6 @@ import 'frame_caption.dart';
 import 'frame_paper.dart';
 import 'frame_template.dart';
 
-/// One cropped photo piece in the collage layout.
-class _CollagePiece {
-  const _CollagePiece(this.dest, this.source);
-
-  final ui.Rect dest;
-  final ui.Rect source;
-}
-
 /// Lays out and paints one frame in a fixed coordinate space.
 ///
 /// The composition is built once at [referenceWidth] logical units. The preview
@@ -79,8 +71,6 @@ class FrameComposition {
   ui.Offset _footerLeftOffset = ui.Offset.zero;
   ui.Offset _footerRightOffset = ui.Offset.zero;
 
-  final List<_CollagePiece> _collage = [];
-
   /// The paper chosen by the user, or the template default.
   FramePaper? get _paper => paper ?? template.defaultPaper;
 
@@ -135,9 +125,6 @@ class FrameComposition {
 
   void _layout() {
     switch (template.layout) {
-      case FrameLayout.collage:
-        _layoutCollage();
-        return;
       case FrameLayout.journal:
         _layoutJournal();
         return;
@@ -305,120 +292,6 @@ class FrameComposition {
     final trailingBase = bleed ? template.captionInset : template.pageMargin;
     final bottomPad = width * trailingBase * template.captionTrailing;
     _fitToFrame(ui.Size(width, blockTop + blockHeight + bottomPad));
-  }
-
-  /// Four crops of the photo on warm paper, with the date and settings below.
-  void _layoutCollage() {
-    final width = referenceWidth;
-    final pageHeight = width * 0.75;
-    final page = ui.Size(width, pageHeight);
-    final left = width * 0.125;
-    final right = width * 0.875;
-    final top = pageHeight * 0.14;
-    final bottom = pageHeight * 0.92;
-
-    photoRect = ui.Rect.fromLTRB(left, top, right, bottom);
-    matRect = photoRect;
-
-    final pieces = <(ui.Rect, double, double)>[
-      (
-        ui.Rect.fromLTRB(
-          width * 0.125,
-          pageHeight * 0.14,
-          width * 0.50,
-          pageHeight * 0.52,
-        ),
-        0.30,
-        0.30,
-      ),
-      (
-        ui.Rect.fromLTRB(
-          width * 0.50,
-          pageHeight * 0.17,
-          width * 0.81,
-          pageHeight * 0.33,
-        ),
-        0.70,
-        0.25,
-      ),
-      (
-        ui.Rect.fromLTRB(
-          width * 0.16,
-          pageHeight * 0.52,
-          width * 0.50,
-          pageHeight * 0.84,
-        ),
-        0.32,
-        0.72,
-      ),
-      (
-        ui.Rect.fromLTRB(
-          width * 0.50,
-          pageHeight * 0.66,
-          width * 0.875,
-          pageHeight * 0.92,
-        ),
-        0.70,
-        0.72,
-      ),
-    ];
-
-    _collage
-      ..clear()
-      ..addAll([
-        for (final (dest, cx, cy) in pieces)
-          _CollagePiece(
-            dest,
-            _cropAround(cx, cy, dest.width / dest.height, zoom: 0.58),
-          ),
-      ]);
-
-    final captionLeft = width * 0.156;
-    final captionTop = pageHeight * 0.875;
-    final firstText = caption.monthDay ?? caption.dateLine ?? '';
-    if (firstText.isNotEmpty) {
-      _headline = _painter(
-        firstText,
-        TextStyle(
-          fontFamily: 'InstrumentSans',
-          fontSize: width * template.headlineSize,
-          height: 1.15,
-          color: inkColor,
-          fontVariations: const [ui.FontVariation('wght', 500)],
-        ),
-        width * 0.5,
-        maxLines: 1,
-        textAlign: ui.TextAlign.left,
-      );
-    }
-
-    final details = caption.details.trim();
-    if (details.isNotEmpty) {
-      _detail = _painter(
-        details,
-        TextStyle(
-          fontFamily: 'InstrumentSans',
-          fontSize: width * template.detailSize,
-          letterSpacing: width * template.detailSize * template.detailTracking,
-          height: 1.4,
-          color: inkColor,
-          fontVariations: const [ui.FontVariation('wght', 450)],
-        ),
-        width * 0.46,
-        maxLines: 2,
-        textAlign: ui.TextAlign.left,
-      );
-    }
-
-    final headlineHeight = _headline?.height ?? 0;
-    final detailGap = headlineHeight > 0 ? width * template.lineGap : 0.0;
-    _headlineOffset = ui.Offset(captionLeft, captionTop);
-    _detailOffset = ui.Offset(
-      captionLeft,
-      captionTop + headlineHeight + detailGap,
-    );
-
-    _fitToFrame(page);
   }
 
   /// One sharp photo in a wide margin, with a title and year above it and the
@@ -675,11 +548,7 @@ class FrameComposition {
     canvas.translate(_contentOffset.dx, _contentOffset.dy);
     canvas.scale(_contentScale);
 
-    if (template.layout == FrameLayout.collage) {
-      _paintCollage(canvas);
-    } else {
-      _paintPhoto(canvas);
-    }
+    _paintPhoto(canvas);
 
     if (template.layout == FrameLayout.journal) {
       _paintJournal(canvas);
@@ -739,19 +608,6 @@ class FrameComposition {
 
     if (template.ornament == FrameOrnament.matLine) {
       _paintMatLine(canvas, matRect);
-    }
-  }
-
-  void _paintCollage(ui.Canvas canvas) {
-    for (final piece in _collage) {
-      canvas.drawImageRect(
-        photo,
-        piece.source,
-        piece.dest,
-        ui.Paint()
-          ..filterQuality = ui.FilterQuality.high
-          ..isAntiAlias = true,
-      );
     }
   }
 
@@ -840,34 +696,6 @@ class FrameComposition {
       );
     }
     return ui.Offset.zero & source;
-  }
-
-  /// A crop around [cx], [cy] with the shape [target], for the collage. Each
-  /// piece takes about [zoom] of the photo, so the four pieces show different
-  /// parts of the scene and not four copies of the whole photo.
-  ui.Rect _cropAround(double cx, double cy, double target, {double zoom = 1}) {
-    final source = ui.Size(photo.width.toDouble(), photo.height.toDouble());
-    if (source.width <= 0 || source.height <= 0) {
-      return ui.Offset.zero & source;
-    }
-    late final double width;
-    late final double height;
-    if (source.width / source.height > target) {
-      height = source.height * zoom;
-      width = height * target;
-    } else {
-      width = source.width * zoom;
-      height = width / target;
-    }
-    final left = (cx * source.width - width / 2).clamp(
-      0.0,
-      source.width - width,
-    );
-    final top = (cy * source.height - height / 2).clamp(
-      0.0,
-      source.height - height,
-    );
-    return ui.Rect.fromLTWH(left, top, width, height);
   }
 
   /// A cut mat line around the print, inside the wide mount border.
