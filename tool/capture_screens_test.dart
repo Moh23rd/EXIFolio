@@ -22,7 +22,6 @@ import 'package:exifframe/services/image_decoding.dart';
 import 'package:exifframe/services/image_format.dart';
 import 'package:exifframe/services/photo_session.dart';
 import 'package:exifframe/settings/settings_controller.dart';
-import 'package:exifframe/widgets/frame_preview.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -114,6 +113,12 @@ void main() {
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '01-home-light'));
 
+    _size(tester, 800, 480);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '01b-home-landscape'));
+    _size(tester, 360, 800);
+    await _settle(tester);
+
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.push(
       MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
@@ -146,7 +151,8 @@ void main() {
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
+        builder: (_) =>
+            EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
       ),
     );
     await _settle(tester);
@@ -160,12 +166,17 @@ void main() {
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '06-editor-wide'));
 
+    _size(tester, 800, 480);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '06b-editor-landscape'));
+
     final settings = SettingsScope.of(
       tester.element(find.byType(EditorScreen)),
     );
     unawaited(settings.setThemeMode(ThemeMode.dark));
     _size(tester, 360, 1620);
     await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(() => _capture(tester, '07-editor-dark'));
     unawaited(settings.setThemeMode(ThemeMode.light));
     await _settle(tester);
@@ -189,18 +200,23 @@ void main() {
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
+        builder: (_) =>
+            EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
       ),
     );
     await _settle(tester);
 
-    // The main frame is the first preview in the tree; the strip is later.
-    final page = Scrollable.of(
-      tester.element(find.byType(FramePreview).first),
+    final controls = find.byKey(const Key('editor-controls'));
+    final scrollable = find
+        .descendant(of: controls, matching: find.byType(Scrollable))
+        .first;
+    final page = tester.state<ScrollableState>(scrollable).position;
+    await tester.dragFrom(
+      tester.getTopLeft(controls) + const Offset(20, 20),
+      const Offset(0, -560),
     );
-    await tester.drag(find.byType(FramePreview).first, const Offset(0, -560));
     await _settle(tester);
-    expect(page.position.pixels, greaterThan(0));
+    expect(page.pixels, greaterThan(0));
     await tester.runAsync(() => _capture(tester, '04b-editor-scrolled'));
 
     navigator.pop();
@@ -222,7 +238,8 @@ void main() {
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
+        builder: (_) =>
+            EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
       ),
     );
     await _settle(tester);
@@ -267,6 +284,13 @@ void main() {
       ),
     );
     await tester.runAsync(() => _capture(tester, '08-aspect'));
+
+    _size(tester, 800, 480);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '08e-aspect-landscape'));
+    _size(tester, 360, 800);
+    await _settle(tester);
+
     navigator.pop();
     await _settle(tester);
 
@@ -318,6 +342,13 @@ void main() {
       ),
     );
     await tester.runAsync(() => _capture(tester, '09-colour'));
+
+    _size(tester, 800, 480);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '09d-colour-landscape'));
+    _size(tester, 360, 800);
+    await _settle(tester);
+
     navigator.pop();
     await _settle(tester);
 
@@ -345,9 +376,7 @@ void main() {
     navigator.pop();
     await _settle(tester);
 
-    await push(
-      MetadataEditScreen(exif: session.exif, original: session.exif),
-    );
+    await push(MetadataEditScreen(exif: session.exif, original: session.exif));
     await tester.runAsync(() => _capture(tester, '10-details'));
     navigator.pop();
     await _settle(tester);
