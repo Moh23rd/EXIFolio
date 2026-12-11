@@ -17,7 +17,11 @@ Future<ui.Image> decodeImageBytes(Uint8List bytes, {int? maxLongEdge}) async {
   descriptor.dispose();
   buffer.dispose();
 
-  final codec = await ui.instantiateImageCodec(bytes, targetWidth: targetWidth);
+  // Ask for a resize only when there is one. A codec told to scale an image to
+  // its own width can change the height by a pixel on odd sizes.
+  final codec = scale < 1.0
+      ? await ui.instantiateImageCodec(bytes, targetWidth: targetWidth)
+      : await ui.instantiateImageCodec(bytes);
   final frame = await codec.getNextFrame();
   codec.dispose();
   return frame.image;

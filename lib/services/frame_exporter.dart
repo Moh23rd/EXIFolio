@@ -8,7 +8,6 @@ import 'package:image/image.dart' as img;
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_template.dart';
-import '../frames/photo_crop.dart';
 import 'heic_encoder.dart';
 import 'image_decoding.dart';
 import 'image_format.dart';
@@ -47,7 +46,6 @@ class FrameExporter {
     required String photoPath,
     required FrameTemplate template,
     required FrameCaption caption,
-    PhotoCrop crop = PhotoCrop.original,
     CaptionAlignment? alignment,
     ui.Color? paper,
   }) async {
@@ -58,7 +56,6 @@ class FrameExporter {
       template: template,
       caption: caption,
       photo: photo,
-      crop: crop,
       alignment: alignment,
       paper: paper,
     );
@@ -66,8 +63,7 @@ class FrameExporter {
     ui.Image? rendered;
     ui.Picture? picture;
     try {
-      final imageSize = ui.Size(photo.width.toDouble(), photo.height.toDouble());
-      var scale = crop.sourceRect(imageSize).width / composition.contentWidth;
+      var scale = photo.width / composition.contentWidth;
       final longEdge = math.max(composition.size.width, composition.size.height);
       if (longEdge * scale > maxLongEdge) {
         scale = maxLongEdge / longEdge;

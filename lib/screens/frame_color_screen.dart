@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../frames/frame_caption.dart';
 import '../frames/frame_template.dart';
 import '../frames/templates.dart';
-import '../frames/photo_crop.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/frame_preview.dart';
@@ -26,7 +25,6 @@ class FrameColorScreen extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
-    required this.crop,
     this.alignment,
     this.paper,
   });
@@ -34,7 +32,6 @@ class FrameColorScreen extends StatefulWidget {
   final ui.Image photo;
   final FrameCaption caption;
   final FrameTemplate template;
-  final PhotoCrop crop;
   final CaptionAlignment? alignment;
   final Color? paper;
 
@@ -83,7 +80,6 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
                         photo: widget.photo,
                         caption: widget.caption,
                         template: widget.template,
-                        crop: widget.crop,
                         alignment: widget.alignment,
                         paper: _color,
                       ),

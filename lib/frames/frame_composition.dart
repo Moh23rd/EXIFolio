@@ -5,20 +5,18 @@ import 'package:flutter/painting.dart';
 
 import 'frame_caption.dart';
 import 'frame_template.dart';
-import 'photo_crop.dart';
 
 /// Lays out and paints one frame in a fixed coordinate space.
 ///
 /// The composition is built once at [referenceWidth] logical units. The preview
 /// scales that space down and the exporter scales it up, so both show exactly
-/// the same frame. Template values can be changed per frame with [paper],
-/// [alignment] and [crop]; a null leaves the template value in place.
+/// the same frame. Template values can be changed per frame with [paper] and
+/// [alignment]; a null leaves the template value in place.
 class FrameComposition {
   FrameComposition({
     required this.template,
     required this.caption,
     required this.photo,
-    this.crop = PhotoCrop.original,
     this.alignment,
     this.paper,
     this.referenceWidth = 1000,
@@ -29,7 +27,6 @@ class FrameComposition {
   final FrameTemplate template;
   final FrameCaption caption;
   final ui.Image photo;
-  final PhotoCrop crop;
   final CaptionAlignment? alignment;
   final Color? paper;
   final double referenceWidth;
@@ -70,32 +67,6 @@ class FrameComposition {
   /// Photo width inside the composition, in reference units.
   double get contentWidth => photoRect.width;
 
-  /// The photo window for a template and crop, in reference units. The gestures
-  /// and the shape screen use the same numbers as the painter.
-  static ui.Rect photoWindow(
-    FrameTemplate template,
-    PhotoCrop crop,
-    ui.Size imageSize, {
-    double referenceWidth = 1000,
-  }) {
-    final bleed = template.bleedPhoto;
-    final marginFraction = bleed
-        ? math.max(0.0, crop.inset)
-        : math.max(0.0, template.pageMargin + crop.inset);
-    final margin = referenceWidth * marginFraction;
-    final inner = referenceWidth * template.photoInner;
-    final width = math.max(1.0, referenceWidth - margin * 2 - inner * 2);
-    final band = template.ornament == FrameOrnament.sprockets
-        ? referenceWidth * 0.026
-        : 0.0;
-    return ui.Rect.fromLTWH(
-      margin + inner,
-      margin + band,
-      width,
-      width / crop.aspectOf(imageSize),
-    );
-  }
-
   static Color _readableInk(Color paper) => paper.computeLuminance() < 0.45
       ? const Color(0xFFF3ECE0)
       : const Color(0xFF2A2620);
@@ -109,25 +80,23 @@ class FrameComposition {
     final bleed = template.bleedPhoto;
     final isOverlay = template.captionPlacement == CaptionPlacement.overlayBottom;
 
-    // The user can grow or shrink the paper border around the photo. A bleed
-    // template starts with none; a negative inset adds paper to it.
-    final marginFraction = bleed
-        ? math.max(0.0, crop.inset)
-        : math.max(0.0, template.pageMargin + crop.inset);
+    final marginFraction = template.pageMargin;
     final margin = width * marginFraction;
     final content = width - margin * 2;
     final inner = width * template.photoInner;
     final photoWidth = math.max(1.0, content - inner * 2);
 
-    final imageSize = ui.Size(photo.width.toDouble(), photo.height.toDouble());
-    final photoHeight = photoWidth / crop.aspectOf(imageSize);
+    final photoAspect = photo.height <= 0
+        ? 1.0
+        : photo.width / photo.height;
+    final photoHeight = photoWidth / photoAspect;
 
     rebateBand = template.ornament == FrameOrnament.sprockets
         ? width * 0.026
         : 0.0;
 
     final textInsetFraction = bleed
-        ? template.captionInset + math.max(0.0, crop.inset)
+        ? template.captionInset
         : marginFraction;
     final textLeft = width * textInsetFraction;
     final textWidth = math.max(width * 0.3, width - textLeft * 2);
@@ -304,8 +273,11 @@ class FrameComposition {
     if (rebateBand > 0) _paintSprockets(canvas);
 
     final radius = referenceWidth * template.photoRadius;
-    final source = crop.sourceRect(
-      ui.Size(photo.width.toDouble(), photo.height.toDouble()),
+    final source = ui.Rect.fromLTWH(
+      0,
+      0,
+      photo.width.toDouble(),
+      photo.height.toDouble(),
     );
     canvas.save();
     canvas.clipRRect(
