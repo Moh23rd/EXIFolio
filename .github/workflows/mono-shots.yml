@@ -1,6 +1,6 @@
 # Captures the Mono screens on a Pixel 6 emulator (API 35) with flutter drive.
 # The screenshots land in the mono-screens artifact.
-# Re-run after the native superellipse and StadiumBorder changes.
+# The last shot is a real device screen, so it shows the status bar icons.
 
 name: Mono screenshots
 
@@ -70,7 +70,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: |
-            flutter drive --driver=test_driver/mono_shots_driver.dart --target=integration_test/mono_shots_test.dart -d emulator-5554
+            flutter drive --driver=test_driver/mono_shots_driver.dart --target=integration_test/mono_shots_test.dart -d emulator-5554 --keep-app-running
+            sleep 2
+            # A Flutter screenshot has no system UI. This one is the real screen,
+            # so the status bar and its icons are visible.
+            adb exec-out screencap -p > preview/device/mono-fullview-status.png
+            ls -l preview/device/
 
       - name: Upload the screenshots
         if: always()
