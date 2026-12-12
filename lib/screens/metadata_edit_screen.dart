@@ -307,9 +307,7 @@ class _Field extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final radius = BorderRadius.circular(
-      context.corners.continuous ? 14 : 2,
-    );
+    final radius = BorderRadius.circular(context.corners.continuous ? 14 : 2);
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -410,7 +408,7 @@ class _DateField extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: date == null ? null : onClear,
-                  icon: const Icon(Icons.close, size: 15),
+                  icon: const Icon(Icons.close_rounded, size: 15),
                   color: palette.inkSoft,
                   tooltip: 'Clear the date',
                   padding: EdgeInsets.zero,

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +41,7 @@ class EditorTabBar extends StatelessWidget {
     final last = EditorTab.values.length - 1;
     final spot = (tab.index / last) * 2 - 1;
     return SizedBox(
-      height: 44,
+      height: 40,
       child: Stack(
         children: [
           Positioned.fill(
@@ -122,7 +123,7 @@ class EditorTemplatesPanel extends StatelessWidget {
   });
 
   final ui.Image photo;
-  final List<ui.Image> extraPhotos;
+  final List<ui.Image?> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameLook look;
@@ -142,7 +143,7 @@ class EditorTemplatesPanel extends StatelessWidget {
             : 3;
         return GridView.builder(
           key: const Key('editor-templates'),
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             mainAxisSpacing: 8,
@@ -188,7 +189,7 @@ class _TemplateCard extends StatelessWidget {
 
   final FrameTemplate template;
   final ui.Image photo;
-  final List<ui.Image> extraPhotos;
+  final List<ui.Image?> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameLook look;
@@ -329,77 +330,121 @@ class EditorLayoutPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return _PanelScroll(
       key: const Key('editor-controls'),
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-      children: [
-        const _PanelCaption('Caption'),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: _Segment(
-                label: 'Outside Photo',
-                selected: placement == CaptionPlacement.belowPhoto,
-                onTap: placementEditable
-                    ? () => onPlacement(CaptionPlacement.belowPhoto)
-                    : null,
-              ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final caption = _group(
+            'Caption',
+            Row(
+              children: [
+                Expanded(
+                  child: _Segment(
+                    label: 'Outside Photo',
+                    selected: placement == CaptionPlacement.belowPhoto,
+                    onTap: placementEditable
+                        ? () => onPlacement(CaptionPlacement.belowPhoto)
+                        : null,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _Segment(
+                    label: 'Inside Photo',
+                    selected: placement == CaptionPlacement.overlayBottom,
+                    onTap: placementEditable
+                        ? () => onPlacement(CaptionPlacement.overlayBottom)
+                        : null,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: _Segment(
-                label: 'Inside Photo',
-                selected: placement == CaptionPlacement.overlayBottom,
-                onTap: placementEditable
-                    ? () => onPlacement(CaptionPlacement.overlayBottom)
-                    : null,
-              ),
+          );
+          final marks = _group(
+            'Mark',
+            Row(
+              children: [
+                for (final value in FrameMark.values) ...[
+                  if (value != FrameMark.none) const SizedBox(width: 6),
+                  Expanded(
+                    child: _MarkCard(
+                      mark: value,
+                      selected: mark == value,
+                      onTap: markEditable ? () => onMark(value) : null,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        const _PanelCaption('Mark'),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            for (final value in FrameMark.values) ...[
-              if (value != FrameMark.none) const SizedBox(width: 6),
+          );
+          final aspectTool = _Tool(
+            icon: Icons.aspect_ratio_rounded,
+            label: 'Aspect ratio',
+            value: aspectLabel,
+            onTap: onAspect,
+          );
+          final detailsTool = _Tool(
+            icon: Icons.edit_rounded,
+            label: 'Photo details',
+            value: detailsLabel,
+            onTap: onDetails,
+          );
+          final tools = _group(
+            'Frame',
+            Row(
+              children: [
+                Expanded(child: aspectTool),
+                const SizedBox(width: 6),
+                Expanded(child: detailsTool),
+              ],
+            ),
+          );
+          if (constraints.maxWidth < 440) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                caption,
+                const SizedBox(height: 8),
+                marks,
+                const SizedBox(height: 8),
+                tools,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Expanded(
-                child: _MarkCard(
-                  mark: value,
-                  selected: mark == value,
-                  onTap: markEditable ? () => onMark(value) : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [caption, const SizedBox(height: 12), marks],
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: _group(
+                  'Frame',
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      aspectTool,
+                      const SizedBox(height: 6),
+                      detailsTool,
+                    ],
+                  ),
                 ),
               ),
             ],
-          ],
-        ),
-        const SizedBox(height: 20),
-        const _PanelCaption('Frame'),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: _Tool(
-                icon: Icons.aspect_ratio,
-                label: 'Aspect ratio',
-                value: aspectLabel,
-                onTap: onAspect,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: _Tool(
-                icon: Icons.edit_outlined,
-                label: 'Photo details',
-                value: detailsLabel,
-                onTap: onDetails,
-              ),
-            ),
-          ],
-        ),
-      ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _group(String label, Widget child) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_PanelCaption(label), const SizedBox(height: 5), child],
     );
   }
 }
@@ -433,60 +478,66 @@ class EditorContentPanel extends StatelessWidget {
       (EditorTextField.signature, signature, 'Add a signature'),
       (EditorTextField.textBox, textBox, 'Add a text box'),
     ];
-    return ListView(
+    return _PanelScroll(
       key: const Key('editor-content'),
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-      children: [
-        Row(
-          children: [
-            const Expanded(child: _PanelCaption('Alignment')),
-            _AlignPick(
-              icon: Icons.format_align_left,
-              label: 'Align left',
-              selected: alignment == CaptionAlignment.left,
-              onTap: () => onAlignment(CaptionAlignment.left),
-            ),
-            const SizedBox(width: 4),
-            _AlignPick(
-              icon: Icons.format_align_center,
-              label: 'Align centre',
-              selected: alignment == CaptionAlignment.center,
-              onTap: () => onAlignment(CaptionAlignment.center),
-            ),
-            const SizedBox(width: 4),
-            _AlignPick(
-              icon: Icons.format_align_right,
-              label: 'Align right',
-              selected: alignment == CaptionAlignment.right,
-              onTap: () => onAlignment(CaptionAlignment.right),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = (constraints.maxWidth - 6) / 2;
-            return Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (var index = 0; index < rows.length; index++)
-                  SizedBox(
-                    width: index == rows.length - 1
-                        ? constraints.maxWidth
-                        : width,
-                    child: _TextTile(
-                      field: rows[index].$1,
-                      value: rows[index].$2,
-                      emptyLabel: rows[index].$3,
-                      onTap: () => onEdit(rows[index].$1),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: _PanelCaption('Alignment')),
+              _AlignPick(
+                icon: Icons.format_align_left_rounded,
+                label: 'Align left',
+                selected: alignment == CaptionAlignment.left,
+                onTap: () => onAlignment(CaptionAlignment.left),
+              ),
+              const SizedBox(width: 4),
+              _AlignPick(
+                icon: Icons.format_align_center_rounded,
+                label: 'Align centre',
+                selected: alignment == CaptionAlignment.center,
+                onTap: () => onAlignment(CaptionAlignment.center),
+              ),
+              const SizedBox(width: 4),
+              _AlignPick(
+                icon: Icons.format_align_right_rounded,
+                label: 'Align right',
+                selected: alignment == CaptionAlignment.right,
+                onTap: () => onAlignment(CaptionAlignment.right),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 540 ? 3 : 2;
+              const gap = 6.0;
+              final width =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (var index = 0; index < rows.length; index++)
+                    SizedBox(
+                      width: index == rows.length - 1
+                          ? constraints.maxWidth
+                          : width,
+                      child: _TextTile(
+                        field: rows[index].$1,
+                        value: rows[index].$2,
+                        emptyLabel: rows[index].$3,
+                        onTap: () => onEdit(rows[index].$1),
+                      ),
                     ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -588,136 +639,226 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return ListView(
+    return _PanelScroll(
       key: const Key('editor-colour'),
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _Segment(
-                label: 'Colour',
-                selected: !_blur,
-                onTap: _blur ? () => _pick(FramePaper.color(_color)) : null,
-                dim: false,
+      maxWidth: 560,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _Segment(
+                  label: 'Colour',
+                  selected: !_blur,
+                  onTap: _blur ? () => _pick(FramePaper.color(_color)) : null,
+                  dim: false,
+                ),
               ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: _Segment(
-                label: 'Blur',
-                selected: _blur,
-                onTap: _blur
-                    ? null
-                    : () => _pick(FramePaper.blur(strength: _strength)),
-                dim: false,
+              const SizedBox(width: 4),
+              Expanded(
+                child: _Segment(
+                  label: 'Blur',
+                  selected: _blur,
+                  onTap: _blur
+                      ? null
+                      : () => _pick(FramePaper.blur(strength: _strength)),
+                  dim: false,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (_blur)
-          _InkSlider(
-            label: 'Intensity',
-            value: '${(_strength * 100).round()}%',
-            position: _strength,
-            gradient: LinearGradient(colors: [palette.soft, palette.inkSoft]),
-            onStart: widget.onStart,
-            onEnd: widget.onEnd,
-            onChanged: _dragStrength,
-          )
-        else ...[
-          _InkSlider(
-            label: 'Hue',
-            value: '${_hsl.hue.round()}°',
-            position: _hsl.hue / 360,
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFFFF0000),
-                Color(0xFFFFFF00),
-                Color(0xFF00FF00),
-                Color(0xFF00FFFF),
-                Color(0xFF0000FF),
-                Color(0xFFFF00FF),
-                Color(0xFFFF0000),
-              ],
-            ),
-            onStart: widget.onStart,
-            onEnd: widget.onEnd,
-            onChanged: (value) =>
-                _drag(value * 360, (hsl, hue) => hsl.withHue(hue)),
+            ],
           ),
-          const SizedBox(height: 6),
-          _InkSlider(
-            label: 'Saturation',
-            value: '${(_hsl.saturation * 100).round()}%',
-            position: _hsl.saturation,
-            gradient: LinearGradient(
-              colors: [
-                HSLColor.fromAHSL(1, _hsl.hue, 0, _hsl.lightness).toColor(),
-                HSLColor.fromAHSL(1, _hsl.hue, 1, _hsl.lightness).toColor(),
-              ],
-            ),
-            onStart: widget.onStart,
-            onEnd: widget.onEnd,
-            onChanged: (value) =>
-                _drag(value, (hsl, sat) => hsl.withSaturation(sat)),
-          ),
-          const SizedBox(height: 6),
-          _InkSlider(
-            label: 'Lightness',
-            value: '${(_hsl.lightness * 100).round()}%',
-            position: (_hsl.lightness - 0.05) / 0.9,
-            gradient: LinearGradient(
-              colors: [
-                Colors.black,
-                HSLColor.fromAHSL(1, _hsl.hue, _hsl.saturation, 0.5).toColor(),
-                Colors.white,
-              ],
-            ),
-            onStart: widget.onStart,
-            onEnd: widget.onEnd,
-            onChanged: (value) => _drag(
-              0.05 + value * 0.9,
-              (hsl, light) => hsl.withLightness(light),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 36,
-            child: ScrollFade(
-              axis: Axis.horizontal,
-              extent: 28,
-              trailingHint: true,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.only(right: 18),
+          const SizedBox(height: 8),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey<bool>(_blur),
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              builder: (context, opacity, child) =>
+                  Opacity(opacity: opacity, child: child),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _ColourDot(
-                    color: widget.templateColour,
-                    selected: widget.paper == null,
-                    label: 'Template colour',
-                    onTap: () => _pick(null),
-                  ),
-                  const SizedBox(width: 10),
-                  for (final color in frameColorPresets) ...[
-                    _ColourDot(
-                      color: color,
-                      selected:
-                          widget.paper != null &&
-                          !_blur &&
-                          color.toARGB32() == _color.toARGB32(),
-                      onTap: () => _pick(FramePaper.color(color)),
+                  if (_blur) ...[
+                    _InkSlider(
+                      label: 'Intensity',
+                      value: '${(_strength * 100).round()}%',
+                      position: _strength,
+                      gradient: LinearGradient(
+                        colors: [palette.soft, palette.inkSoft],
+                      ),
+                      onStart: widget.onStart,
+                      onEnd: widget.onEnd,
+                      onChanged: _dragStrength,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(height: 10),
+                    _dots(),
+                    const SizedBox(height: 8),
+                    Text(
+                      'The border is a soft copy of the photo. Drag the intensity to '
+                      'make it softer or sharper.',
+                      style: AppText.note.copyWith(
+                        color: palette.inkSoft,
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                  ] else ...[
+                    _InkSlider(
+                      label: 'Hue',
+                      value: '${_hsl.hue.round()}°',
+                      position: _hsl.hue / 360,
+                      gradient: const LinearGradient(
+                        colors: [
+                          Color(0xFFFF0000),
+                          Color(0xFFFFFF00),
+                          Color(0xFF00FF00),
+                          Color(0xFF00FFFF),
+                          Color(0xFF0000FF),
+                          Color(0xFFFF00FF),
+                          Color(0xFFFF0000),
+                        ],
+                      ),
+                      onStart: widget.onStart,
+                      onEnd: widget.onEnd,
+                      onChanged: (value) =>
+                          _drag(value * 360, (hsl, hue) => hsl.withHue(hue)),
+                    ),
+                    const SizedBox(height: 4),
+                    _InkSlider(
+                      label: 'Saturation',
+                      value: '${(_hsl.saturation * 100).round()}%',
+                      position: _hsl.saturation,
+                      gradient: LinearGradient(
+                        colors: [
+                          HSLColor.fromAHSL(
+                            1,
+                            _hsl.hue,
+                            0,
+                            _hsl.lightness,
+                          ).toColor(),
+                          HSLColor.fromAHSL(
+                            1,
+                            _hsl.hue,
+                            1,
+                            _hsl.lightness,
+                          ).toColor(),
+                        ],
+                      ),
+                      onStart: widget.onStart,
+                      onEnd: widget.onEnd,
+                      onChanged: (value) =>
+                          _drag(value, (hsl, sat) => hsl.withSaturation(sat)),
+                    ),
+                    const SizedBox(height: 4),
+                    _InkSlider(
+                      label: 'Lightness',
+                      value: '${(_hsl.lightness * 100).round()}%',
+                      position: (_hsl.lightness - 0.05) / 0.9,
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.black,
+                          HSLColor.fromAHSL(
+                            1,
+                            _hsl.hue,
+                            _hsl.saturation,
+                            0.5,
+                          ).toColor(),
+                          Colors.white,
+                        ],
+                      ),
+                      onStart: widget.onStart,
+                      onEnd: widget.onEnd,
+                      onChanged: (value) => _drag(
+                        0.05 + value * 0.9,
+                        (hsl, light) => hsl.withLightness(light),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _dots(),
                   ],
                 ],
               ),
             ),
           ),
+          const SizedBox(height: 6),
         ],
-        const SizedBox(height: 8),
-      ],
+      ),
+    );
+  }
+
+  /// The paper colours, in one row that fades at its edge. It stays visible in
+  /// both modes, so the user can leave the blur for a solid paper in one tap.
+  Widget _dots() {
+    return SizedBox(
+      height: 32,
+      child: ScrollFade(
+        axis: Axis.horizontal,
+        extent: 28,
+        trailingHint: true,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(right: 18),
+          children: [
+            _ColourDot(
+              color: widget.templateColour,
+              selected: widget.paper == null,
+              label: 'Template colour',
+              onTap: () => _pick(null),
+            ),
+            const SizedBox(width: 10),
+            for (final color in frameColorPresets) ...[
+              _ColourDot(
+                color: color,
+                selected:
+                    widget.paper != null &&
+                    !_blur &&
+                    color.toARGB32() == _color.toARGB32(),
+                onTap: () => _pick(FramePaper.color(color)),
+              ),
+              const SizedBox(width: 10),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The body of a controls panel. It keeps one reading width, centres short
+/// content in the panel, and scrolls when the window is short.
+class _PanelScroll extends StatelessWidget {
+  const _PanelScroll({super.key, required this.child, this.maxWidth = 620});
+
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, constraints.maxHeight - 20),
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -733,7 +874,7 @@ class _PanelCaption extends StatelessWidget {
       label,
       style: AppText.value.copyWith(
         color: context.palette.inkSoft,
-        fontSize: 12,
+        fontSize: 11,
       ),
     );
   }
@@ -811,7 +952,7 @@ class _InkSlider extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Container(
-      height: 46,
+      height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: ShapeDecoration(
         color: palette.soft,
@@ -828,7 +969,7 @@ class _InkSlider extends StatelessWidget {
           ),
           Expanded(
             child: SizedBox(
-              height: 46,
+              height: 40,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -1027,8 +1168,8 @@ class _MarkCard extends StatelessWidget {
           onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: ShapeDecoration(
               color: selected ? palette.ink : palette.soft,
               shape: corners.shape(12),
@@ -1037,7 +1178,7 @@ class _MarkCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _MarkGlyph(mark: mark, color: ink),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
@@ -1117,37 +1258,41 @@ class _Tool extends StatelessWidget {
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
           child: Container(
-            height: 60,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: ShapeDecoration(
               color: palette.soft,
               shape: context.corners.shape(12),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Row(
               children: [
-                Icon(icon, size: 18, color: palette.ink),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    style: AppText.weight(
-                      AppText.value,
-                      500,
-                    ).copyWith(color: palette.ink, fontSize: 10.5),
-                  ),
-                ),
-                const SizedBox(height: 1),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    style: AppText.value.copyWith(
-                      color: palette.inkSoft,
-                      fontSize: 10.5,
-                    ),
+                Icon(icon, size: 17, color: palette.ink),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.weight(
+                          AppText.value,
+                          500,
+                        ).copyWith(color: palette.ink, fontSize: 10.5),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.value.copyWith(
+                          color: palette.inkSoft,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -1187,8 +1332,8 @@ class _TextTile extends StatelessWidget {
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
           child: Container(
-            height: 46,
-            padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+            height: 42,
+            padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
             decoration: ShapeDecoration(
               color: palette.soft,
               shape: corners.shape(11),
@@ -1219,134 +1364,16 @@ class _TextTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Icon(Icons.chevron_right, size: 15, color: palette.inkSoft),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 15,
+                      color: palette.inkSoft,
+                    ),
                   ],
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The photos of the batch, in one row. The first photo is the one the editor
-/// opened with; a tap moves to another, a long press takes one out.
-class EditorFilmstrip extends StatelessWidget {
-  const EditorFilmstrip({
-    super.key,
-    required this.photos,
-    required this.selected,
-    required this.busy,
-    required this.onSelect,
-    required this.onAdd,
-    required this.onRemove,
-  });
-
-  final List<ui.Image> photos;
-  final int selected;
-  final bool busy;
-  final ValueChanged<int> onSelect;
-  final VoidCallback onAdd;
-  final ValueChanged<int> onRemove;
-
-  static const maxPhotos = 6;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final corners = context.corners;
-    return SizedBox(
-      height: 54,
-      child: ScrollFade(
-        axis: Axis.horizontal,
-        extent: 18,
-        child: ListView(
-          key: const Key('editor-filmstrip'),
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          children: [
-            for (var index = 0; index < photos.length; index++) ...[
-              if (index > 0) const SizedBox(width: 6),
-              Semantics(
-                button: true,
-                selected: index == selected,
-                label: 'Photo ${index + 1} of ${photos.length}',
-                child: Pressable(
-                  child: GestureDetector(
-                    onTap: () => onSelect(index),
-                    onLongPress: photos.length > 1 && index > 0
-                        ? () => onRemove(index)
-                        : null,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: 50,
-                      height: 50,
-                      padding: const EdgeInsets.all(2),
-                      decoration: ShapeDecoration(
-                        shape: corners.shape(
-                          13,
-                          BorderSide(
-                            color: index == selected
-                                ? palette.ink
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(9),
-                        child: RawImage(
-                          image: photos[index],
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            if (photos.length < maxPhotos) ...[
-              const SizedBox(width: 6),
-              Semantics(
-                button: true,
-                label: 'Add a photo',
-                child: Pressable(
-                  child: GestureDetector(
-                    key: const Key('editor-add-photo'),
-                    onTap: busy ? null : onAdd,
-                    child: Container(
-                      width: 50,
-                      height: 50,
-                      alignment: Alignment.center,
-                      decoration: ShapeDecoration(
-                        color: palette.soft,
-                        shape: corners.shape(
-                          13,
-                          BorderSide(
-                            color: palette.ink.withValues(alpha: 0.12),
-                          ),
-                        ),
-                      ),
-                      child: busy
-                          ? SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 1.4,
-                                valueColor: AlwaysStoppedAnimation(
-                                  palette.inkSoft,
-                                ),
-                              ),
-                            )
-                          : Icon(Icons.add, size: 18, color: palette.inkSoft),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
         ),
       ),
     );
@@ -1384,37 +1411,37 @@ class EditorBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: Row(
         children: [
           _FloatAction(
             key: const Key('editor-undo'),
-            icon: Icons.undo,
+            icon: Icons.undo_rounded,
             tooltip: 'Undo',
             onTap: canUndo ? onUndo : null,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           _FloatAction(
             key: const Key('editor-full-preview'),
-            icon: Icons.open_in_full,
+            icon: Icons.open_in_full_rounded,
             tooltip: 'Open full preview',
             onTap: onPreview,
           ),
           const Spacer(),
           _FloatAction(
             key: const Key('editor-reset'),
-            icon: Icons.restart_alt,
+            icon: Icons.restart_alt_rounded,
             tooltip: 'Reset the edits',
             onTap: canReset ? onReset : null,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           _FloatAction(
             key: const Key('editor-share'),
-            icon: Icons.ios_share,
+            icon: Icons.share_rounded,
             tooltip: 'Share the frame',
             onTap: onShare,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Semantics(
             button: true,
             label: saveLabel,
@@ -1425,8 +1452,8 @@ class EditorBottomBar extends StatelessWidget {
                   key: const Key('editor-save'),
                   onTap: saving ? null : onSave,
                   child: Container(
-                    width: 48,
-                    height: 48,
+                    width: 44,
+                    height: 44,
                     alignment: Alignment.center,
                     decoration: ShapeDecoration(
                       color: palette.ink,
@@ -1486,14 +1513,14 @@ class _FloatAction extends StatelessWidget {
               duration: const Duration(milliseconds: 120),
               opacity: onTap == null ? 0.35 : 1,
               child: Container(
-                width: 46,
-                height: 46,
+                width: 44,
+                height: 44,
                 alignment: Alignment.center,
                 decoration: ShapeDecoration(
                   color: palette.soft,
                   shape: const StadiumBorder(),
                 ),
-                child: Icon(icon, size: 20, color: palette.ink),
+                child: Icon(icon, size: 19, color: palette.ink),
               ),
             ),
           ),

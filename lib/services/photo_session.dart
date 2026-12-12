@@ -11,7 +11,7 @@ import 'place_lookup.dart';
 /// One imported photo, ready for the editor: a preview image, the soft paper
 /// for the blur option, the metadata and the caption built from it.
 class PhotoSession {
-  const PhotoSession({
+  PhotoSession({
     required this.path,
     required this.preview,
     required this.exif,
@@ -35,7 +35,13 @@ class PhotoSession {
   /// The format of the file. The saved frame uses the same one.
   final ImageFormat format;
 
+  bool _disposed = false;
+
+  /// The same photo can sit in more than one box, so a second dispose does
+  /// nothing. This prevents a used image from being freed twice.
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     preview.dispose();
     blurPhoto?.dispose();
   }

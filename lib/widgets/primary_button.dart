@@ -184,7 +184,7 @@ class BackArrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconAction(
-      icon: Icons.arrow_back,
+      icon: Icons.arrow_back_rounded,
       tooltip: 'Back',
       onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
     );

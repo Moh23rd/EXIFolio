@@ -34,19 +34,23 @@ import 'metadata_edit_screen.dart';
 ///
 /// The frame, the photos and the controls each have a fixed place: the frame
 /// never moves, the four panels take turns under it, and every action sits in
-/// the bottom bar. A batch of photos shares one set of edits; each photo only
-/// keeps its own text from the file.
+/// the bottom bar. The four-photo design takes one photo for each box.
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
     super.key,
     required this.photoPath,
     this.loader = const PhotoSessionLoader(),
+    this.importer = const PhotoImporter(),
   });
 
   final String photoPath;
 
   /// Loads the photo. Replaced in render tests with a preloaded session.
   final PhotoSessionLoader loader;
+
+  /// Opens the photo picker. Replaced in tests with a picker that returns a
+  /// fixed path.
+  final PhotoImporter importer;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -84,8 +88,9 @@ class _FrameJob {
 }
 
 class _EditorScreenState extends State<EditorScreen> {
-  final List<PhotoSession> _batch = [];
-  int _index = 0;
+  /// The photos in slot order. A four-photo frame keeps a place for every box,
+  /// so a null is an empty box. Other templates use the first slot only.
+  final List<PhotoSession?> _slots = [];
 
   /// The EXIF in use for each photo. Editing the details changes one photo.
   final Map<String, PhotoExif> _exif = {};
@@ -121,8 +126,12 @@ class _EditorScreenState extends State<EditorScreen> {
 
   EditorTab _tab = EditorTab.templates;
 
-  PhotoSession? get _current =>
-      _batch.isEmpty ? null : _batch[_index.clamp(0, _batch.length - 1)];
+  /// The photos that fill the frame.
+  List<PhotoSession> get _photos => _slots.whereType<PhotoSession>().toList();
+
+  /// The photo of the first box. It sets the text and the frame tools, because
+  /// a four-photo frame takes its caption from that photo.
+  PhotoSession? get _current => _slots.isEmpty ? null : _slots.first;
 
   PhotoExif _exifFor(PhotoSession session) =>
       _exif[session.path] ?? session.exif;
@@ -142,14 +151,21 @@ class _EditorScreenState extends State<EditorScreen> {
       FrameCaption.fromExif(_exifFor(session));
 
   /// The caption of one photo: the file text under the user's text, plus the
-  /// signature and the text box the user set for the whole batch.
+  /// signature and the text box the user set.
   FrameCaption _captionFor(PhotoSession session) =>
       _baseCaption(session)
           .withText(_text)
           .withNotes(signature: _signature, textBox: _textBox);
 
-  List<ui.Image> get _extraPhotos => [
-    for (final session in _batch.skip(1).take(3)) session.preview,
+  /// The photos in the other boxes, in order. A null is an empty box; the
+  /// preview draws a quiet tile there.
+  List<ui.Image?> get _extraPhotos => [
+    for (
+      var slot = 1;
+      slot < _template.slotCount && slot < _slots.length;
+      slot++
+    )
+      _slots[slot]?.preview,
   ];
 
   bool get _isCustom =>
@@ -217,7 +233,7 @@ class _EditorScreenState extends State<EditorScreen> {
         return;
       }
       setState(() {
-        _batch.add(session);
+        _slots.add(session);
         _picked.add(widget.photoPath);
         _picked.add(session.path);
         _exif[session.path] = session.exif;
@@ -235,7 +251,7 @@ class _EditorScreenState extends State<EditorScreen> {
     for (final image in _blurCopies.values) {
       image.dispose();
     }
-    for (final session in _batch) {
+    for (final session in _photos.toSet()) {
       session.dispose();
     }
     for (final path in _picked) {
@@ -292,60 +308,6 @@ class _EditorScreenState extends State<EditorScreen> {
       _alignment = null;
     });
     unawaited(_refreshBlur());
-  }
-
-  /// Adds a photo to the batch. The edits already made apply to it too.
-  Future<void> _addPhoto() async {
-    if (_picking) return;
-    if (_batch.length >= EditorFilmstrip.maxPhotos) {
-      _showMessage(
-        'A batch holds up to ${EditorFilmstrip.maxPhotos} photos. '
-        'Save these first.',
-      );
-      return;
-    }
-    setState(() => _picking = true);
-    String? path;
-    try {
-      path = await const PhotoImporter().pickFromGallery();
-      if (path == null) return;
-      final session = await widget.loader.load(path);
-      if (!mounted) {
-        session.dispose();
-        unawaited(TempStorage.releasePickedFile(path));
-        return;
-      }
-      setState(() {
-        _batch.add(session);
-        _picked.add(path!);
-        _picked.add(session.path);
-        _exif[session.path] = session.exif;
-        _originalExif[session.path] = session.exif;
-        _index = _batch.length - 1;
-      });
-      unawaited(_refreshBlur());
-    } on Object catch (error) {
-      _showMessage('That photo could not be added. $error');
-    } finally {
-      if (mounted) setState(() => _picking = false);
-    }
-  }
-
-  void _removePhoto(int index) {
-    if (index <= 0 || index >= _batch.length) return;
-    final session = _batch.removeAt(index);
-    final copy = _blurCopies.remove(session.path);
-    _blurCopyStrength.remove(session.path);
-    if (copy != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => copy.dispose());
-    }
-    session.dispose();
-    _exif.remove(session.path);
-    _originalExif.remove(session.path);
-    if (mounted) {
-      setState(() => _index = _index.clamp(0, _batch.length - 1));
-    }
-    unawaited(TempStorage.releasePickedFile(session.path));
   }
 
   Future<void> _openText(EditorTextField field) async {
@@ -462,7 +424,7 @@ class _EditorScreenState extends State<EditorScreen> {
       return;
     }
 
-    for (final session in List<PhotoSession>.of(_batch)) {
+    for (final session in _slots.whereType<PhotoSession>()) {
       if ((_blurCopyStrength[session.path] ?? defaultStrength) == strength) {
         continue;
       }
@@ -487,13 +449,13 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   /// Opens the picker for one box of a four-photo frame. The chosen photo
-  /// takes that box; a box with no photo yet fills the next free place.
+  /// takes the box the user tapped, even when the boxes before it are empty.
   Future<void> _pickSlot(int slot) async {
     if (_picking || _template.slotCount <= 1) return;
     if (slot < 0 || slot >= _template.slotCount) return;
     setState(() => _picking = true);
     try {
-      final path = await const PhotoImporter().pickFromGallery();
+      final path = await widget.importer.pickFromGallery();
       if (path == null) return;
       final session = await widget.loader.load(path);
       if (!mounted) {
@@ -503,13 +465,21 @@ class _EditorScreenState extends State<EditorScreen> {
       }
       PhotoSession? retired;
       setState(() {
-        if (slot < _batch.length) {
-          retired = _batch[slot];
-          _batch[slot] = session;
-          _exif.remove(retired!.path);
-          _originalExif.remove(retired!.path);
+        // Keep a place for every box before the one tapped, so the chosen
+        // photo lands in the box the user touched.
+        while (_slots.length < slot) {
+          _slots.add(null);
+        }
+        if (slot < _slots.length) {
+          final old = _slots[slot];
+          retired = old;
+          _slots[slot] = session;
+          if (old != null && !identical(old, session)) {
+            _exif.remove(old.path);
+            _originalExif.remove(old.path);
+          }
         } else {
-          _batch.add(session);
+          _slots.add(session);
         }
         _picked.add(path);
         _picked.add(session.path);
@@ -517,7 +487,7 @@ class _EditorScreenState extends State<EditorScreen> {
         _originalExif[session.path] = session.exif;
       });
       final old = retired;
-      if (old != null) {
+      if (old != null && !identical(old, session)) {
         // The old frame can still paint for one frame after this rebuild.
         final oldCopy = _blurCopies.remove(old.path);
         _blurCopyStrength.remove(old.path);
@@ -535,15 +505,18 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
-  /// The frames to render. A multi-photo template uses the batch as its slots;
-  /// every other template makes one frame per photo.
+  /// The frame to render: one photo, or the four boxes of a quad.
   List<_FrameJob> get _jobs {
+    final photo = _current;
+    if (photo == null) return const [];
     final slots = _template.slotCount;
-    if (slots <= 1) {
-      return [for (final session in _batch) _FrameJob(session, const [])];
-    }
-    if (_batch.length < slots) return const [];
-    return [_FrameJob(_batch.first, _batch.sublist(1, slots))];
+    if (slots <= 1) return [_FrameJob(photo, const [])];
+    if (_slots.length < slots) return const [];
+    final grid = _slots.take(slots).toList();
+    if (grid.contains(null)) return const [];
+    return [
+      _FrameJob(grid.first!, [for (final session in grid.skip(1)) session!]),
+    ];
   }
 
   Future<ExportResult> _render(_FrameJob job) {
@@ -561,11 +534,11 @@ class _EditorScreenState extends State<EditorScreen> {
 
   Future<void> _save() async {
     final jobs = _jobs;
-    if (_batch.isEmpty || _exporting) return;
+    if (_slots.isEmpty || _exporting) return;
     if (jobs.isEmpty) {
       _showMessage(
         'This template needs ${_template.slotCount} photos. '
-        'Add ${_template.slotCount - _batch.length} more first.',
+        'Add ${_template.slotCount - _photos.length} more first.',
       );
       return;
     }
@@ -615,11 +588,11 @@ class _EditorScreenState extends State<EditorScreen> {
 
   Future<void> _share() async {
     final jobs = _jobs;
-    if (_batch.isEmpty || _exporting) return;
+    if (_slots.isEmpty || _exporting) return;
     if (jobs.isEmpty) {
       _showMessage(
         'This template needs ${_template.slotCount} photos. '
-        'Add ${_template.slotCount - _batch.length} more first.',
+        'Add ${_template.slotCount - _photos.length} more first.',
       );
       return;
     }
@@ -657,11 +630,13 @@ class _EditorScreenState extends State<EditorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            _bar(),
-            Expanded(child: _content()),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final landscape =
+                constraints.maxWidth > constraints.maxHeight &&
+                constraints.maxWidth >= 560;
+            return landscape ? _landscape(constraints) : _portrait(constraints);
+          },
         ),
       ),
     );
@@ -701,7 +676,96 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
-  Widget _content() {
+  /// The frame and the controls in portrait. The preview takes the room the
+  /// fixed controls leave. The panel keeps one height for every tab, so the
+  /// frame and the controls never jump when the tab changes.
+  Widget _portrait(BoxConstraints constraints) {
+    final session = _current;
+    final panel = session == null ? null : _panel(session);
+    return Column(
+      children: [
+        _bar(),
+        Expanded(
+          child: session == null || panel == null
+              ? _body()
+              : Column(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        key: const Key('editor-preview'),
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+                        child: Center(child: _preview(session)),
+                      ),
+                    ),
+                    _tabRow(),
+                    SizedBox(
+                      height: (constraints.maxHeight * 0.31).clamp(
+                        206.0,
+                        286.0,
+                      ),
+                      child: ScrollFade(child: panel),
+                    ),
+                    _bottomBar(session),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// The frame and the controls in landscape. The preview column is just wide
+  /// enough for the frame, so the panel takes every other pixel.
+  Widget _landscape(BoxConstraints constraints) {
+    final session = _current;
+    final panel = session == null ? null : _panel(session);
+    if (session == null || panel == null) {
+      return Column(
+        children: [
+          _bar(),
+          Expanded(child: _body()),
+        ],
+      );
+    }
+    final frameHeight = (constraints.maxHeight - 74).clamp(120.0, 4000.0);
+    final ratio = _frameAspect;
+    final frameWidth = ratio == null || !ratio.isFinite || ratio <= 0
+        ? frameHeight * 0.72
+        : frameHeight * ratio;
+    final previewWidth = (frameWidth + 32).clamp(
+      240.0,
+      (constraints.maxWidth - 340).clamp(240.0, double.infinity),
+    );
+    return Row(
+      children: [
+        SizedBox(
+          width: previewWidth,
+          child: Column(
+            children: [
+              _bar(),
+              Expanded(
+                child: Padding(
+                  key: const Key('editor-preview'),
+                  padding: const EdgeInsets.fromLTRB(10, 0, 4, 10),
+                  child: Center(child: _preview(session)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              _tabRow(),
+              Expanded(child: ScrollFade(child: panel)),
+              _bottomBar(session),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _body() {
     final error = _error;
     if (error != null) {
       return Center(
@@ -733,129 +797,45 @@ class _EditorScreenState extends State<EditorScreen> {
         ),
       );
     }
-
-    final session = _current;
-    if (session == null) {
-      return const Center(
-        child: SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(strokeWidth: 1.4),
-        ),
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final landscape =
-            constraints.maxWidth > constraints.maxHeight &&
-            constraints.maxWidth >= 620;
-        final preview = _preview(session);
-        final panel = _panel(session);
-        final tabs = EditorTabBar(
-          tab: _tab,
-          onTab: (tab) => setState(() => _tab = tab),
-        );
-        final strip = EditorFilmstrip(
-          photos: [for (final entry in _batch) entry.preview],
-          selected: _index,
-          busy: _picking,
-          onSelect: (index) => setState(() => _index = index),
-          onAdd: _addPhoto,
-          onRemove: _removePhoto,
-        );
-        final bottom = EditorBottomBar(
-          onReset: _reset,
-          onShare: _share,
-          onSave: _save,
-          onUndo: _undo,
-          onPreview: () => _openFullPreview(session),
-          saveLabel: _batch.length > 1 && _template.slotCount <= 1
-              ? 'Save all frames'
-              : 'Save frame',
-          canUndo: _history.isNotEmpty,
-          saving: _exporting,
-          canReset: _isCustom,
-        );
-
-        if (landscape) {
-          final panelWidth = (constraints.maxWidth * 0.36).clamp(300.0, 420.0);
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        key: const Key('editor-preview'),
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                        child: Center(child: preview),
-                      ),
-                    ),
-                    strip,
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: panelWidth,
-                child: Column(
-                  children: [
-                    tabs,
-                    Expanded(child: ScrollFade(child: panel)),
-                    bottom,
-                  ],
-                ),
-              ),
-            ],
-          );
-        }
-
-        final ratio = _frameAspect;
-        final width = constraints.maxWidth - 24;
-        final natural = ratio == null || !ratio.isFinite || ratio <= 0
-            ? constraints.maxHeight * 0.48
-            : width / ratio;
-        // The frame takes the most room it can without hiding the controls,
-        // and it keeps that size when the open tab changes.
-        final cap = constraints.maxHeight >= 720 ? 0.52 : 0.40;
-        final capHeight = constraints.maxHeight * cap;
-        final height = natural.clamp(
-          160.0,
-          capHeight < 160.0 ? 160.0 : capHeight,
-        );
-        return Column(
-          children: [
-            SizedBox(
-              key: const Key('editor-preview'),
-              height: height,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-                child: Center(child: preview),
-              ),
-            ),
-            strip,
-            tabs,
-            Expanded(child: ScrollFade(child: panel)),
-            bottom,
-          ],
-        );
-      },
+    return const Center(
+      child: SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(strokeWidth: 1.4),
+      ),
     );
   }
 
+  Widget _tabRow() =>
+      EditorTabBar(tab: _tab, onTab: (tab) => setState(() => _tab = tab));
+
+  Widget _bottomBar(PhotoSession session) => EditorBottomBar(
+    onReset: _reset,
+    onShare: _share,
+    onSave: _save,
+    onUndo: _undo,
+    onPreview: () => _openFullPreview(session),
+    saveLabel: 'Save frame',
+    canUndo: _history.isNotEmpty,
+    saving: _exporting,
+    canReset: _isCustom,
+  );
+
   Widget _preview(PhotoSession session) {
-    return AnimatedFramePreview(
-      photo: session.preview,
-      extraPhotos: _extraPhotos,
-      blurPhoto: _blurFor(session),
-      caption: _captionFor(session),
-      template: _template,
-      alignment: _alignment,
-      paper: _paper,
-      aspect: _aspect,
-      look: _look,
-      onSlotTap: _template.layout == FrameLayout.quad ? _pickSlot : null,
+    return RepaintBoundary(
+      key: const Key('editor-preview-canvas'),
+      child: AnimatedFramePreview(
+        photo: session.preview,
+        extraPhotos: _extraPhotos,
+        blurPhoto: _blurFor(session),
+        caption: _captionFor(session),
+        template: _template,
+        alignment: _alignment,
+        paper: _paper,
+        aspect: _aspect,
+        look: _look,
+        onSlotTap: _template.layout == FrameLayout.quad ? _pickSlot : null,
+      ),
     );
   }
 
@@ -923,9 +903,19 @@ class _EditorScreenState extends State<EditorScreen> {
       ),
     };
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 140),
-      switchInCurve: Curves.easeOut,
-      switchOutCurve: Curves.easeIn,
+      duration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final slide = Tween<Offset>(
+          begin: const Offset(0, 0.035),
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: slide, child: child),
+        );
+      },
       child: KeyedSubtree(key: ValueKey(_tab), child: panel),
     );
   }

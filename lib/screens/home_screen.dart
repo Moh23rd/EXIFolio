@@ -77,27 +77,23 @@ class _HomeScreenState extends State<HomeScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final landscape =
-                constraints.maxWidth > constraints.maxHeight &&
-                constraints.maxWidth >= 560;
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1000),
-                child: landscape
-                    ? _landscape(
-                        constraints,
-                        dense: constraints.maxHeight < 560,
-                        compact: constraints.maxHeight < 380,
-                      )
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final landscape =
+                    constraints.maxWidth > constraints.maxHeight &&
+                    constraints.maxWidth >= 560;
+                return landscape
+                    ? _landscape(constraints)
                     : _portrait(
                         constraints,
                         dense: constraints.maxHeight < 660,
-                      ),
-              ),
-            );
-          },
+                      );
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -133,67 +129,90 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// Two columns. The type and the file list keep the left; the action and the
-  /// info line sit at the foot of the right, so the page needs no scroll on a
-  /// phone held sideways. The type is smaller when the height is short.
-  Widget _landscape(
-    BoxConstraints constraints, {
-    required bool dense,
-    required bool compact,
-  }) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(28, compact ? 4 : 6, 28, compact ? 12 : 16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: math.max(0, constraints.maxHeight - 22),
+  /// Two columns that fill the width. The type sits on the left and the file
+  /// list on the right; the action and the info line take the foot of the
+  /// right column, so the page needs no scroll on a phone held sideways. The
+  /// type shrinks with the height so it never clips.
+  Widget _landscape(BoxConstraints constraints) {
+    final stacked = constraints.maxWidth < 760 || constraints.maxHeight < 300;
+    final gutter = constraints.maxWidth >= 1000 ? 48.0 : 32.0;
+    // The type is sized to the column it sits in, so the headline stays on
+    // three lines and never pushes the page over its height.
+    final columnWidth = (constraints.maxWidth - gutter * 2 - 44) / 2;
+    final titleSize = math.min(
+      (constraints.maxHeight * 0.115).clamp(26.0, 52.0),
+      (columnWidth * 0.105).clamp(24.0, 52.0),
+    );
+    final bodySize = (constraints.maxHeight * 0.041).clamp(12.5, 16.5);
+    final intro = _intro(
+      dense: true,
+      compact: stacked,
+      titleSize: stacked ? null : titleSize,
+      bodySize: stacked ? null : bodySize,
+      maxWidth: 560,
+    );
+    final reads = _reads(dense: true, compact: stacked, width: 440);
+
+    if (stacked) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(gutter, 6, gutter, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _header(),
+            const SizedBox(height: 8),
+            intro,
+            const SizedBox(height: 16),
+            _fade(reads),
+            const SizedBox(height: 20),
+            _button(),
+            const SizedBox(height: 10),
+            _footer(),
+          ],
         ),
-        child: IntrinsicHeight(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _header(),
-              const SizedBox(height: 8),
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _intro(dense: true, compact: compact),
-                          SizedBox(height: compact ? 8 : (dense ? 12 : 18)),
-                          _fade(
-                            _reads(
-                              dense: true,
-                              compact: compact,
-                              width: 620,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 36),
-                    Expanded(
-                      flex: 3,
-                      child: Column(
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _header(),
+          const SizedBox(height: 2),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [intro],
+                  ),
+                ),
+                const SizedBox(width: 44),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _fade(reads),
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           _button(),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           _footer(),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -204,13 +223,10 @@ class _HomeScreenState extends State<HomeScreen>
       opacity: _type,
       child: Row(
         children: [
-          Text(
-            'Frames',
-            style: AppText.wordmark.copyWith(color: palette.ink),
-          ),
+          Text('Frames', style: AppText.wordmark.copyWith(color: palette.ink)),
           const Spacer(),
           IconAction(
-            icon: Icons.settings_outlined,
+            icon: Icons.settings_rounded,
             tooltip: 'Settings',
             onPressed: _openSettings,
           ),
@@ -221,12 +237,18 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// The type block: one display line with an italic word, and a single
   /// paragraph. It starts the page; there is no label above it.
-  Widget _intro({required bool dense, bool compact = false}) {
+  Widget _intro({
+    required bool dense,
+    bool compact = false,
+    double? titleSize,
+    double? bodySize,
+    double maxWidth = 430,
+  }) {
     final palette = context.palette;
-    final size = compact
-        ? 25.0
-        : (dense ? 30.0 : AppText.display.fontSize!);
-    final bodySize = compact ? 13.0 : (dense ? 14.5 : 15.0);
+    final size =
+        titleSize ??
+        (compact ? 25.0 : (dense ? 30.0 : AppText.display.fontSize!));
+    final textSize = bodySize ?? (compact ? 13.0 : (dense ? 14.5 : 15.0));
     final italic = AppText.display.copyWith(fontStyle: FontStyle.italic);
     return SlideTransition(
       position: Tween<Offset>(
@@ -248,22 +270,23 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
                 children: [
                   const TextSpan(text: 'Put the '),
-                  TextSpan(text: 'story', style: italic.copyWith(fontSize: size)),
+                  TextSpan(
+                    text: 'story',
+                    style: italic.copyWith(fontSize: size),
+                  ),
                   const TextSpan(text: '\nbehind the\nphoto.'),
                 ],
               ),
             ),
             SizedBox(height: compact ? 10 : (dense ? 14 : 20)),
             ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: compact ? 600 : (dense ? 560 : 430),
-              ),
+              constraints: BoxConstraints(maxWidth: maxWidth),
               child: Text(
                 'Choose a photo. Frames reads the file and sets it in a paper '
                 'margin, ready to post.',
                 style: AppText.body.copyWith(
                   color: palette.inkSoft,
-                  fontSize: bodySize,
+                  fontSize: textSize,
                 ),
               ),
             ),

@@ -31,8 +31,9 @@ class FramePreview extends StatefulWidget {
 
   final ui.Image photo;
 
-  /// The other photos of a multi-slot template such as Four.
-  final List<ui.Image> extraPhotos;
+  /// The other photos of a multi-slot template such as Four. A null is an
+  /// empty box.
+  final List<ui.Image?> extraPhotos;
 
   /// The shared, already blurred copy of [photo] for the blur paper.
   final ui.Image? blurPhoto;
@@ -169,6 +170,7 @@ class _SlotTargets extends StatelessWidget {
           children: [
             for (var index = 0; index < cells.length; index++)
               Positioned(
+                key: ValueKey('editor-slot-$index'),
                 left: cells[index].left * constraints.maxWidth,
                 top: cells[index].top * constraints.maxHeight,
                 width: cells[index].width * constraints.maxWidth,

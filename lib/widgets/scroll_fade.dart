@@ -5,9 +5,10 @@ import '../theme/app_palette.dart';
 /// Softens the edge of a scroll area while more content lies past it.
 ///
 /// A scroll view that is cut off at a hard edge looks like a mistake. This
-/// fades the content into the page instead. The fade only appears when the
-/// content really scrolls, so a short list keeps clean edges. An optional
-/// chevron shows that another direction holds more.
+/// fades the content into the page instead. The fade follows the scroll
+/// position: it grows as the content moves and is fully shown after one
+/// [extent], so it never jumps on or off. A short list keeps clean edges. An
+/// optional chevron shows that another direction holds more.
 class ScrollFade extends StatefulWidget {
   const ScrollFade({
     super.key,
@@ -31,23 +32,41 @@ class ScrollFade extends StatefulWidget {
 }
 
 class _ScrollFadeState extends State<ScrollFade> {
-  bool _scrolls = false;
-  bool _before = false;
-  bool _after = false;
+  /// How much of the leading and the trailing edge is faded, from 0 to 1.
+  double _lead = 0;
+  double _trail = 0;
+
+  ScrollMetrics? _latest;
+  bool _scheduled = false;
 
   void _read(ScrollMetrics metrics) {
-    final scrolls =
-        metrics.axis == widget.axis && metrics.maxScrollExtent > 0.5;
-    final before = scrolls && metrics.pixels > 0.5;
-    final after = scrolls && metrics.pixels < metrics.maxScrollExtent - 0.5;
-    if (scrolls == _scrolls && before == _before && after == _after) return;
-    // Metrics can arrive during layout, so the rebuild waits for the frame.
+    // A list inside this area can scroll on the other axis. It must not hide
+    // this fade.
+    if (metrics.axis != widget.axis) return;
+    _latest = metrics;
+    if (_scheduled) return;
+    _scheduled = true;
+    // Metrics arrive during layout, so the rebuild waits for the frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
       if (!mounted) return;
+      final metrics = _latest;
+      var lead = 0.0;
+      var trail = 0.0;
+      if (metrics != null && metrics.maxScrollExtent > 0.5) {
+        final extent = widget.extent <= 0 ? 1.0 : widget.extent;
+        lead = (metrics.pixels / extent).clamp(0.0, 1.0);
+        trail = ((metrics.maxScrollExtent - metrics.pixels) / extent).clamp(
+          0.0,
+          1.0,
+        );
+      }
+      if ((lead - _lead).abs() < 0.004 && (trail - _trail).abs() < 0.004) {
+        return;
+      }
       setState(() {
-        _scrolls = scrolls;
-        _before = before;
-        _after = after;
+        _lead = lead;
+        _trail = trail;
       });
     });
   }
@@ -65,16 +84,19 @@ class _ScrollFadeState extends State<ScrollFade> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final vertical = widget.axis == Axis.vertical;
-    final clear = palette.paper.withValues(alpha: 0);
+    final lead = _lead;
+    final trail = _trail;
 
-    Widget fade({required bool leading}) {
+    Widget band({required bool leading, required double amount}) {
+      final solid = palette.paper.withValues(alpha: amount.clamp(0.0, 1.0));
+      final clear = palette.paper.withValues(alpha: 0);
       return IgnorePointer(
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: vertical ? Alignment.topCenter : Alignment.centerLeft,
               end: vertical ? Alignment.bottomCenter : Alignment.centerRight,
-              colors: leading ? [palette.paper, clear] : [clear, palette.paper],
+              colors: leading ? [solid, clear] : [clear, solid],
             ),
           ),
         ),
@@ -86,38 +108,56 @@ class _ScrollFadeState extends State<ScrollFade> {
       child: Stack(
         children: [
           Positioned.fill(child: widget.child),
-          if (_scrolls && _before)
-            Positioned(
-              top: vertical ? 0 : null,
-              left: 0,
-              right: vertical ? 0 : null,
-              bottom: vertical ? null : 0,
-              width: vertical ? null : widget.extent,
-              height: vertical ? widget.extent : null,
-              child: fade(leading: true),
-            ),
-          if (_scrolls && _after)
-            Positioned(
-              bottom: vertical ? 0 : null,
-              right: 0,
-              left: vertical ? 0 : null,
-              top: vertical ? null : 0,
-              width: vertical ? null : widget.extent,
-              height: vertical ? widget.extent : null,
-              child: fade(leading: false),
-            ),
-          if (widget.trailingHint && _scrolls && _after)
+          if (lead > 0.002)
+            if (vertical)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: widget.extent,
+                child: band(leading: true, amount: lead),
+              )
+            else
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: widget.extent,
+                child: band(leading: true, amount: lead),
+              ),
+          if (trail > 0.002)
+            if (vertical)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: widget.extent,
+                child: band(leading: false, amount: trail),
+              )
+            else
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: widget.extent,
+                child: band(leading: false, amount: trail),
+              ),
+          if (widget.trailingHint)
             Positioned(
               right: 0,
               top: 0,
               bottom: 0,
               width: 24,
               child: IgnorePointer(
-                child: Center(
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: 17,
-                    color: palette.inkSoft,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 160),
+                  opacity: trail > 0.02 ? 1 : 0,
+                  child: Center(
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 17,
+                      color: palette.inkSoft,
+                    ),
                   ),
                 ),
               ),

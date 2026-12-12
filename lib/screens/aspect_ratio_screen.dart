@@ -41,8 +41,9 @@ class AspectRatioScreen extends StatefulWidget {
 
   final ui.Image photo;
 
-  /// The other photos of a multi-slot template such as Four.
-  final List<ui.Image> extraPhotos;
+  /// The other photos of a multi-slot template such as Four. A null is an
+  /// empty box.
+  final List<ui.Image?> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
@@ -224,7 +225,8 @@ class _ShapeRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (selected) Icon(Icons.check, size: 18, color: palette.paper),
+                if (selected)
+                  Icon(Icons.check_rounded, size: 18, color: palette.paper),
               ],
             ),
           ),
@@ -246,7 +248,7 @@ class _ShapeGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     final ratio = aspect;
     if (ratio == null) {
-      return Icon(Icons.aspect_ratio, size: 17, color: color);
+      return Icon(Icons.aspect_ratio_rounded, size: 17, color: color);
     }
     const box = 20.0;
     final wide = ratio >= 1;

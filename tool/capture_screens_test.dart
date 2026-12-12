@@ -225,12 +225,21 @@ void main() {
     _size(tester, 800, 480);
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '06b-editor-landscape'));
+    await tester.tap(find.text('Layout'));
+    await _settle(tester);
+    await tester.runAsync(
+      () => _capture(tester, '06e-editor-landscape-layout'),
+    );
     await tester.tap(find.text('Content'));
     await _settle(tester);
-    await tester.runAsync(() => _capture(tester, '06c-editor-landscape-content'));
+    await tester.runAsync(
+      () => _capture(tester, '06c-editor-landscape-content'),
+    );
     await tester.tap(find.text('Colour'));
     await _settle(tester);
-    await tester.runAsync(() => _capture(tester, '06d-editor-landscape-colour'));
+    await tester.runAsync(
+      () => _capture(tester, '06d-editor-landscape-colour'),
+    );
     _size(tester, 360, 640);
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '04f-editor-small-colour'));
@@ -277,17 +286,12 @@ void main() {
     );
     await _settle(tester);
 
-    await tester.tap(find.text('Layout'));
-    await _settle(tester);
-    final controls = find.byKey(const Key('editor-controls'));
+    final grid = find.byKey(const Key('editor-templates'));
     final scrollable = find
-        .descendant(of: controls, matching: find.byType(Scrollable))
+        .descendant(of: grid, matching: find.byType(Scrollable))
         .first;
     final page = tester.state<ScrollableState>(scrollable).position;
-    await tester.dragFrom(
-      tester.getCenter(controls),
-      const Offset(0, -200),
-    );
+    await tester.dragFrom(tester.getCenter(grid), const Offset(0, -200));
     await _settle(tester);
     expect(page.pixels, greaterThan(0));
     await tester.runAsync(() => _capture(tester, '04b-editor-scrolled'));
@@ -450,10 +454,7 @@ void main() {
     await reveal(find.text('Signature'));
     await tester.tap(find.text('Signature'));
     await _settle(tester);
-    await tester.enterText(
-      find.byType(TextField),
-      'Kamakura, 2008',
-    );
+    await tester.enterText(find.byType(TextField), 'Kamakura, 2008');
     await tester.tap(find.widgetWithText(PrimaryButton, 'SAVE'));
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '14-editor-signature'));
@@ -462,10 +463,7 @@ void main() {
     await reveal(find.text('Text box'));
     await tester.tap(find.text('Text box'));
     await _settle(tester);
-    await tester.enterText(
-      find.byType(TextField),
-      'The day the rain stopped.',
-    );
+    await tester.enterText(find.byType(TextField), 'The day the rain stopped.');
     await tester.tap(find.widgetWithText(PrimaryButton, 'SAVE'));
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '15-editor-textbox'));

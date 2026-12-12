@@ -30,7 +30,7 @@ class _Preloaded extends PhotoSessionLoader {
 }
 
 void main() {
-  testWidgets('the preview stays fixed while the layout panel scrolls', (
+  testWidgets('the preview stays fixed while the template grid scrolls', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 3;
@@ -63,31 +63,28 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // A short phone: the panel has more than one screen of controls.
+    // A short phone: the template grid has more than one screen of designs.
     tester.view.physicalSize = const Size(1080, 1600);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Layout'));
-    await tester.pumpAndSettle();
-
     final preview = find.byKey(const Key('editor-preview'));
-    final controls = find.byKey(const Key('editor-controls'));
+    final grid = find.byKey(const Key('editor-templates'));
     expect(preview, findsOneWidget);
-    expect(controls, findsOneWidget);
+    expect(grid, findsOneWidget);
 
     final scrollable = find
-        .descendant(of: controls, matching: find.byType(Scrollable))
+        .descendant(of: grid, matching: find.byType(Scrollable))
         .first;
 
-    // Portrait: the preview is above the panel.
+    // Portrait: the preview is above the grid.
     var previewRect = tester.getRect(preview);
-    var controlsRect = tester.getRect(controls);
-    expect(previewRect.bottom, lessThanOrEqualTo(controlsRect.top + 1));
+    var gridRect = tester.getRect(grid);
+    expect(previewRect.bottom, lessThanOrEqualTo(gridRect.top + 1));
 
     var previewTop = tester.getTopLeft(preview);
     await tester.dragFrom(
-      controlsRect.center + const Offset(0, 20),
-      const Offset(0, -120),
+      gridRect.center + const Offset(0, 20),
+      const Offset(0, -160),
     );
     await tester.pumpAndSettle();
     expect(
@@ -96,19 +93,30 @@ void main() {
     );
     expect(tester.getTopLeft(preview), previewTop);
 
-    // Landscape: the preview is to the left of the panel.
+    // Landscape: the preview is to the left of the grid.
     tester.view.physicalSize = const Size(2400, 1440);
     await tester.pumpAndSettle();
     previewRect = tester.getRect(preview);
-    controlsRect = tester.getRect(controls);
-    expect(previewRect.right, lessThanOrEqualTo(controlsRect.left + 1));
+    gridRect = tester.getRect(grid);
+    expect(previewRect.right, lessThanOrEqualTo(gridRect.left + 1));
 
     previewTop = tester.getTopLeft(preview);
-    await tester.dragFrom(
-      controlsRect.center,
-      const Offset(0, -150),
-    );
+    await tester.dragFrom(gridRect.center, const Offset(0, -160));
     await tester.pumpAndSettle();
+    expect(
+      tester.state<ScrollableState>(scrollable).position.pixels,
+      greaterThan(0),
+    );
     expect(tester.getTopLeft(preview), previewTop);
+
+    // A small phone held sideways still fits the frame and the controls.
+    tester.view.physicalSize = const Size(1920, 1080);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    previewRect = tester.getRect(preview);
+    gridRect = tester.getRect(grid);
+    expect(previewRect.right, lessThanOrEqualTo(gridRect.left + 1));
+    expect(previewRect.width, greaterThan(120));
+    expect(gridRect.width, greaterThan(280));
   });
 }

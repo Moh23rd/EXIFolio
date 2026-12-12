@@ -36,8 +36,9 @@ class AnimatedFramePreview extends StatefulWidget {
 
   final ui.Image photo;
 
-  /// The other photos of a multi-slot template such as Four.
-  final List<ui.Image> extraPhotos;
+  /// The other photos of a multi-slot template such as Four. A null is an
+  /// empty box.
+  final List<ui.Image?> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
@@ -147,6 +148,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
           aspect: _from + (_to - _from) * t,
           look: widget.look,
           shadow: widget.shadow,
+          cacheRaster: !_controller.isAnimating,
           onSlotTap: widget.onSlotTap,
         );
       },

@@ -35,8 +35,9 @@ class FrameComposition {
   final ui.Image photo;
 
   /// The other photos of a multi-slot template such as Four. The first slot is
-  /// always [photo]; a quad uses the next three in reading order.
-  final List<ui.Image> extraPhotos;
+  /// always [photo]; a quad uses the next three in reading order. A null is an
+  /// empty box, so a photo keeps the box the user chose.
+  final List<ui.Image?> extraPhotos;
 
   /// A small, already blurred copy of [photo] for the blur paper. The editor
   /// makes one per photo and shares it, so the border costs one draw, not a
@@ -65,7 +66,7 @@ class FrameComposition {
     required FrameTemplate template,
     required FrameCaption caption,
     required ui.Image photo,
-    List<ui.Image> extraPhotos = const [],
+    List<ui.Image?> extraPhotos = const [],
     CaptionAlignment? alignment,
     FramePaper? paper,
     double? aspect,
@@ -931,7 +932,8 @@ class FrameComposition {
         cell,
         ui.Radius.circular(radius),
       );
-      if (index >= photos.length) {
+      final image = index < photos.length ? photos[index] : null;
+      if (image == null) {
         // An empty slot: a quiet veil, a thin edge and a plus. It reads as a
         // place for a photo, not as a blurred photo.
         canvas.drawRRect(
@@ -964,14 +966,21 @@ class FrameComposition {
         );
         continue;
       }
-      final image = photos[index];
       final aspect = image.height <= 0 ? 1.0 : image.width / image.height;
       final target = _coverRect(cell, aspect);
+      // Each box reads its own image in full. The first photo's source rect
+      // would crop or squash the other three.
+      final source = ui.Rect.fromLTWH(
+        0,
+        0,
+        image.width.toDouble(),
+        image.height.toDouble(),
+      );
       canvas.save();
       canvas.clipRRect(rounded);
       canvas.drawImageRect(
         image,
-        _fullSourceRect,
+        source,
         target,
         ui.Paint()
           ..filterQuality = ui.FilterQuality.high
@@ -981,11 +990,12 @@ class FrameComposition {
     }
   }
 
-  /// The photos the template shows, in reading order.
-  List<ui.Image> get _slotPhotos {
+  /// The photos the template shows, in reading order. A null keeps an empty
+  /// box in its place.
+  List<ui.Image?> get _slotPhotos {
     final wanted = template.slotCount;
     if (wanted <= 1) return [photo];
-    final photos = <ui.Image>[photo];
+    final photos = <ui.Image?>[photo];
     for (final image in extraPhotos) {
       if (photos.length >= wanted) break;
       photos.add(image);
