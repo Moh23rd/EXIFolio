@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../frames/frame_caption.dart';
@@ -20,6 +21,7 @@ class AnimatedFramePreview extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.extraPhotos = const [],
     this.blurPhoto,
     this.alignment,
     this.paper,
@@ -30,6 +32,9 @@ class AnimatedFramePreview extends StatefulWidget {
   });
 
   final ui.Image photo;
+
+  /// The other photos of a multi-slot template such as Four.
+  final List<ui.Image> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
@@ -62,6 +67,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
       template: widget.template,
       caption: widget.caption,
       photo: widget.photo,
+      extraPhotos: widget.extraPhotos,
       alignment: widget.alignment,
       paper: widget.paper,
     );
@@ -85,6 +91,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
     final layoutChanged =
         oldWidget.template != widget.template ||
         oldWidget.photo != widget.photo ||
+        !listEquals(oldWidget.extraPhotos, widget.extraPhotos) ||
         oldWidget.caption != widget.caption ||
         oldWidget.paper != widget.paper;
     if (!aspectChanged && !layoutChanged) return;
@@ -119,6 +126,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
         final t = widget.curve.transform(_controller.value);
         return FramePreview(
           photo: widget.photo,
+          extraPhotos: widget.extraPhotos,
           blurPhoto: widget.blurPhoto,
           caption: widget.caption,
           template: widget.template,

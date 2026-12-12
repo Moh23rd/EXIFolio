@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed icon layer: one colour, cut to the print silhouette. -->
+<!-- Themed icon layer: the print card, the photo window and two dash lines.
+     The card sits in the middle 72 of the 108 units, where a launcher shows
+     the layer, and keeps the shape of the full icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -8,5 +10,8 @@
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M35,23h38a5,5 0 0 1 5,5v52a5,5 0 0 1 -5,5h-38a5,5 0 0 1 -5,-5v-52a5,5 0 0 1 5,-5z M37,28h34a2,2 0 0 1 2,2v30a2,2 0 0 1 -2,2h-34a2,2 0 0 1 -2,-2v-30a2,2 0 0 1 2,-2z M38.75,69h16.5a1.75,1.75 0 0 1 0,3.5h-16.5a1.75,1.75 0 0 1 0,-3.5z" />
+        android:pathData="M35.6,28h36.8a6.7,6.7 0 0 1 6.7,6.7v38.6a6.7,6.7 0 0 1 -6.7,6.7h-36.8a6.7,6.7 0 0 1 -6.7,-6.7v-38.6a6.7,6.7 0 0 1 6.7,-6.7z M35,32.3h38a1.8,1.8 0 0 1 1.8,1.8v24.9a1.8,1.8 0 0 1 -1.8,1.8h-38a1.8,1.8 0 0 1 -1.8,-1.8v-24.9a1.8,1.8 0 0 1 1.8,-1.8z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33.2,66.2h17.9a1.15,1.15 0 0 1 0,2.3h-17.9a1.15,1.15 0 0 1 0,-2.3z M52.4,66.2h7.6a1.15,1.15 0 0 1 0,2.3h-7.6a1.15,1.15 0 0 1 0,-2.3z M61.3,66.2h12.7a1.15,1.15 0 0 1 0,2.3h-12.7a1.15,1.15 0 0 1 0,-2.3z M34.2,69.6h9.9a1.15,1.15 0 0 1 0,2.3h-9.9a1.15,1.15 0 0 1 0,-2.3z M45.3,69.6h9.9a1.15,1.15 0 0 1 0,2.3h-9.9a1.15,1.15 0 0 1 0,-2.3z M56.4,69.6h9.9a1.15,1.15 0 0 1 0,2.3h-9.9a1.15,1.15 0 0 1 0,-2.3z" />
 </vector>

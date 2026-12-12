@@ -34,6 +34,7 @@ class FrameColorScreen extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.extraPhotos = const [],
     this.blurPhoto,
     this.alignment,
     this.paper,
@@ -41,6 +42,9 @@ class FrameColorScreen extends StatefulWidget {
   });
 
   final ui.Image photo;
+
+  /// The other photos of a multi-slot template such as Four.
+  final List<ui.Image> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
@@ -67,6 +71,7 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
         template: widget.template,
         caption: widget.caption,
         photo: widget.photo,
+        extraPhotos: widget.extraPhotos,
         alignment: widget.alignment,
         paper: _paper,
       );
@@ -109,6 +114,7 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
                 previewAspect: _previewAspect,
                 preview: FramePreview(
                   photo: widget.photo,
+                  extraPhotos: widget.extraPhotos,
                   blurPhoto: widget.blurPhoto,
                   caption: widget.caption,
                   template: widget.template,
@@ -118,6 +124,7 @@ class _FrameColorScreenState extends State<FrameColorScreen> {
                 ),
                 fullPreview: FullFrameScreen(
                   photo: widget.photo,
+                  extraPhotos: widget.extraPhotos,
                   blurPhoto: widget.blurPhoto,
                   caption: widget.caption,
                   template: widget.template,

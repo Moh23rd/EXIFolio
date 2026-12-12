@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../frames/frame_caption.dart';
@@ -16,6 +17,7 @@ class FramePreview extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.extraPhotos = const [],
     this.blurPhoto,
     this.alignment,
     this.paper,
@@ -25,6 +27,9 @@ class FramePreview extends StatefulWidget {
   });
 
   final ui.Image photo;
+
+  /// The other photos of a multi-slot template such as Four.
+  final List<ui.Image> extraPhotos;
 
   /// The shared, already blurred copy of [photo] for the blur paper.
   final ui.Image? blurPhoto;
@@ -58,6 +63,7 @@ class _FramePreviewState extends State<FramePreview> {
   void didUpdateWidget(FramePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.photo != widget.photo ||
+        !listEquals(oldWidget.extraPhotos, widget.extraPhotos) ||
         oldWidget.blurPhoto != widget.blurPhoto ||
         oldWidget.template != widget.template ||
         oldWidget.caption != widget.caption ||
@@ -74,6 +80,7 @@ class _FramePreviewState extends State<FramePreview> {
     template: widget.template,
     caption: widget.caption,
     photo: widget.photo,
+    extraPhotos: widget.extraPhotos,
     blurPhoto: widget.blurPhoto,
     alignment: widget.alignment,
     paper: widget.paper,

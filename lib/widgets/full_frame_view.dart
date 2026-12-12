@@ -20,6 +20,7 @@ class FullFrameScreen extends StatelessWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.extraPhotos = const [],
     this.blurPhoto,
     this.alignment,
     this.paper,
@@ -40,6 +41,9 @@ class FullFrameScreen extends StatelessWidget {
   );
 
   final ui.Image photo;
+
+  /// The other photos of a multi-slot template such as Four.
+  final List<ui.Image> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
@@ -66,6 +70,7 @@ class FullFrameScreen extends StatelessWidget {
                     child: Center(
                       child: FramePreview(
                         photo: photo,
+                        extraPhotos: extraPhotos,
                         blurPhoto: blurPhoto,
                         caption: caption,
                         template: template,

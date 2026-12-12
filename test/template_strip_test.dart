@@ -102,28 +102,30 @@ void main() {
     await tester.pumpAndSettle();
 
     // The editor opens on the first template.
-    expect(find.text('1 / 8'), findsOneWidget);
+    expect(find.text('1 / 9'), findsOneWidget);
     expect(_title('Paper'), findsOneWidget);
     expect(_arrowOpacity(tester, 'Previous template'), 0.3);
     _expectSelected(tester, 'Paper', selected: true);
 
-    // A step forward moves the row one card and keeps the pick as it was.
+    // A step forward moves the row one card and keeps the pick as it was, so
+    // the counter still names the first template.
     await tester.tap(find.byTooltip('Next template'));
     await tester.pumpAndSettle();
-    expect(find.text('2 / 8'), findsOneWidget);
+    expect(find.text('1 / 9'), findsOneWidget);
     expect(_title('Paper'), findsOneWidget);
     expect(_arrowOpacity(tester, 'Previous template'), 1);
 
     // A step back returns the row to the start, and the arrow goes dim.
     await tester.tap(find.byTooltip('Previous template'));
     await tester.pumpAndSettle();
-    expect(find.text('1 / 8'), findsOneWidget);
+    expect(find.text('1 / 9'), findsOneWidget);
     expect(_arrowOpacity(tester, 'Previous template'), 0.3);
 
     // A tap on a card picks that template.
     await tester.tap(find.bySemanticsLabel(RegExp('^Gallery template')));
     await tester.pumpAndSettle();
     expect(_title('Gallery'), findsOneWidget);
+    expect(find.text('2 / 9'), findsOneWidget);
     _expectSelected(tester, 'Gallery', selected: true);
     _expectSelected(tester, 'Paper', selected: false);
     semantics.dispose();

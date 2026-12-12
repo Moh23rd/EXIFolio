@@ -11,6 +11,7 @@ import '../frames/frame_template.dart';
 import '../frames/templates.dart';
 import '../models/photo_exif.dart';
 import '../services/frame_exporter.dart';
+import '../services/photo_importer.dart';
 import '../services/photo_session.dart';
 import '../services/temp_storage.dart';
 import '../theme/app_corners.dart';
@@ -58,6 +59,17 @@ class _EditorScreenState extends State<EditorScreen> {
   FramePaper? _paper;
   double? _aspect;
 
+  /// The photos of the second, third and fourth slots of a multi-photo
+  /// template. The photo the editor opened with is always the first slot.
+  final List<PhotoSession> _extras = [];
+  int _pickingSlot = -1;
+
+  List<ui.Image> get _extraPhotos => [
+    for (final session in _extras) session.preview,
+  ];
+
+  int get _filledSlots => _session == null ? 0 : 1 + _extras.length;
+
   FrameCaption get _caption => FrameCaption.fromExif(_exif ?? PhotoExif.empty);
 
   /// The paper in use: the user's choice, or the template's own default.
@@ -83,6 +95,7 @@ class _EditorScreenState extends State<EditorScreen> {
       template: _template,
       caption: _caption,
       photo: session.preview,
+      extraPhotos: _extraPhotos,
       alignment: _alignment,
       paper: _paper,
     );
@@ -125,11 +138,56 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   void dispose() {
+    for (final session in _extras) {
+      session.dispose();
+      unawaited(TempStorage.releasePickedFile(session.path));
+    }
     _session?.dispose();
     // The picker keeps its own copy in the app cache. The editor is done with
     // it, so remove it now instead of leaving tens of megabytes on the phone.
     unawaited(TempStorage.releasePickedFile(widget.photoPath));
     super.dispose();
+  }
+
+  /// Fills one slot of a multi-photo template. Tapping a filled slot replaces
+  /// its photo; the first slot is always the photo the editor opened with.
+  Future<void> _pickExtra(int index) async {
+    if (_pickingSlot >= 0) return;
+    setState(() => _pickingSlot = index);
+    try {
+      final path = await const PhotoImporter().pickFromGallery();
+      if (path == null) return;
+      final session = await widget.loader.load(path);
+      if (!mounted) {
+        session.dispose();
+        unawaited(TempStorage.releasePickedFile(path));
+        return;
+      }
+      final previous = index - 1 < _extras.length ? _extras[index - 1] : null;
+      setState(() {
+        if (index - 1 < _extras.length) {
+          _extras[index - 1] = session;
+        } else {
+          _extras.add(session);
+        }
+      });
+      if (previous != null) {
+        previous.dispose();
+        unawaited(TempStorage.releasePickedFile(previous.path));
+      }
+    } on Object catch (error) {
+      _showMessage('That photo could not be added. $error');
+    } finally {
+      if (mounted) setState(() => _pickingSlot = -1);
+    }
+  }
+
+  void _removeExtra(int index) {
+    if (index >= _extras.length) return;
+    final session = _extras.removeAt(index);
+    session.dispose();
+    unawaited(TempStorage.releasePickedFile(session.path));
+    setState(() {});
   }
 
   Future<void> _openAspect() async {
@@ -139,6 +197,7 @@ class _EditorScreenState extends State<EditorScreen> {
       appRoute(
         (context) => AspectRatioScreen(
           photo: session.preview,
+          extraPhotos: _extraPhotos,
           caption: _caption,
           template: _template,
           aspect: _aspect,
@@ -158,6 +217,7 @@ class _EditorScreenState extends State<EditorScreen> {
       appRoute(
         (context) => FrameColorScreen(
           photo: session.preview,
+          extraPhotos: _extraPhotos,
           caption: _caption,
           template: _template,
           alignment: _alignment,
@@ -183,10 +243,19 @@ class _EditorScreenState extends State<EditorScreen> {
   Future<void> _export() async {
     final session = _session;
     if (session == null || _exporting) return;
+    final missing = _template.slotCount - _filledSlots;
+    if (missing > 0) {
+      _showMessage(
+        'This template needs ${_template.slotCount} photos. '
+        'Add $missing more first.',
+      );
+      return;
+    }
     setState(() => _exporting = true);
     try {
       final result = await const FrameExporter().export(
         photoPath: session.path,
+        extraPhotoPaths: [for (final extra in _extras) extra.path],
         template: _template,
         caption: _caption,
         alignment: _alignment,
@@ -281,6 +350,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final palette = context.palette;
     final preview = AnimatedFramePreview(
       photo: session.preview,
+      extraPhotos: _extraPhotos,
       blurPhoto: session.blurPhoto,
       caption: _caption,
       template: _template,
@@ -315,8 +385,25 @@ class _EditorScreenState extends State<EditorScreen> {
           paper: _paper,
           aspect: _aspect,
           selected: _template.id,
+          extraPhotos: _extraPhotos,
           onSelected: (template) => setState(() => _template = template),
         ),
+        if (_template.slotCount > 1) ...[
+          const SizedBox(height: 22),
+          SectionHeader(
+            label: 'Photos',
+            trailing: '$_filledSlots / ${_template.slotCount}',
+          ),
+          const SizedBox(height: 10),
+          _PhotoSlots(
+            photos: [session.preview, ..._extraPhotos],
+            slotCount: _template.slotCount,
+            busySlot: _pickingSlot,
+            allowsRemove: _template.slotCount > 1,
+            onPick: _pickExtra,
+            onRemove: _removeExtra,
+          ),
+        ],
         if (_template.usesCaptionAlignment) ...[
           const SizedBox(height: 24),
           SectionHeader(label: 'Caption position'),
@@ -362,6 +449,7 @@ class _EditorScreenState extends State<EditorScreen> {
       preview: preview,
       fullPreview: FullFrameScreen(
         photo: session.preview,
+        extraPhotos: _extraPhotos,
         blurPhoto: session.blurPhoto,
         caption: _caption,
         template: _template,
@@ -397,6 +485,182 @@ class _EditorScreenState extends State<EditorScreen> {
               const SizedBox(height: 20),
               action,
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The slots of a multi-photo template, in one row and in reading order. A
+/// filled slot keeps the photo; an empty slot asks for one.
+class _PhotoSlots extends StatelessWidget {
+  const _PhotoSlots({
+    required this.photos,
+    required this.slotCount,
+    required this.busySlot,
+    required this.allowsRemove,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final List<ui.Image> photos;
+  final int slotCount;
+  final int busySlot;
+  final bool allowsRemove;
+  final ValueChanged<int> onPick;
+  final ValueChanged<int> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 8.0;
+        final size = (constraints.maxWidth - gap * (slotCount - 1)) / slotCount;
+        return Row(
+          children: [
+            for (var index = 0; index < slotCount; index++) ...[
+              if (index > 0) const SizedBox(width: gap),
+              SizedBox(
+                width: size,
+                height: size,
+                child: _PhotoSlot(
+                  index: index,
+                  image: index < photos.length ? photos[index] : null,
+                  busy: busySlot == index,
+                  canRemove:
+                      allowsRemove && index > 0 && index < photos.length,
+                  onTap: () => onPick(index),
+                  onRemove: () => onRemove(index),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PhotoSlot extends StatelessWidget {
+  const _PhotoSlot({
+    required this.index,
+    required this.image,
+    required this.busy,
+    required this.canRemove,
+    required this.onTap,
+    required this.onRemove,
+  });
+
+  final int index;
+  final ui.Image? image;
+  final bool busy;
+  final bool canRemove;
+  final VoidCallback onTap;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final corners = context.corners;
+    final photo = image;
+    return Semantics(
+      button: true,
+      label: photo == null ? 'Add photo ${index + 1}' : 'Photo ${index + 1}',
+      child: Pressable(
+        child: GestureDetector(
+          onTap: busy ? null : onTap,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(corners.tile),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: palette.soft,
+                    shape: corners.shape(
+                      corners.tile,
+                      BorderSide(
+                        color: palette.ink.withValues(alpha: 0.10),
+                      ),
+                    ),
+                  ),
+                  child: photo == null
+                      ? Center(
+                          child: busy
+                              ? SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.4,
+                                    valueColor: AlwaysStoppedAnimation(
+                                      palette.inkSoft,
+                                    ),
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.add,
+                                  size: 18,
+                                  color: palette.inkSoft,
+                                ),
+                        )
+                      : RawImage(image: photo, fit: BoxFit.cover),
+                ),
+                Positioned(
+                  left: 6,
+                  top: 6,
+                  child: Container(
+                    width: 15,
+                    height: 15,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0x8A000000),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '${index + 1}',
+                      style: AppText.micro.copyWith(
+                        color: const Color(0xFFF7F2E8),
+                        fontSize: 8,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ),
+                if (canRemove)
+                  Positioned(
+                    right: 2,
+                    top: 2,
+                    child: Semantics(
+                      button: true,
+                      label: 'Remove photo ${index + 1}',
+                      child: GestureDetector(
+                        onTap: onRemove,
+                        child: Container(
+                          width: 22,
+                          height: 22,
+                          alignment: Alignment.center,
+                          color: Colors.transparent,
+                          child: Container(
+                            width: 15,
+                            height: 15,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: Color(0x8A000000),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close,
+                              size: 10,
+                              color: Color(0xFFF7F2E8),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -558,6 +822,7 @@ class _TemplateCard extends StatelessWidget {
     required this.template,
     required this.photo,
     required this.caption,
+    this.extraPhotos = const [],
     this.blurPhoto,
     required this.selected,
     required this.onTap,
@@ -568,6 +833,7 @@ class _TemplateCard extends StatelessWidget {
 
   final FrameTemplate template;
   final ui.Image photo;
+  final List<ui.Image> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final CaptionAlignment? alignment;
@@ -617,6 +883,7 @@ class _TemplateCard extends StatelessWidget {
                         child: Center(
                           child: FramePreview(
                             photo: photo,
+                            extraPhotos: extraPhotos,
                             blurPhoto: blurPhoto,
                             caption: caption,
                             template: template,
@@ -657,6 +924,7 @@ class _TemplateStrip extends StatefulWidget {
   const _TemplateStrip({
     required this.photo,
     required this.caption,
+    this.extraPhotos = const [],
     this.blurPhoto,
     required this.selected,
     required this.onSelected,
@@ -666,6 +934,7 @@ class _TemplateStrip extends StatefulWidget {
   });
 
   final ui.Image photo;
+  final List<ui.Image> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final String selected;
@@ -687,6 +956,13 @@ class _TemplateStripState extends State<_TemplateStrip> {
   bool _back = false;
   bool _forward = true;
   int _index = 0;
+
+  /// The card the editor is using. The counter follows the pick, not the
+  /// row, so it stays true when the row is scrolled anywhere.
+  int get _selectedIndex {
+    final index = frameTemplates.indexWhere((t) => t.id == widget.selected);
+    return index < 0 ? 0 : index;
+  }
 
   @override
   void initState() {
@@ -758,7 +1034,7 @@ class _TemplateStripState extends State<_TemplateStrip> {
             ),
             const Spacer(),
             Text(
-              '${_index + 1} / ${frameTemplates.length}',
+              '${_selectedIndex + 1} / ${frameTemplates.length}',
               style: AppText.micro.copyWith(color: palette.inkSoft),
             ),
             const SizedBox(width: 10),
@@ -796,6 +1072,7 @@ class _TemplateStripState extends State<_TemplateStrip> {
                 return _TemplateCard(
                   template: template,
                   photo: widget.photo,
+                  extraPhotos: widget.extraPhotos,
                   blurPhoto: widget.blurPhoto,
                   caption: widget.caption,
                   alignment: widget.alignment,

@@ -31,6 +31,9 @@ enum FrameLayout {
 
   /// One photo with a header and a footer in a wide margin.
   journal,
+
+  /// Four photos in a two by two grid, with the caption under it.
+  quad,
 }
 
 /// A frame design. All sizes are fractions of the frame width, so one template
@@ -59,6 +62,8 @@ class FrameTemplate {
     required this.dateTracking,
     required this.lineGap,
     required this.photoRadius,
+    this.gridGap = 0.022,
+    this.cellAspect = 0.75,
     this.photoInner = 0,
     this.captionInset = 0,
     this.ornament = FrameOrnament.none,
@@ -125,6 +130,13 @@ class FrameTemplate {
   /// Corner radius of the photo, as a fraction of the frame width.
   final double photoRadius;
 
+  /// Space between the four photos of a quad frame, as a fraction of the
+  /// frame width.
+  final double gridGap;
+
+  /// Shape of one cell of a quad frame (width / height).
+  final double cellAspect;
+
   /// Extra paper between the page margin and the photo, as a fraction of the
   /// frame width. A gallery mat uses this to show a border around the print.
   final double photoInner;
@@ -170,8 +182,11 @@ class FrameTemplate {
   /// Fixed title in the journal header, for example `One Day, One Frame`.
   final String? headerTitle;
 
-  /// True when the caption position buttons change this template. The split
-  /// and journal layouts set their own caption positions.
+  /// How many photos the template shows: four for a quad, one otherwise.
+  int get slotCount => layout == FrameLayout.quad ? 4 : 1;
+
+  /// True when the caption position buttons change this template. The split,
+  /// journal and quad layouts set their own caption positions.
   bool get usesCaptionAlignment =>
       layout == FrameLayout.standard && !splitCaption;
 }

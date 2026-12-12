@@ -54,6 +54,7 @@ class FrameExporter {
 
   Future<ExportResult> export({
     required String photoPath,
+    List<String> extraPhotoPaths = const [],
     required FrameTemplate template,
     required FrameCaption caption,
     CaptionAlignment? alignment,
@@ -66,6 +67,7 @@ class FrameExporter {
     final photo = await decodeImageFile(photoPath, maxLongEdge: maxLongEdge);
 
     final usesBlur = (paper ?? template.defaultPaper)?.blur ?? false;
+    final extras = <ui.Image>[];
     ui.Image? backdrop;
     FrameComposition? composition;
     ui.Image? rendered;
@@ -81,10 +83,16 @@ class FrameExporter {
         }
       }
 
+      // The other photos of a multi-slot template, in reading order.
+      for (final path in extraPhotoPaths.take(template.slotCount - 1)) {
+        extras.add(await decodeImageFile(path, maxLongEdge: maxLongEdge));
+      }
+
       composition = FrameComposition(
         template: template,
         caption: caption,
         photo: photo,
+        extraPhotos: extras,
         blurPhoto: backdrop,
         alignment: alignment,
         paper: paper,
@@ -181,6 +189,9 @@ class FrameExporter {
       picture?.dispose();
       composition?.dispose();
       backdrop?.dispose();
+      for (final extra in extras) {
+        extra.dispose();
+      }
       photo.dispose();
     }
   }

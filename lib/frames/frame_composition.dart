@@ -18,6 +18,7 @@ class FrameComposition {
     required this.template,
     required this.caption,
     required this.photo,
+    this.extraPhotos = const [],
     this.blurPhoto,
     this.alignment,
     this.paper,
@@ -30,6 +31,10 @@ class FrameComposition {
   final FrameTemplate template;
   final FrameCaption caption;
   final ui.Image photo;
+
+  /// The other photos of a multi-slot template such as Four. The first slot is
+  /// always [photo]; a quad uses the next three in reading order.
+  final List<ui.Image> extraPhotos;
 
   /// A small, already blurred copy of [photo] for the blur paper. The editor
   /// makes one per photo and shares it, so the border costs one draw, not a
@@ -55,6 +60,7 @@ class FrameComposition {
     required FrameTemplate template,
     required FrameCaption caption,
     required ui.Image photo,
+    List<ui.Image> extraPhotos = const [],
     CaptionAlignment? alignment,
     FramePaper? paper,
     double? aspect,
@@ -63,6 +69,7 @@ class FrameComposition {
       template: template,
       caption: caption,
       photo: photo,
+      extraPhotos: extraPhotos,
       alignment: alignment,
       paper: paper,
       aspect: aspect,
@@ -74,6 +81,9 @@ class FrameComposition {
 
   late final ui.Size size;
   late final ui.Rect photoRect;
+
+  /// The cell of each photo in a quad frame, in reading order.
+  late final List<ui.Rect> cellRects;
 
   /// The full opening of the frame, before the photo shrinks into the mat.
   late final ui.Rect matRect;
@@ -156,6 +166,9 @@ class FrameComposition {
 
   void _layout() {
     switch (template.layout) {
+      case FrameLayout.quad:
+        _layoutQuad();
+        return;
       case FrameLayout.journal:
         _layoutJournal();
         return;
@@ -163,6 +176,79 @@ class FrameComposition {
         _layoutStandard();
         return;
     }
+  }
+
+  /// Four photos in a two by two grid, with the camera and the lens under it
+  /// and a hairline rule at the foot.
+  void _layoutQuad() {
+    final width = referenceWidth;
+    final margin = width * template.pageMargin;
+    final gap = width * template.gridGap;
+    final gridWidth = width - margin * 2;
+    final cellWidth = (gridWidth - gap) / 2;
+    final cellHeight = cellWidth / template.cellAspect;
+    final gridTop = margin;
+
+    cellRects = [
+      for (var row = 0; row < 2; row++)
+        for (var column = 0; column < 2; column++)
+          ui.Rect.fromLTWH(
+            margin + column * (cellWidth + gap),
+            gridTop + row * (cellHeight + gap),
+            cellWidth,
+            cellHeight,
+          ),
+    ];
+
+    // The first photo owns the space a single-photo template would use, so a
+    // quad can share one preview image with the rest of the app.
+    photoRect = cellRects.first;
+    matRect = cellRects.first;
+
+    final camera = caption.details.split(' · ').first.trim();
+    final lens = caption.details.split(' · ').skip(1).join(' · ').trim();
+    if (camera.isNotEmpty) {
+      _headline = _painter(
+        camera,
+        _sansStyle(width, inkColor, weight: 600),
+        gridWidth,
+        maxLines: 1,
+        textAlign: ui.TextAlign.left,
+      );
+    }
+    if (lens.isNotEmpty) {
+      _detail = _painter(
+        lens,
+        _sansStyle(width, inkColor, weight: 400),
+        gridWidth,
+        maxLines: 2,
+        textAlign: ui.TextAlign.left,
+      );
+    }
+
+    final headlineHeight = _headline?.height ?? 0;
+    final lensHeight = _detail?.height ?? 0;
+    final blockTop =
+        gridTop + cellHeight * 2 + gap + width * template.captionGap;
+    _headlineOffset = ui.Offset(margin, blockTop);
+    _detailOffset = ui.Offset(
+      margin,
+      blockTop + headlineHeight + width * template.lineGap,
+    );
+
+    final blockBottom =
+        blockTop +
+        headlineHeight +
+        (lensHeight > 0 ? width * template.lineGap + lensHeight : 0);
+    final ruleY = blockBottom + width * 0.026;
+    captionRule = ui.Rect.fromLTWH(
+      margin,
+      ruleY,
+      gridWidth,
+      width * 0.0016,
+    );
+
+    _fitToFrame(ui.Size(width, ruleY + width * 0.052));
   }
 
   void _layoutStandard() {
@@ -579,10 +665,14 @@ class FrameComposition {
     canvas.translate(_contentOffset.dx, _contentOffset.dy);
     canvas.scale(_contentScale);
 
-    _paintPhoto(canvas);
+    if (template.layout == FrameLayout.quad) {
+      _paintQuad(canvas);
+    } else {
+      _paintPhoto(canvas);
 
-    if (template.layout == FrameLayout.journal) {
-      _paintJournal(canvas);
+      if (template.layout == FrameLayout.journal) {
+        _paintJournal(canvas);
+      }
     }
 
     final rule = captionRule;
@@ -606,6 +696,79 @@ class FrameComposition {
     _date?.paint(canvas, _dateOffset);
 
     canvas.restore();
+  }
+
+  /// The photos of a quad frame. Each one fills its cell and is cropped at the
+  /// centre. A cell with no photo keeps a quiet tile, so the grid still reads
+  /// while the user adds the next photo.
+  void _paintQuad(ui.Canvas canvas) {
+    final photos = _slotPhotos;
+    final radius = referenceWidth * template.photoRadius;
+    for (var index = 0; index < cellRects.length; index++) {
+      final cell = cellRects[index];
+      final rounded = ui.RRect.fromRectAndRadius(
+        cell,
+        ui.Radius.circular(radius),
+      );
+      if (index >= photos.length) {
+        // An empty slot: a quiet veil, a thin edge and a plus. It reads as a
+        // place for a photo, not as a blurred photo.
+        canvas.drawRRect(
+          rounded,
+          ui.Paint()..color = inkColor.withValues(alpha: 0.09),
+        );
+        canvas.drawRRect(
+          rounded.deflate(referenceWidth * 0.0012),
+          ui.Paint()
+            ..style = ui.PaintingStyle.stroke
+            ..strokeWidth = referenceWidth * 0.0016
+            ..color = inkColor.withValues(alpha: 0.26),
+        );
+        final arm = cell.width * 0.042;
+        final centre = cell.center;
+        final stroke = ui.Paint()
+          ..style = ui.PaintingStyle.stroke
+          ..strokeWidth = referenceWidth * 0.0022
+          ..strokeCap = ui.StrokeCap.round
+          ..color = inkColor.withValues(alpha: 0.38);
+        canvas.drawLine(
+          centre.translate(-arm, 0),
+          centre.translate(arm, 0),
+          stroke,
+        );
+        canvas.drawLine(
+          centre.translate(0, -arm),
+          centre.translate(0, arm),
+          stroke,
+        );
+        continue;
+      }
+      final image = photos[index];
+      final aspect = image.height <= 0 ? 1.0 : image.width / image.height;
+      canvas.save();
+      canvas.clipRRect(rounded);
+      canvas.drawImageRect(
+        image,
+        ui.Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        _coverRect(cell, aspect),
+        ui.Paint()
+          ..filterQuality = ui.FilterQuality.high
+          ..isAntiAlias = true,
+      );
+      canvas.restore();
+    }
+  }
+
+  /// The photos the template shows, in reading order.
+  List<ui.Image> get _slotPhotos {
+    final wanted = template.slotCount;
+    if (wanted <= 1) return [photo];
+    final photos = <ui.Image>[photo];
+    for (final image in extraPhotos) {
+      if (photos.length >= wanted) break;
+      photos.add(image);
+    }
+    return photos;
   }
 
   void _paintPhoto(ui.Canvas canvas) {

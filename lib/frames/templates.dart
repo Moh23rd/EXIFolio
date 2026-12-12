@@ -228,6 +228,38 @@ const journalTemplate = FrameTemplate(
   headerTitle: 'One Day, One Frame',
 );
 
+/// The contact sheet: four photos in a two by two grid on a blurred page,
+/// with the camera and the lens under it and a hairline rule at the foot.
+const quadTemplate = FrameTemplate(
+  id: 'four',
+  name: 'Four',
+  description: 'Four photos on a blurred page, camera and lens below.',
+  paper: Color(0xFF5C5A57),
+  ink: Color(0xFFF7F2E8),
+  inkMuted: Color(0xFFD8D0C2),
+  accent: Color(0x66F7F2E8),
+  pageMargin: 0.072,
+  captionGap: 0.085,
+  captionTrailing: 0.9,
+  captionPlacement: CaptionPlacement.belowPhoto,
+  captionAlignment: CaptionAlignment.left,
+  headlineSize: 0.03,
+  detailSize: 0.0245,
+  dateSize: 0.02,
+  detailTracking: 0.01,
+  dateTracking: 0.02,
+  lineGap: 0.013,
+  photoRadius: 0.024,
+  gridGap: 0.022,
+  cellAspect: 0.75,
+  layout: FrameLayout.quad,
+  showDate: false,
+  defaultPaper: FramePaper.blur(),
+  blurInk: Color(0xFFF7F2E8),
+  blurInkMuted: Color(0xFFD8D0C2),
+  blurAccent: Color(0x66F7F2E8),
+);
+
 /// Every template the editor can show.
 const frameTemplates = <FrameTemplate>[
   paperTemplate,
@@ -238,6 +270,7 @@ const frameTemplates = <FrameTemplate>[
   phoneTemplate,
   hazeTemplate,
   journalTemplate,
+  quadTemplate,
 ];
 
 /// A short line about a saved colour for the frame picker.

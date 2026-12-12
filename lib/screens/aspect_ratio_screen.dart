@@ -31,6 +31,7 @@ class AspectRatioScreen extends StatefulWidget {
     required this.photo,
     required this.caption,
     required this.template,
+    this.extraPhotos = const [],
     this.blurPhoto,
     this.aspect,
     this.alignment,
@@ -38,6 +39,9 @@ class AspectRatioScreen extends StatefulWidget {
   });
 
   final ui.Image photo;
+
+  /// The other photos of a multi-slot template such as Four.
+  final List<ui.Image> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
@@ -75,6 +79,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
         template: widget.template,
         caption: widget.caption,
         photo: widget.photo,
+        extraPhotos: widget.extraPhotos,
         alignment: widget.alignment,
         paper: widget.paper,
       );
@@ -108,6 +113,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                 previewAspect: _previewAspect,
                 preview: AnimatedFramePreview(
                   photo: widget.photo,
+                  extraPhotos: widget.extraPhotos,
                   blurPhoto: widget.blurPhoto,
                   caption: widget.caption,
                   template: widget.template,
@@ -117,6 +123,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                 ),
                 fullPreview: FullFrameScreen(
                   photo: widget.photo,
+                  extraPhotos: widget.extraPhotos,
                   blurPhoto: widget.blurPhoto,
                   caption: widget.caption,
                   template: widget.template,
