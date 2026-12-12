@@ -70,7 +70,7 @@ Your photos and settings are not in the app data you lose.
 ## Run it from source
 
 ```sh
-bash tool/fetch_fonts.sh   # one time: fetch the two fonts
+bash tool/fetch_fonts.sh   # one time: fetch the fonts
 flutter pub get
 flutter run                # a connected phone or emulator
 flutter build apk          # build/app/outputs/flutter-apk/app-release.apk
@@ -203,6 +203,11 @@ The capture tool also writes the Mono look: `01c-home-mono`, `02b-settings-mono`
 
 ## Fonts
 
-Instrument Serif and Instrument Sans, from Google Fonts, under the SIL Open
-Font License. `tool/fetch_fonts.sh` writes the files and the licence text
-`assets/fonts/OFL.txt`.
+Inter, by Rasmus Andersson, is the font of the app shell. It is the closest
+free match to Apple's SF Pro and uses the SIL Open Font License.
+
+The frame templates keep Instrument Serif and Instrument Sans, from Google
+Fonts, under the SIL Open Font License.
+
+`tool/fetch_fonts.sh` writes all the files and the licence texts
+(`assets/fonts/OFL.txt` and `assets/fonts/INTER-LICENSE.txt`).
