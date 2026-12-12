@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/photo_exif.dart';
+import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/page_scroll.dart';
@@ -157,20 +158,24 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
         child: Column(
           children: [
             ScreenBar(
+              eyebrow: 'Metadata',
               title: 'Details',
-              trailing: TextAction(label: 'Save', onPressed: _save),
+              trailing: PrimaryButton(
+                label: 'Save',
+                onPressed: _save,
+                compact: true,
+              ),
             ),
             Expanded(
               child: PageScroll(
-                maxWidth: 680,
-                padding: const EdgeInsets.fromLTRB(24, 22, 24, 40),
+                maxWidth: 620,
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
                 children: [
                   Text(
-                    'These words go into the frame. '
-                    'The photo file keeps its own data.',
-                    style: AppText.body.copyWith(color: palette.inkSoft),
+                    'These words go in the frame. The file keeps its own data.',
+                    style: AppText.note.copyWith(color: palette.inkSoft),
                   ),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 20),
                   _Field(
                     label: 'Camera',
                     controller: _camera,
@@ -191,7 +196,7 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
                           hint: '35mm',
                         ),
                       ),
-                      const SizedBox(width: 18),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: _Field(
                           label: 'Aperture',
@@ -211,7 +216,7 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
                           hint: '1/250',
                         ),
                       ),
-                      const SizedBox(width: 18),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: _Field(
                           label: 'ISO',
@@ -245,7 +250,7 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 18),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: _Field(
                           label: 'Longitude',
@@ -263,13 +268,12 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
                     const SizedBox(height: 10),
                     Text(
                       _gpsError!,
-                      style: AppText.body.copyWith(
+                      style: AppText.note.copyWith(
                         color: const Color(0xFFB4482F),
-                        fontSize: 12.5,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 12),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextAction(
@@ -303,36 +307,50 @@ class _Field extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final radius = BorderRadius.circular(
+      context.corners.continuous ? 14 : 2,
+    );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label.toUpperCase(),
-            style: AppText.label.copyWith(color: palette.inkSoft),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 6),
+            child: Text(
+              label.toUpperCase(),
+              style: AppText.micro.copyWith(color: palette.inkSoft),
+            ),
           ),
-          const SizedBox(height: 7),
-          TextField(
-            controller: controller,
-            keyboardType: keyboardType,
-            cursorColor: palette.ink,
-            style: AppText.value.copyWith(color: palette.ink, height: 1.3),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: hint,
-              hintStyle: AppText.value.copyWith(
-                color: palette.inkSoft.withValues(alpha: 0.6),
-              ),
-              contentPadding: const EdgeInsets.only(bottom: 9),
-              enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: palette.hairline),
-              ),
-              focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: palette.ink),
-              ),
-              border: UnderlineInputBorder(
-                borderSide: BorderSide(color: palette.hairline),
+          SizedBox(
+            height: 50,
+            child: TextField(
+              controller: controller,
+              keyboardType: keyboardType,
+              cursorColor: palette.ink,
+              textAlignVertical: TextAlignVertical.center,
+              style: AppText.value.copyWith(color: palette.ink, height: 1.3),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: palette.soft,
+                hintText: hint,
+                hintStyle: AppText.value.copyWith(
+                  color: palette.inkSoft.withValues(alpha: 0.7),
+                ),
+                contentPadding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: radius,
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: radius,
+                  borderSide: BorderSide(color: palette.ink, width: 1.4),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: radius,
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
@@ -356,20 +374,32 @@ class _DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final corners = context.corners;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('TAKEN', style: AppText.label.copyWith(color: palette.inkSoft)),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: onPick,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 6),
+            child: Text(
+              'TAKEN',
+              style: AppText.micro.copyWith(color: palette.inkSoft),
+            ),
+          ),
+          Container(
+            height: 50,
+            padding: const EdgeInsets.only(left: 14, right: 6),
+            decoration: ShapeDecoration(
+              color: palette.soft,
+              shape: corners.shape(corners.tile),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onPick,
                     child: Text(
                       date == null ? 'Not set' : formatExifDate(date!),
                       style: AppText.value.copyWith(
@@ -378,21 +408,20 @@ class _DateField extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-              IconButton(
-                onPressed: date == null ? null : onClear,
-                icon: const Icon(Icons.close, size: 15),
-                color: palette.inkSoft,
-                tooltip: 'Clear the date',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 30,
-                  height: 30,
+                IconButton(
+                  onPressed: date == null ? null : onClear,
+                  icon: const Icon(Icons.close, size: 15),
+                  color: palette.inkSoft,
+                  tooltip: 'Clear the date',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          Container(height: 1, color: palette.hairline),
         ],
       ),
     );

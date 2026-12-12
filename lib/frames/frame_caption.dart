@@ -23,7 +23,7 @@ class FrameCaption {
   /// Date line: `12 DECEMBER 2026 · 16:42`.
   final String? dateLine;
 
-  /// Month and day: `December 12`. Used by Collage and One Day.
+  /// Month and day: `December 12`. Used by One Day.
   final String? monthDay;
 
   /// Weekday: `Saturday`. Used by One Day.

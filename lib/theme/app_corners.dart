@@ -19,11 +19,19 @@ class AppCorners extends ThemeExtension<AppCorners> {
   /// True for a continuous corner (squircle).
   final bool continuous;
 
+  /// A tile in the middle of a page: smaller than the shell corner, so the
+  /// curve still reads as one family.
+  double get tile => continuous ? 16 : 2;
+
   /// The radius of a control nested inside a surface with this corner. The two
   /// curves share one centre when the inner radius is the outer radius less
   /// the gap. The paper style keeps one small radius everywhere.
   double inside(double gap) =>
       continuous ? (radius - gap).clamp(0, radius) : radius;
+
+  /// The same rule for a tile with a given radius rather than the shell.
+  double within(double outer, double gap) =>
+      continuous ? (outer - gap).clamp(0, outer) : radius;
 
   OutlinedBorder shape([double? value, BorderSide side = BorderSide.none]) {
     final corners = BorderRadius.circular(value ?? radius);

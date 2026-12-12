@@ -2,12 +2,8 @@ import 'package:exif_reader/exif_reader.dart';
 import 'package:exifframe/services/exif_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-IfdTag _ascii(String printable) => IfdTag(
-  tag: 0,
-  tagType: 'ASCII',
-  printable: printable,
-  values: IfdNone(),
-);
+IfdTag _ascii(String printable) =>
+    IfdTag(tag: 0, tagType: 'ASCII', printable: printable, values: IfdNone());
 
 IfdTag _rationals(List<Ratio> ratios) => IfdTag(
   tag: 0,
@@ -60,7 +56,11 @@ void main() {
     final exif = mapper.map({
       'GPS GPSLatitude': _rationals([Ratio(35, 1), Ratio(41, 1), Ratio(26, 1)]),
       'GPS GPSLatitudeRef': _ascii('N'),
-      'GPS GPSLongitude': _rationals([Ratio(139, 1), Ratio(46, 1), Ratio(2, 1)]),
+      'GPS GPSLongitude': _rationals([
+        Ratio(139, 1),
+        Ratio(46, 1),
+        Ratio(2, 1),
+      ]),
       'GPS GPSLongitudeRef': _ascii('E'),
     });
 

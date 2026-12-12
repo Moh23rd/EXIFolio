@@ -5,6 +5,7 @@ import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
+import '../frames/frame_composition.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../frames/templates.dart';
@@ -70,6 +71,22 @@ class _EditorScreenState extends State<EditorScreen> {
     0.5625 => '9:16',
     _ => 'Custom',
   };
+
+  /// The shape of the frame on screen. The workbench gives the preview pane
+  /// exactly this height, so the pane ends where the art ends.
+  double? get _frameAspect {
+    final aspect = _aspect;
+    if (aspect != null) return aspect;
+    final session = _session;
+    if (session == null) return null;
+    return FrameComposition.aspectFor(
+      template: _template,
+      caption: _caption,
+      photo: session.preview,
+      alignment: _alignment,
+      paper: _paper,
+    );
+  }
 
   String get _paperLabel {
     final paper = _effectivePaper;
@@ -220,11 +237,13 @@ class _EditorScreenState extends State<EditorScreen> {
         child: Column(
           children: [
             ScreenBar(
+              eyebrow: 'Template',
               title: _template.name,
-              trailing: TextAction(
+              trailing: PrimaryButton(
                 label: 'Export',
                 onPressed: _session == null ? null : _export,
                 busy: _exporting,
+                compact: true,
               ),
             ),
             Expanded(child: _content()),
@@ -273,7 +292,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final controls = PageScroll(
       key: const Key('editor-controls'),
       maxWidth: 620,
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
       children: [
         _EditorToolbar(
           aspect: _aspectLabel,
@@ -287,7 +306,7 @@ class _EditorScreenState extends State<EditorScreen> {
           onColour: _openColor,
           onDetails: _openDetails,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
         _TemplateStrip(
           photo: session.preview,
           blurPhoto: session.blurPhoto,
@@ -299,9 +318,9 @@ class _EditorScreenState extends State<EditorScreen> {
           onSelected: (template) => setState(() => _template = template),
         ),
         if (_template.usesCaptionAlignment) ...[
-          const SizedBox(height: 26),
+          const SizedBox(height: 24),
           SectionHeader(label: 'Caption position'),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Row(
             children: [
               for (final option in CaptionAlignment.values) ...[
@@ -318,7 +337,7 @@ class _EditorScreenState extends State<EditorScreen> {
             ],
           ),
         ],
-        const SizedBox(height: 30),
+        const SizedBox(height: 26),
         SectionHeader(
           label: 'From the file',
           trailing: exif.hasMetadata
@@ -327,11 +346,11 @@ class _EditorScreenState extends State<EditorScreen> {
         ),
         MetadataTable(exif: exif),
         if (!exif.hasMetadata) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             'This file has no EXIF block. Some apps and chat apps remove it '
             'when they send a photo. Try the original file from the camera.',
-            style: AppText.body.copyWith(color: palette.inkSoft),
+            style: AppText.note.copyWith(color: palette.inkSoft),
           ),
         ],
       ],
@@ -339,8 +358,8 @@ class _EditorScreenState extends State<EditorScreen> {
 
     return EditorWorkbench(
       previewKey: const Key('editor-preview'),
+      previewAspect: _frameAspect,
       preview: preview,
-      status: '$_aspectLabel · $_paperLabel · ${session.format.label}',
       fullPreview: FullFrameScreen(
         photo: session.preview,
         blurPhoto: session.blurPhoto,
@@ -364,14 +383,17 @@ class _EditorScreenState extends State<EditorScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: AppText.title.copyWith(color: palette.ink)),
-              const SizedBox(height: 12),
-              Text(body, style: AppText.body.copyWith(color: palette.inkSoft)),
+              const SizedBox(height: 10),
+              Text(
+                body,
+                style: AppText.note.copyWith(color: palette.inkSoft),
+              ),
               const SizedBox(height: 20),
               action,
             ],
@@ -382,7 +404,7 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 }
 
-/// Three quiet actions under the preview. The value under each label says what
+/// Three quiet tiles under the preview. The value under each label says what
 /// is active now, so the editor does not need a second status block.
 class _EditorToolbar extends StatelessWidget {
   const _EditorToolbar({
@@ -407,46 +429,37 @@ class _EditorToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: palette.hairline),
-          bottom: BorderSide(color: palette.hairline),
+    return Row(
+      children: [
+        Expanded(
+          child: _Tool(
+            icon: Icons.aspect_ratio,
+            label: 'Aspect',
+            value: aspect,
+            onTap: onAspect,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _Tool(
-              icon: Icons.aspect_ratio,
-              label: 'Aspect',
-              value: aspect,
-              onTap: onAspect,
-            ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _Tool(
+            icon: Icons.palette_outlined,
+            label: 'Colour',
+            value: paper,
+            swatch: paperSwatch,
+            blur: paperBlur,
+            onTap: onColour,
           ),
-          _ToolDivider(color: palette.hairline),
-          Expanded(
-            child: _Tool(
-              icon: Icons.palette_outlined,
-              label: 'Colour',
-              value: paper,
-              swatch: paperSwatch,
-              blur: paperBlur,
-              onTap: onColour,
-            ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _Tool(
+            icon: Icons.edit_outlined,
+            label: 'Details',
+            value: details,
+            onTap: onDetails,
           ),
-          _ToolDivider(color: palette.hairline),
-          Expanded(
-            child: _Tool(
-              icon: Icons.edit_outlined,
-              label: 'Details',
-              value: details,
-              onTap: onDetails,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -471,6 +484,7 @@ class _Tool extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final corners = context.corners;
     return Semantics(
       button: true,
       label: '$label: $value',
@@ -479,43 +493,52 @@ class _Tool extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            child: SizedBox(
-              height: 70,
+            customBorder: corners.shape(corners.tile),
+            child: Container(
+              height: 78,
+              decoration: ShapeDecoration(
+                color: palette.soft,
+                shape: corners.shape(corners.tile),
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (swatch != null)
                     Container(
-                      width: 18,
-                      height: 18,
-                      decoration: BoxDecoration(
+                      width: 16,
+                      height: 16,
+                      decoration: ShapeDecoration(
                         color: swatch,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: palette.hairline),
+                        shape: corners.shape(
+                          5,
+                          BorderSide(
+                            color: palette.ink.withValues(alpha: 0.16),
+                          ),
+                        ),
                       ),
                     )
                   else
                     Icon(
                       blur ? Icons.blur_on : icon,
-                      size: 18,
+                      size: 17,
                       color: palette.ink,
                     ),
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 8),
                   Text(
                     label.toUpperCase(),
-                    style: AppText.label.copyWith(
-                      color: palette.ink,
-                      fontSize: 9.5,
-                    ),
+                    style: AppText.micro.copyWith(color: palette.inkSoft),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.value.copyWith(
-                      color: palette.inkSoft,
-                      fontSize: 11,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.weight(AppText.value, 500).copyWith(
+                        color: palette.ink,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ),
                 ],
@@ -525,17 +548,6 @@ class _Tool extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _ToolDivider extends StatelessWidget {
-  const _ToolDivider({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(width: 1, height: 34, color: color);
   }
 }
 
@@ -567,6 +579,8 @@ class _TemplateCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final corners = context.corners;
+    final tile = corners.within(corners.tile, 3);
     return Semantics(
       button: true,
       selected: selected,
@@ -575,36 +589,55 @@ class _TemplateCard extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: SizedBox(
-            width: 116,
+            width: 104,
             child: Column(
               children: [
-                Expanded(
-                  child: Center(
-                    child: FramePreview(
-                      photo: photo,
-                      blurPhoto: blurPhoto,
-                      caption: caption,
-                      template: template,
-                      alignment: alignment,
-                      paper: paper,
-                      aspect: aspect,
-                      shadow: false,
-                      cacheRaster: false,
+                SizedBox(
+                  height: 104,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    padding: const EdgeInsets.all(3),
+                    decoration: ShapeDecoration(
+                      shape: corners.shape(
+                        tile,
+                        BorderSide(
+                          color: selected ? palette.ink : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: palette.soft,
+                        shape: corners.shape(tile),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Center(
+                          child: FramePreview(
+                            photo: photo,
+                            blurPhoto: blurPhoto,
+                            caption: caption,
+                            template: template,
+                            alignment: alignment,
+                            paper: paper,
+                            aspect: aspect,
+                            shadow: false,
+                            cacheRaster: false,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
-                  height: 2,
-                  width: selected ? 34 : 0,
-                  color: palette.ink,
-                ),
-                const SizedBox(height: 7),
                 AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 220),
-                  style: AppText.label.copyWith(
+                  style: AppText.weight(
+                    AppText.micro,
+                    selected ? 700 : 500,
+                  ).copyWith(
                     color: selected ? palette.ink : palette.inkSoft,
                   ),
                   child: Text(template.name.toUpperCase()),
@@ -646,7 +679,7 @@ class _TemplateStrip extends StatefulWidget {
 }
 
 class _TemplateStripState extends State<_TemplateStrip> {
-  static const _card = 116.0;
+  static const _card = 104.0;
   static const _gap = 10.0;
   static const _step = _card + _gap;
 
@@ -726,10 +759,7 @@ class _TemplateStripState extends State<_TemplateStrip> {
             const Spacer(),
             Text(
               '${_index + 1} / ${frameTemplates.length}',
-              style: AppText.label.copyWith(
-                color: palette.inkSoft,
-                fontSize: 9,
-              ),
+              style: AppText.micro.copyWith(color: palette.inkSoft),
             ),
             const SizedBox(width: 10),
             _StripArrow(
@@ -745,11 +775,9 @@ class _TemplateStripState extends State<_TemplateStrip> {
             ),
           ],
         ),
-        const SizedBox(height: 9),
-        Container(height: 1, color: palette.hairline),
         const SizedBox(height: 10),
         SizedBox(
-          height: 186,
+          height: 126,
           child: ShaderMask(
             shaderCallback: (rect) => const LinearGradient(
               begin: Alignment.centerLeft,
@@ -806,28 +834,21 @@ class _StripArrow extends StatelessWidget {
     final enabled = onPressed != null;
     return Tooltip(
       message: tooltip,
-      child: Pressable(
-        child: GestureDetector(
-          onTap: onPressed,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: ShapeDecoration(
-              shape: context.corners.shape(
-                15,
-                BorderSide(
-                  color: enabled
-                      ? palette.hairline
-                      : palette.hairline.withValues(alpha: 0.4),
-                ),
-              ),
-            ),
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: tooltip,
+        child: Pressable(
+          child: GestureDetector(
+            onTap: onPressed,
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 180),
               opacity: enabled ? 1 : 0.3,
-              child: Icon(icon, size: 18, color: palette.ink),
+              child: SizedBox(
+                width: 30,
+                height: 30,
+                child: Icon(icon, size: 19, color: palette.ink),
+              ),
             ),
           ),
         ),
@@ -866,15 +887,11 @@ class _AlignmentOption extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOut,
-            height: 46,
+            height: 44,
             alignment: Alignment.center,
             decoration: ShapeDecoration(
-              color: selected ? palette.ink : Colors.transparent,
-              shape: StadiumBorder(
-                side: BorderSide(
-                  color: selected ? palette.ink : palette.hairline,
-                ),
-              ),
+              color: selected ? palette.ink : palette.soft,
+              shape: const StadiumBorder(),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,

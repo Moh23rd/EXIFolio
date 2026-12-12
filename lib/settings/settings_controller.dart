@@ -8,7 +8,7 @@ import '../theme/theme_style.dart';
 class SettingsController extends ChangeNotifier {
   SettingsController({
     ThemeMode mode = ThemeMode.system,
-    ThemeStyle style = ThemeStyle.paper,
+    ThemeStyle style = ThemeStyle.mono,
   }) : _themeMode = mode,
        _themeStyle = style;
 
@@ -33,8 +33,8 @@ class SettingsController extends ChangeNotifier {
         _ => ThemeMode.system,
       };
       final style = switch (prefs.getString(_styleKey)) {
-        'mono' => ThemeStyle.mono,
-        _ => ThemeStyle.paper,
+        'paper' => ThemeStyle.paper,
+        _ => ThemeStyle.mono,
       };
       if (mode != _themeMode || style != _themeStyle) {
         _themeMode = mode;

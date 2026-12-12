@@ -3,8 +3,10 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
+import '../frames/frame_composition.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
+import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
@@ -47,23 +49,35 @@ class AspectRatioScreen extends StatefulWidget {
   State<AspectRatioScreen> createState() => _AspectRatioScreenState();
 }
 
-class _AspectRatioScreenState extends State<AspectRatioScreen> {
-  static const _ratios = <(String, double?)>[
-    ('Auto', null),
-    ('1:1', 1),
-    ('4:5', 0.8),
-    ('3:2', 1.5),
-    ('9:16', 0.5625),
-  ];
+/// One shape: the ratio, a word for it, and the shape drawn to scale.
+class _Shape {
+  const _Shape(this.label, this.aspect, this.note);
 
+  final String label;
+  final double? aspect;
+  final String note;
+}
+
+const _shapes = <_Shape>[
+  _Shape('Auto', null, 'The template shape'),
+  _Shape('1:1', 1, 'Square'),
+  _Shape('4:5', 0.8, 'Portrait'),
+  _Shape('3:2', 1.5, 'Landscape'),
+  _Shape('9:16', 0.5625, 'Story'),
+];
+
+class _AspectRatioScreenState extends State<AspectRatioScreen> {
   double? _aspect;
 
-  String get _shapeLabel {
-    for (final (label, aspect) in _ratios) {
-      if (aspect == _aspect) return label;
-    }
-    return 'Custom';
-  }
+  double get _previewAspect =>
+      _aspect ??
+      FrameComposition.aspectFor(
+        template: widget.template,
+        caption: widget.caption,
+        photo: widget.photo,
+        alignment: widget.alignment,
+        paper: widget.paper,
+      );
 
   @override
   void initState() {
@@ -79,16 +93,19 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
         child: Column(
           children: [
             ScreenBar(
-              title: 'Aspect ratio',
-              trailing: TextAction(
+              eyebrow: 'Format',
+              title: 'Shape',
+              trailing: PrimaryButton(
                 label: 'Done',
                 onPressed: () =>
                     Navigator.of(context).pop(AspectRatioResult(_aspect)),
+                compact: true,
               ),
             ),
             Expanded(
               child: EditorWorkbench(
                 previewKey: const Key('aspect-preview'),
+                previewAspect: _previewAspect,
                 preview: AnimatedFramePreview(
                   photo: widget.photo,
                   blurPhoto: widget.blurPhoto,
@@ -107,34 +124,26 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                   paper: widget.paper,
                   aspect: _aspect,
                 ),
-                status: 'Shape · $_shapeLabel',
                 controls: PageScroll(
                   key: const Key('aspect-controls'),
-                  maxWidth: 560,
-                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 40),
+                  maxWidth: 620,
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
                   children: [
+                    for (final shape in _shapes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _ShapeRow(
+                          shape: shape,
+                          selected: _aspect == shape.aspect,
+                          onTap: () => setState(() => _aspect = shape.aspect),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
                     Text(
-                      'FRAME SHAPE',
-                      style: AppText.label.copyWith(color: palette.inkSoft),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final (label, aspect) in _ratios)
-                          _RatioChip(
-                            label: label,
-                            selected: _aspect == aspect,
-                            onTap: () => setState(() => _aspect = aspect),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'The whole photo stays visible. The frame grows around it, '
-                      'and the extra space uses the paper colour or the blur.',
-                      style: AppText.body.copyWith(color: palette.inkSoft),
+                      'The frame grows around the photo, so no part of it is '
+                      'lost. The extra space takes the paper colour or the '
+                      'blur.',
+                      style: AppText.note.copyWith(color: palette.inkSoft),
                     ),
                   ],
                 ),
@@ -147,49 +156,111 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
   }
 }
 
-class _RatioChip extends StatelessWidget {
-  const _RatioChip({
-    required this.label,
+/// One full-width shape choice: a small drawing of the ratio, its name and a
+/// note. The whole row is the button.
+class _ShapeRow extends StatelessWidget {
+  const _ShapeRow({
+    required this.shape,
     required this.selected,
     required this.onTap,
   });
 
-  final String label;
+  final _Shape shape;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final corners = context.corners;
+    final foreground = selected ? palette.paper : palette.ink;
+    final secondary = selected
+        ? palette.paper.withValues(alpha: 0.72)
+        : palette.inkSoft;
     return Semantics(
       button: true,
       selected: selected,
-      label: '$label shape',
+      label: '${shape.label} shape',
       child: Pressable(
         child: GestureDetector(
           onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+            height: 54,
+            padding: const EdgeInsets.fromLTRB(16, 0, 14, 0),
             decoration: ShapeDecoration(
-              color: selected ? palette.ink : Colors.transparent,
-              shape: StadiumBorder(
-                side: BorderSide(
-                  color: selected ? palette.ink : palette.hairline,
-                ),
-              ),
+              color: selected ? palette.ink : palette.soft,
+              shape: corners.shape(corners.tile),
             ),
-            child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 180),
-              style: AppText.button.copyWith(
-                color: selected ? palette.paper : palette.ink,
-                fontSize: 11,
-              ),
-              child: Text(label.toUpperCase()),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  child: Center(
+                    child: _ShapeGlyph(aspect: shape.aspect, color: foreground),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                SizedBox(
+                  width: 46,
+                  child: Text(
+                    shape.label,
+                    maxLines: 1,
+                    style: AppText.weight(AppText.value, 500).copyWith(
+                      color: foreground,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    shape.note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.note.copyWith(
+                      color: secondary,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Icon(Icons.check, size: 18, color: palette.paper),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A rectangle drawn at the chosen ratio inside a 20-unit square. Auto keeps
+/// the template shape, so it gets the shape icon instead.
+class _ShapeGlyph extends StatelessWidget {
+  const _ShapeGlyph({required this.aspect, required this.color});
+
+  final double? aspect;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = aspect;
+    if (ratio == null) {
+      return Icon(Icons.aspect_ratio, size: 17, color: color);
+    }
+    const box = 20.0;
+    final wide = ratio >= 1;
+    final width = wide ? box : box * ratio;
+    final height = wide ? box / ratio : box;
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(color: color, width: 1.5),
       ),
     );
   }

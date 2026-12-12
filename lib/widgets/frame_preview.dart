@@ -96,14 +96,14 @@ class _FramePreviewState extends State<FramePreview> {
             ? [
                 BoxShadow(
                   color: palette.shadow.withValues(
-                    alpha: palette.isDark ? 0.55 : 0.14,
+                    alpha: palette.isDark ? 0.5 : 0.12,
                   ),
-                  blurRadius: 32,
-                  offset: const Offset(0, 12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
                 ),
                 BoxShadow(
                   color: palette.shadow.withValues(
-                    alpha: palette.isDark ? 0.35 : 0.05,
+                    alpha: palette.isDark ? 0.3 : 0.04,
                   ),
                   blurRadius: 2,
                   offset: const Offset(0, 1),

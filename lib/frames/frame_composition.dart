@@ -48,6 +48,30 @@ class FrameComposition {
 
   final double referenceWidth;
 
+  /// The width / height of the frame these values paint, without keeping the
+  /// composition. The editor uses it to give the preview exactly the space the
+  /// art needs, so no blank band sits under the frame.
+  static double aspectFor({
+    required FrameTemplate template,
+    required FrameCaption caption,
+    required ui.Image photo,
+    CaptionAlignment? alignment,
+    FramePaper? paper,
+    double? aspect,
+  }) {
+    final probe = FrameComposition(
+      template: template,
+      caption: caption,
+      photo: photo,
+      alignment: alignment,
+      paper: paper,
+      aspect: aspect,
+    );
+    final value = probe.size.width / probe.size.height;
+    probe.dispose();
+    return value;
+  }
+
   late final ui.Size size;
   late final ui.Rect photoRect;
 

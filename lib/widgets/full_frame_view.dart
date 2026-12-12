@@ -62,7 +62,7 @@ class FullFrameScreen extends StatelessWidget {
                   maxScale: 6,
                   boundaryMargin: const EdgeInsets.all(72),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 58, 16, 46),
+                    padding: const EdgeInsets.fromLTRB(12, 52, 12, 40),
                     child: Center(
                       child: FramePreview(
                         photo: photo,
@@ -92,20 +92,16 @@ class FullFrameScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const Positioned(
+              Positioned(
                 left: 0,
                 right: 0,
-                bottom: 12,
+                bottom: 10,
                 child: IgnorePointer(
                   child: Text(
                     'PINCH TO ZOOM',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Color(0x99F7F2E8),
-                      fontFamily: AppFonts.ui,
-                      fontSize: 9,
-                      letterSpacing: 1.8,
-                      fontWeight: FontWeight.w500,
+                    style: AppText.micro.copyWith(
+                      color: const Color(0x99F7F2E8),
                     ),
                   ),
                 ),

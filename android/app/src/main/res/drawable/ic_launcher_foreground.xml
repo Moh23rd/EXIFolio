@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The Frames mark, built in layers: an ink medallion, a paper disc, a photo with
-  a sun and two hills, and two caption bars. All of it stays outside the mask
-  crop, so the circle reads the same on every launcher.
+  The Frames mark: a white paper print on the black background. A large photo
+  window and one caption dash carry the product. The print is 48 x 62 dp in the
+  108 dp canvas, so it sits inside the 66 dp safe zone of every launcher mask.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -10,30 +10,12 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#1D1F1B"
-        android:pathData="M23,54a31,31 0 1,0 62,0a31,31 0 1,0 -62,0z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M35,23h38a5,5 0 0 1 5,5v52a5,5 0 0 1 -5,5h-38a5,5 0 0 1 -5,-5v-52a5,5 0 0 1 5,-5z" />
     <path
-        android:fillColor="#F7F2E7"
-        android:pathData="M27,54a27,27 0 1,0 54,0a27,27 0 1,0 -54,0z" />
+        android:fillColor="#000000"
+        android:pathData="M37,28h34a2,2 0 0 1 2,2v30a2,2 0 0 1 -2,2h-34a2,2 0 0 1 -2,-2v-30a2,2 0 0 1 2,-2z" />
     <path
-        android:fillColor="#5E6D57"
-        android:pathData="M36,36h36v24h-36z" />
-    <path
-        android:fillColor="#D08A57"
-        android:pathData="M56,45a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
-    <path
-        android:fillColor="#7F8E72"
-        android:pathData="M36,60L36,52C42,47 48,49 53,45C58,42 64,47 72,44L72,60Z" />
-    <path
-        android:fillColor="#3F4E3F"
-        android:pathData="M36,60L36,56C42,53 47,57 53,54C59,51 65,56 72,53L72,60Z" />
-    <path
-        android:fillColor="#1D1F1B"
-        android:pathData="M36,66h20v2h-20z" />
-    <path
-        android:fillColor="#8B8375"
-        android:pathData="M36,71h12v1.6h-12z" />
-    <path
-        android:fillColor="#D08A57"
-        android:pathData="M63,71.5a2,2 0 1,0 4,0a2,2 0 1,0 -4,0z" />
+        android:fillColor="#000000"
+        android:pathData="M38.75,69h16.5a1.75,1.75 0 0 1 0,3.5h-16.5a1.75,1.75 0 0 1 0,-3.5z" />
 </vector>

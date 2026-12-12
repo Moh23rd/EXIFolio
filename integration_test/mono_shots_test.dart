@@ -144,10 +144,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await _waitFor(
       tester,
-      find.byTooltip('Open full preview'),
-      'the full preview button',
+      find.byKey(const Key('editor-preview')),
+      'the editor preview',
     );
-    await tester.tap(find.byTooltip('Open full preview'));
+    await tester.tap(find.byKey(const Key('editor-preview')));
     await tester.pump(const Duration(milliseconds: 600));
     await _waitFor(tester, find.byTooltip('Close preview'), 'the full preview');
     await tester.pump(const Duration(milliseconds: 500));

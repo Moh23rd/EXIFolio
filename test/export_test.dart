@@ -427,11 +427,7 @@ void main() {
     await tester.runAsync(() async {
       final path = await _writePhoto(ImageFormat.png);
       const exporter = FrameExporter(maxLongEdge: 1200);
-      const templates = [
-        phoneTemplate,
-        hazeTemplate,
-        journalTemplate,
-      ];
+      const templates = [phoneTemplate, hazeTemplate, journalTemplate];
 
       for (final template in templates) {
         final result = await exporter.export(

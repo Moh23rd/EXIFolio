@@ -11,9 +11,8 @@ class PlaceLookup {
 
   Future<String?> resolve(double latitude, double longitude) async {
     try {
-      final marks = await Geocoding(
-        locale: const Locale('en'),
-      ).placemarkFromCoordinates(latitude, longitude);
+      final marks = await Geocoding(locale: const Locale('en'))
+          .placemarkFromCoordinates(latitude, longitude);
       if (marks.isEmpty) return null;
       final place = marks.first;
       final city = _first([

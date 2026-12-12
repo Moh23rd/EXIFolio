@@ -58,16 +58,13 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
   double get _target {
     final aspect = widget.aspect;
     if (aspect != null) return aspect;
-    final probe = FrameComposition(
+    return FrameComposition.aspectFor(
       template: widget.template,
       caption: widget.caption,
       photo: widget.photo,
       alignment: widget.alignment,
       paper: widget.paper,
     );
-    final value = probe.size.width / probe.size.height;
-    probe.dispose();
-    return value;
   }
 
   @override

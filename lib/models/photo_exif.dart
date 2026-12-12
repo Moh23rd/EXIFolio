@@ -89,7 +89,7 @@ class PhotoExif {
     return date == null ? null : formatExifDate(date);
   }
 
-  /// `December 12`. Used by the Collage and One Day templates.
+  /// `December 12`. Used by the One Day template.
   String? get monthDay {
     final date = dateTaken;
     return date == null ? null : '${_months[date.month - 1]} ${date.day}';

@@ -14,8 +14,8 @@ abstract final class AppInfo {
       'no ad and no analytics.';
 
   static const credits =
-      'Inter by Rasmus Andersson, under the SIL Open Font License. The frame '
-      'templates use Instrument Serif and Instrument Sans by Rodrigo '
+      'Plus Jakarta Sans by Tokotype, under the SIL Open Font License. The '
+      'frame templates use Instrument Serif and Instrument Sans by Rodrigo '
       'Fuenzalida, also under the SIL Open Font License.';
 
   static const stack = 'Flutter 3.50 · Dart 3.14 · Android 7.0 and newer';

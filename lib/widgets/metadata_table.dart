@@ -4,7 +4,8 @@ import '../models/photo_exif.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 
-/// The parsed EXIF fields, set as a quiet label and value list.
+/// The parsed EXIF fields, set as a quiet label and value list. Space does the
+/// work; there are no rules between the rows.
 class MetadataTable extends StatelessWidget {
   const MetadataTable({super.key, required this.exif});
 
@@ -16,27 +17,25 @@ class MetadataTable extends StatelessWidget {
     final fields = exif.fields;
     return Column(
       children: [
-        for (var index = 0; index < fields.length; index++) ...[
-          if (index > 0)
-            Divider(height: 1, thickness: 1, color: palette.hairline),
+        for (final field in fields)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: 116,
+                  width: 96,
                   child: Text(
-                    fields[index].label.toUpperCase(),
-                    style: AppText.label.copyWith(color: palette.inkSoft),
+                    field.label.toUpperCase(),
+                    style: AppText.micro.copyWith(color: palette.inkSoft),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    fields[index].value ?? '—',
+                    field.value ?? '—',
                     style: AppText.value.copyWith(
-                      color: fields[index].value == null
+                      color: field.value == null
                           ? palette.inkSoft
                           : palette.ink,
                     ),
@@ -45,13 +44,14 @@ class MetadataTable extends StatelessWidget {
               ],
             ),
           ),
-        ],
       ],
     );
   }
 }
 
-/// A section title with a hairline, used above the template and metadata blocks.
+/// A section title, used above the template and metadata blocks. The trailing
+/// note sits on the right edge of the column. No rule: the space below the
+/// title separates the block.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({super.key, required this.label, this.trailing});
 
@@ -61,36 +61,29 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                label.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.label.copyWith(color: palette.inkSoft),
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.label.copyWith(color: palette.ink),
             ),
-            if (trailing != null) ...[
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  trailing!.toUpperCase(),
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.label.copyWith(color: palette.inkSoft),
-                ),
-              ),
-            ],
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 12),
+            Text(
+              trailing!.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.micro.copyWith(color: palette.inkSoft),
+            ),
           ],
-        ),
-        const SizedBox(height: 9),
-        Container(height: 1, color: palette.hairline),
-      ],
+        ],
+      ),
     );
   }
 }

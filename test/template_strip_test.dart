@@ -35,7 +35,7 @@ class _Preloaded extends PhotoSessionLoader {
 /// The template name in the top bar.
 Finder _title(String name) => find.descendant(
   of: find.byType(ScreenBar),
-  matching: find.text(name.toUpperCase()),
+  matching: find.text(name),
 );
 
 /// Says if the strip marks a template card as the chosen one.

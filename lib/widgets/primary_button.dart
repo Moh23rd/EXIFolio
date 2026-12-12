@@ -13,6 +13,7 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.busy = false,
     this.busyLabel,
+    this.compact = false,
   });
 
   final String label;
@@ -20,11 +21,15 @@ class PrimaryButton extends StatelessWidget {
   final bool busy;
   final String? busyLabel;
 
+  /// A short form for a top bar. The full form is the page action.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     const shape = StadiumBorder();
     final enabled = onPressed != null && !busy;
+    final height = compact ? 40.0 : 56.0;
     return Semantics(
       button: true,
       label: label,
@@ -33,25 +38,27 @@ class PrimaryButton extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           decoration: ShapeDecoration(shape: shape),
           child: Material(
-            color: enabled ? palette.ink : palette.ink.withValues(alpha: 0.55),
+            color: enabled ? palette.ink : palette.ink.withValues(alpha: 0.45),
             shape: shape,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: enabled ? onPressed : null,
               customBorder: shape,
               child: Container(
-                height: 58,
+                height: height,
+                padding: EdgeInsets.symmetric(horizontal: compact ? 18 : 24),
                 alignment: Alignment.center,
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: busy
                       ? Row(
                           key: const ValueKey('busy'),
+                          mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             SizedBox(
-                              width: 14,
-                              height: 14,
+                              width: 13,
+                              height: 13,
                               child: CircularProgressIndicator(
                                 strokeWidth: 1.4,
                                 valueColor: AlwaysStoppedAnimation(
@@ -59,11 +66,12 @@ class PrimaryButton extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Text(
                               (busyLabel ?? label).toUpperCase(),
                               style: AppText.button.copyWith(
                                 color: palette.paper,
+                                fontSize: compact ? 10 : 10.5,
                               ),
                             ),
                           ],
@@ -71,7 +79,10 @@ class PrimaryButton extends StatelessWidget {
                       : Text(
                           label.toUpperCase(),
                           key: const ValueKey('label'),
-                          style: AppText.button.copyWith(color: palette.paper),
+                          style: AppText.button.copyWith(
+                            color: palette.paper,
+                            fontSize: compact ? 10 : 10.5,
+                          ),
                         ),
                 ),
               ),
@@ -83,7 +94,7 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// A quiet text action, for example `Export` in the editor bar.
+/// A quiet text action, for example a link at the foot of a panel.
 class TextAction extends StatelessWidget {
   const TextAction({
     super.key,
@@ -105,10 +116,11 @@ class TextAction extends StatelessWidget {
         onPressed: busy ? null : onPressed,
         style: TextButton.styleFrom(
           foregroundColor: palette.ink,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          backgroundColor: palette.soft,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           minimumSize: const Size(0, 40),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: corners.shape(corners.inside(10)),
+          shape: corners.shape(corners.tile),
         ),
         child: busy
             ? const SizedBox(
@@ -162,17 +174,14 @@ class IconAction extends StatelessWidget {
           child: GestureDetector(
             onTap: onPressed,
             child: Container(
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
               alignment: Alignment.center,
               decoration: ShapeDecoration(
-                shape: corners.shape(
-                  corners.inside(10),
-                  BorderSide(color: palette.hairline),
-                ),
-                color: Colors.transparent,
+                shape: corners.shape(13),
+                color: palette.soft,
               ),
-              child: Icon(icon, size: 20, color: palette.ink),
+              child: Icon(icon, size: 19, color: palette.ink),
             ),
           ),
         ),

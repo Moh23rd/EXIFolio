@@ -8,7 +8,7 @@ class PageScroll extends StatelessWidget {
   const PageScroll({
     super.key,
     required this.children,
-    this.padding = const EdgeInsets.fromLTRB(24, 22, 24, 40),
+    this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 40),
     this.maxWidth = 680,
   });
 

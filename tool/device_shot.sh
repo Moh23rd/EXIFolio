@@ -42,3 +42,12 @@ if ! wait "$drive_pid"; then
   cat "$DRIVE_LOG"
   exit 1
 fi
+
+# The app stays installed, so one more shot shows the launcher icon at real
+# size. It is a bonus: a launcher that does not open must not fail the step.
+adb -s "$DEVICE" shell input keyevent KEYCODE_HOME || true
+sleep 2
+adb -s "$DEVICE" shell input swipe 540 1900 540 500 300 || true
+sleep 3
+adb -s "$DEVICE" exec-out screencap -p >preview/device/mono-launcher.png || true
+ls -l preview/device/mono-launcher.png || true
