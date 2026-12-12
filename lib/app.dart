@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/home_screen.dart';
@@ -55,6 +56,27 @@ class _ExifFrameAppState extends State<ExifFrameApp> {
               screenRadius: _screenRadius,
             ),
             themeMode: _settings.themeMode,
+            // The system bars are clear, so the page runs to the screen edge.
+            // Their icons follow the brightness of the page under them.
+            builder: (context, child) {
+              final dark = Theme.of(context).brightness == Brightness.dark;
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiOverlayStyle(
+                  statusBarColor: Colors.transparent,
+                  statusBarIconBrightness:
+                      dark ? Brightness.light : Brightness.dark,
+                  statusBarBrightness:
+                      dark ? Brightness.dark : Brightness.light,
+                  systemNavigationBarColor: Colors.transparent,
+                  systemNavigationBarDividerColor: Colors.transparent,
+                  systemNavigationBarIconBrightness:
+                      dark ? Brightness.light : Brightness.dark,
+                  systemNavigationBarContrastEnforced: false,
+                  systemStatusBarContrastEnforced: false,
+                ),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             // A theme swap is instant: the paper corner and the squircle cannot
             // blend without a jump, because they are different shapes.
             themeAnimationDuration: Duration.zero,
