@@ -1,6 +1,7 @@
 # Captures the Mono screens on a Pixel 6 emulator (API 35) with flutter drive.
 # The screenshots land in the mono-screens artifact.
 # The last shot is a real device screen, so it shows the status bar icons.
+# The launcher icon is drawn first, so the shot at the end shows the real one.
 
 name: Mono screenshots
 
@@ -10,6 +11,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/mono-shots.yml'
+      - 'integration_test/mono_shots_test.dart'
+      - 'tool/device_shot.sh'
 
 permissions:
   contents: read
