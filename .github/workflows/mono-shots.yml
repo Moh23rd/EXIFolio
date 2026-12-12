@@ -70,12 +70,21 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: |
-            flutter drive --driver=test_driver/mono_shots_driver.dart --target=integration_test/mono_shots_test.dart -d emulator-5554 --keep-app-running
+            adb logcat -c || true
+            flutter drive --driver=test_driver/mono_shots_driver.dart --target=integration_test/mono_shots_test.dart -d emulator-5554 &
+            DRIVE=$!
+            # Wait for the app to reach the full preview. A Flutter screenshot
+            # has no system UI, so this one is the real screen with the bars.
+            for i in $(seq 1 180); do
+              if adb logcat -d | grep -q MONO_FULLVIEW_READY; then
+                break
+              fi
+              sleep 2
+            done
             sleep 2
-            # A Flutter screenshot has no system UI. This one is the real screen,
-            # so the status bar and its icons are visible.
             adb exec-out screencap -p > preview/device/mono-fullview-status.png
             ls -l preview/device/
+            wait "$DRIVE"
 
       - name: Upload the screenshots
         if: always()
