@@ -38,6 +38,9 @@ jobs:
       - name: Install packages
         run: flutter pub get
 
+      - name: Draw the launcher icon
+        run: dart run tool/make_icon.dart
+
       - name: Make a 12 MP photo
         run: |
           dart run tool/make_test_photo.dart build/photo12mp.jpg
