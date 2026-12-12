@@ -903,9 +903,19 @@ class _EditorScreenState extends State<EditorScreen> {
       ),
     };
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 140),
-      switchInCurve: Curves.easeOut,
-      switchOutCurve: Curves.easeIn,
+      duration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final slide = Tween<Offset>(
+          begin: const Offset(0, 0.035),
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: slide, child: child),
+        );
+      },
       child: KeyedSubtree(key: ValueKey(_tab), child: panel),
     );
   }

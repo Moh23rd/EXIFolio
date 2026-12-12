@@ -148,6 +148,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
           aspect: _from + (_to - _from) * t,
           look: widget.look,
           shadow: widget.shadow,
+          cacheRaster: !_controller.isAnimating,
           onSlotTap: widget.onSlotTap,
         );
       },
