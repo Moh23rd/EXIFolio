@@ -24,6 +24,33 @@ enum FrameOrnament {
   ruleAboveCaption,
 }
 
+/// How the caption block is set.
+///
+/// The museum presets use their own settings: a small, exact label in the
+/// bottom mat, with the fonts and the line order of the design.
+enum CaptionStyle {
+  /// The headline, the settings and the date, in the template's own order.
+  classic,
+
+  /// A centred title over one centred settings line.
+  mat,
+
+  /// Three left-aligned lines: camera and focal, exposure, date or place.
+  placard,
+
+  /// A split row: camera and lens left, exposure right.
+  monograph,
+
+  /// One centred line: the camera in bold, the exposure in regular.
+  loupe,
+
+  /// One tabular row with pipes between the items.
+  strip,
+
+  /// A split row over a blurred photo: camera left, exposure right.
+  glass,
+}
+
 /// The layout family of a template.
 enum FrameLayout {
   /// One photo and an optional caption.
@@ -78,7 +105,28 @@ class FrameTemplate {
     this.blurAccent,
     this.photoBorder,
     this.photoBorderWidth = 0.0024,
+    this.photoBorderOffset = 0,
+    this.photoBorderInside = false,
     this.headerTitle,
+    this.captionStyle = CaptionStyle.classic,
+    this.marginTop,
+    this.marginLeft,
+    this.marginRight,
+    this.marginBottom,
+    this.headlineFont = 'InstrumentSerif',
+    this.detailFont = 'InstrumentSans',
+    this.headlineWeight = 400,
+    this.detailWeight = 500,
+    this.headlineTracking = 0,
+    this.headlineUppercase = false,
+    this.detailUppercase = false,
+    this.bevel,
+    this.bevelOffset = 0.0028,
+    this.bevelWidth = 0.0009,
+    this.stripRule,
+    this.stripRuleWidth = 0.00046,
+    this.tint,
+    this.tintOpacity = 0,
   });
 
   final String id;
@@ -179,8 +227,68 @@ class FrameTemplate {
   /// Width of [photoBorder], as a fraction of the frame width.
   final double photoBorderWidth;
 
+  /// Space between the photo edge and [photoBorder], as a fraction of the
+  /// frame width. A mounted print uses this to float the hairline off the
+  /// photo.
+  final double photoBorderOffset;
+
+  /// Draws [photoBorder] just inside the photo edge instead of outside it.
+  final bool photoBorderInside;
+
   /// Fixed title in the journal header, for example `One Day, One Frame`.
   final String? headerTitle;
+
+  /// How the caption block is set. The museum presets use their own styles.
+  final CaptionStyle captionStyle;
+
+  /// Page margins of the museum presets, as fractions of the frame width. A
+  /// null falls back to [pageMargin].
+  final double? marginTop;
+  final double? marginLeft;
+  final double? marginRight;
+  final double? marginBottom;
+
+  /// Font of the primary caption line.
+  final String headlineFont;
+
+  /// Font of the secondary caption lines.
+  final String detailFont;
+
+  /// Weight of the primary caption line, from 100 to 900.
+  final double headlineWeight;
+
+  /// Weight of the secondary caption lines, from 100 to 900.
+  final double detailWeight;
+
+  /// Letter spacing of the primary line, in ems.
+  final double headlineTracking;
+
+  /// Sets the primary line in capitals.
+  final bool headlineUppercase;
+
+  /// Sets the secondary lines in capitals.
+  final bool detailUppercase;
+
+  /// A hairline just outside the photo, as on a cut mat.
+  final Color? bevel;
+
+  /// Space between the photo edge and [bevel], as a fraction of the width.
+  final double bevelOffset;
+
+  /// Width of [bevel], as a fraction of the frame width.
+  final double bevelWidth;
+
+  /// A rule between the photo and the bottom strip.
+  final Color? stripRule;
+
+  /// Width of [stripRule], as a fraction of the frame width.
+  final double stripRuleWidth;
+
+  /// A colour laid over the blurred paper, so light ink stays readable.
+  final Color? tint;
+
+  /// Opacity of [tint], from 0 to 1.
+  final double tintOpacity;
 
   /// How many photos the template shows: four for a quad, one otherwise.
   int get slotCount => layout == FrameLayout.quad ? 4 : 1;
@@ -188,5 +296,7 @@ class FrameTemplate {
   /// True when the caption position buttons change this template. The split,
   /// journal and quad layouts set their own caption positions.
   bool get usesCaptionAlignment =>
-      layout == FrameLayout.standard && !splitCaption;
+      layout == FrameLayout.standard &&
+      !splitCaption &&
+      captionStyle == CaptionStyle.classic;
 }

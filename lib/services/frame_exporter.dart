@@ -40,17 +40,21 @@ class ExportResult {
 
 /// Renders a frame at full size and returns the image bytes.
 ///
-/// The photo keeps its own resolution up to [maxLongEdge]; the frame is vector
-/// text and shapes, so the output stays sharp. The file is written in the same
-/// format as the photo: JPEG stays JPEG, PNG stays PNG, WebP stays WebP, GIF
-/// stays GIF and HEIC stays HEIC when the phone can write one.
+/// The photo keeps its own resolution: the frame is drawn at one output pixel
+/// per photo pixel, so no detail is lost and nothing is resampled. The frame
+/// is vector text and shapes, so the output stays sharp. The file is written
+/// in the same format as the photo: JPEG stays JPEG, PNG stays PNG, WebP stays
+/// WebP, GIF stays GIF and HEIC stays HEIC when the phone can write one.
 class FrameExporter {
-  const FrameExporter({this.maxLongEdge = 2400, this.jpegQuality = 92});
+  const FrameExporter({this.maxLongEdge, this.jpegQuality = 100});
 
-  /// The long edge of a saved frame. 2400 px keeps a 4:5 frame at 1920 × 2400,
-  /// which is sharp for sharing and print, and holds the peak memory of a low
-  /// end phone far below the old 3600 px render.
-  final int maxLongEdge;
+  /// An optional cap on the long edge of a saved frame. It is off by default,
+  /// so the photo keeps every pixel it has. A caller can pass a value to keep
+  /// the peak memory of a very large photo in check.
+  final int? maxLongEdge;
+
+  /// The JPEG and HEIC quality. 100 keeps the photo as close to the source as
+  /// the format allows.
   final int jpegQuality;
 
   Future<ExportResult> export({
@@ -66,7 +70,10 @@ class FrameExporter {
     // Read the format from the header and decode from the file. The source
     // file is never loaded into the Dart heap.
     final format = await ImageFormat.fromFile(photoPath);
-    final photo = await decodeImageFile(photoPath, maxLongEdge: maxLongEdge);
+    ui.Image? photo = await decodeImageFile(
+      photoPath,
+      maxLongEdge: maxLongEdge,
+    );
 
     final paperValue = paper ?? template.defaultPaper;
     final usesBlur = paperValue?.blur ?? false;
@@ -111,8 +118,9 @@ class FrameExporter {
         composition.size.width,
         composition.size.height,
       );
-      if (longEdge * scale > maxLongEdge) {
-        scale = maxLongEdge / longEdge;
+      final cap = maxLongEdge;
+      if (cap != null && longEdge * scale > cap) {
+        scale = cap / longEdge;
       }
       if (!scale.isFinite || scale <= 0) scale = 1;
 
@@ -131,6 +139,22 @@ class FrameExporter {
       composition.paint(canvas);
       picture = recorder.endRecording();
       rendered = await picture.toImage(width, height);
+
+      // The frame is now a raster. Release the photo, the text and the other
+      // photos before the encoder needs its own memory: a full-size frame is
+      // large, and a low-RAM phone should not hold the same pixels twice.
+      picture.dispose();
+      picture = null;
+      composition.dispose();
+      composition = null;
+      photo.dispose();
+      photo = null;
+      backdrop?.dispose();
+      backdrop = null;
+      for (final extra in extras) {
+        extra.dispose();
+      }
+      extras.clear();
 
       final data = await rendered.toByteData(
         format: ui.ImageByteFormat.rawRgba,
@@ -199,7 +223,7 @@ class FrameExporter {
       for (final extra in extras) {
         extra.dispose();
       }
-      photo.dispose();
+      photo?.dispose();
     }
   }
 
@@ -235,13 +259,17 @@ class FrameExporter {
 
   Uint8List _encodeRaster(img.Image raster, ImageFormat format) {
     return switch (format) {
-      ImageFormat.png => img.encodePng(raster, level: 6),
+      ImageFormat.png => img.encodePng(raster, level: 6), // Lossless.
+      // 4:4:4 keeps every colour sample: no chroma subsampling, no soft red
+      // edges. Quality 100 leaves the photo as close to the source as JPEG can
+      // hold.
       ImageFormat.jpeg => img.encodeJpg(
         raster,
         quality: jpegQuality,
-        chroma: img.JpegChroma.yuv420,
+        chroma: img.JpegChroma.yuv444,
       ),
-      ImageFormat.webp => img.encodeWebP(raster, lossless: false, quality: 90),
+      // Lossless keeps every pixel exactly as it was drawn.
+      ImageFormat.webp => img.encodeWebP(raster, lossless: true),
       ImageFormat.gif => img.encodeGif(raster, singleFrame: true),
       ImageFormat.heic => throw StateError(
         'HEIC needs the phone encoder; it is handled before this call.',

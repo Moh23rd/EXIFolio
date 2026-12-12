@@ -140,8 +140,9 @@ void main() {
         composition.size.width,
         composition.size.height,
       );
-      if (longEdge * scale > exporter.maxLongEdge) {
-        scale = exporter.maxLongEdge / longEdge;
+      final cap = exporter.maxLongEdge;
+      if (cap != null && longEdge * scale > cap) {
+        scale = cap / longEdge;
       }
       final width = (composition.size.width * scale).round();
       final height = (composition.size.height * scale).round();
@@ -317,8 +318,9 @@ void main() {
           composition.size.width,
           composition.size.height,
         );
-        if (longEdge * scale > exporter.maxLongEdge) {
-          scale = exporter.maxLongEdge / longEdge;
+        final cap = exporter.maxLongEdge;
+        if (cap != null && longEdge * scale > cap) {
+          scale = cap / longEdge;
         }
 
         expect(

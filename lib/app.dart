@@ -61,6 +61,9 @@ class _ExifFrameAppState extends State<ExifFrameApp> {
                 screenRadius: _screenRadius,
               ),
               themeMode: _settings.themeMode,
+              // The app has one style, so a theme change is a clean swap, not
+              // a slow blend of two palettes.
+              themeAnimationDuration: Duration.zero,
               // The system bars are clear, so the page runs to the screen edge.
               // Their icons follow the brightness of the page under them.
               builder: (context, child) {

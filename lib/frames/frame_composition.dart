@@ -209,6 +209,10 @@ class FrameComposition {
       CaptionPlacement.overlayBottom;
 
   void _layout() {
+    if (template.captionStyle != CaptionStyle.classic) {
+      _layoutMuseum();
+      return;
+    }
     switch (template.layout) {
       case FrameLayout.quad:
         _layoutQuad();
@@ -392,6 +396,446 @@ class FrameComposition {
     }
 
     _fitToFrame(naturalSize);
+  }
+
+  /// The museum presets: a wide mat and a small, exact label.
+  ///
+  /// The photo sits at the top of the page, inside the four margins, and the
+  /// label is set in the bottom mat. The label is small on purpose: it names
+  /// the photo, it does not compete with it.
+  void _layoutMuseum() {
+    final width = referenceWidth;
+    final left = width * (template.marginLeft ?? template.pageMargin);
+    final right = width * (template.marginRight ?? template.pageMargin);
+    final top = width * (template.marginTop ?? template.pageMargin);
+    final bottom = width * (template.marginBottom ?? template.pageMargin);
+    final photoWidth = math.max(1.0, width - left - right);
+    final photoHeight = photoWidth / _photoAspect;
+
+    matRect = ui.Rect.fromLTWH(left, top, photoWidth, photoHeight);
+    photoRect = matRect;
+
+    final matTop = photoRect.bottom;
+    final textWidth = photoWidth;
+    final parts = _museumParts();
+
+    switch (template.captionStyle) {
+      case CaptionStyle.mat:
+        _museumMat(width, left, textWidth, matTop, bottom, parts);
+      case CaptionStyle.placard:
+        _museumPlacard(width, left, textWidth, matTop, parts);
+      case CaptionStyle.monograph:
+        _museumMonograph(width, left, textWidth, matTop, parts);
+      case CaptionStyle.loupe:
+        _museumLoupe(width, left, textWidth, matTop, bottom, parts);
+      case CaptionStyle.strip:
+        _museumStrip(width, left, textWidth, matTop, parts);
+      case CaptionStyle.glass:
+        _museumGlass(width, left, textWidth, matTop, parts);
+      case CaptionStyle.classic:
+        break;
+    }
+
+    _fitToFrame(ui.Size(width, matTop + bottom));
+  }
+
+  /// The caption items of the museum presets: the camera and focal length, the
+  /// exposure, and a date or a place.
+  ({String camera, String exposure, String date, String all, List<String> items})
+  _museumParts() {
+    final details = caption.details.trim();
+    final items = details.isEmpty
+        ? const <String>[]
+        : details
+              .split(' · ')
+              .map((part) => part.trim())
+              .where((part) => part.isNotEmpty)
+              .toList();
+    final camera = items.isEmpty ? '' : items.first;
+    final focal = items.length > 1 ? items[1] : '';
+    final exposure = items.length > 2 ? items.sublist(2).join(' · ') : '';
+    final cameraLine = [camera, focal]
+        .where((part) => part.isNotEmpty)
+        .join(' · ');
+    final date = (caption.dateLine ?? '').trim().isNotEmpty
+        ? caption.dateLine!.trim()
+        : [caption.year, caption.monthDay]
+              .whereType<String>()
+              .where((part) => part.trim().isNotEmpty)
+              .join(' ');
+    final place = (caption.headline ?? '').trim();
+    return (
+      camera: cameraLine,
+      exposure: exposure,
+      date: date.isNotEmpty ? date : place,
+      all: details,
+      items: items,
+    );
+  }
+
+  /// A caption style of the museum presets. Every style uses tabular figures,
+  /// so the numbers line up down the frame.
+  TextStyle _museumStyle(
+    double width,
+    Color color, {
+    required String family,
+    required double size,
+    required double weight,
+    double tracking = 0,
+  }) {
+    final fontSize = width * size;
+    return TextStyle(
+      fontFamily: family,
+      fontSize: fontSize,
+      letterSpacing: fontSize * tracking,
+      height: 1.4,
+      color: color,
+      fontWeight: _fontWeight(weight),
+      fontVariations: [ui.FontVariation('wght', weight)],
+      fontFeatures: const [ui.FontFeature.tabularFigures()],
+    );
+  }
+
+  static FontWeight _fontWeight(double weight) =>
+      FontWeight.values[((weight / 100).round() - 1).clamp(0, 8)];
+
+  /// One line of mixed styles, for the presets that set the camera and the
+  /// exposure in two fonts.
+  TextPainter _museumRich(
+    List<TextSpan> spans,
+    double maxWidth, {
+    ui.TextAlign align = ui.TextAlign.left,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(children: spans),
+      textAlign: align,
+      textDirection: ui.TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '…',
+    );
+    painter.layout(maxWidth: maxWidth);
+    return painter;
+  }
+
+  static double _baselineOf(TextPainter painter) =>
+      painter.computeDistanceToActualBaseline(ui.TextBaseline.alphabetic);
+
+  /// A centred title over one centred settings line, in the bottom mat.
+  void _museumMat(
+    double width,
+    double left,
+    double textWidth,
+    double matTop,
+    double bottom,
+    ({String camera, String exposure, String date, String all, List<String> items})
+    parts,
+  ) {
+    final title = (caption.headline ?? '').trim();
+    if (title.isNotEmpty) {
+      _headline = _painter(
+        title,
+        _museumStyle(
+          width,
+          inkColor,
+          family: template.headlineFont,
+          size: template.headlineSize,
+          weight: template.headlineWeight,
+          tracking: template.headlineTracking,
+        ),
+        textWidth,
+        maxLines: 2,
+        textAlign: ui.TextAlign.center,
+      );
+    }
+    if (parts.all.isNotEmpty) {
+      _detail = _painter(
+        parts.all,
+        _museumStyle(
+          width,
+          inkMutedColor,
+          family: template.detailFont,
+          size: template.detailSize,
+          weight: template.detailWeight,
+          tracking: template.headlineTracking,
+        ),
+        textWidth,
+        maxLines: 1,
+        textAlign: ui.TextAlign.center,
+      );
+    }
+
+    final headlineHeight = _headline?.height ?? 0;
+    final detailHeight = _detail?.height ?? 0;
+    final gap = headlineHeight > 0 && detailHeight > 0 ? width * 0.012 : 0.0;
+    final block = headlineHeight + gap + detailHeight;
+    var y = matTop + (bottom - block) / 2;
+    if (_headline != null) {
+      _headlineOffset = ui.Offset(
+        left + (textWidth - _headline!.width) / 2,
+        y,
+      );
+      y += headlineHeight + gap;
+    }
+    if (_detail != null) {
+      _detailOffset = ui.Offset(left + (textWidth - _detail!.width) / 2, y);
+    }
+  }
+
+  /// Three left-aligned lines, flush with the left edge of the photo.
+  void _museumPlacard(
+    double width,
+    double left,
+    double textWidth,
+    double matTop,
+    ({String camera, String exposure, String date, String all, List<String> items})
+    parts,
+  ) {
+    final primary = _museumStyle(
+      width,
+      inkColor,
+      family: template.headlineFont,
+      size: template.headlineSize,
+      weight: template.headlineWeight,
+      tracking: template.headlineTracking,
+    );
+    final secondary = _museumStyle(
+      width,
+      inkMutedColor,
+      family: template.detailFont,
+      size: template.detailSize,
+      weight: template.detailWeight,
+      tracking: 0.01,
+    );
+
+    var y = matTop + width * 0.032;
+    final gap = width * 0.013;
+    if (parts.camera.isNotEmpty) {
+      _headline = _painter(
+        parts.camera,
+        primary,
+        textWidth,
+        maxLines: 1,
+        textAlign: ui.TextAlign.left,
+      );
+      _headlineOffset = ui.Offset(left, y);
+      y += _headline!.height + gap;
+    }
+    if (parts.exposure.isNotEmpty) {
+      _detail = _painter(
+        parts.exposure,
+        secondary,
+        textWidth,
+        maxLines: 1,
+        textAlign: ui.TextAlign.left,
+      );
+      _detailOffset = ui.Offset(left, y);
+      y += _detail!.height + gap;
+    }
+    if (parts.date.isNotEmpty) {
+      _date = _painter(
+        parts.date,
+        secondary,
+        textWidth,
+        maxLines: 1,
+        textAlign: ui.TextAlign.left,
+      );
+      _dateOffset = ui.Offset(left, y);
+    }
+  }
+
+  /// A split row: the camera and lens on the left, the exposure on the right.
+  void _museumMonograph(
+    double width,
+    double left,
+    double textWidth,
+    double matTop,
+    ({String camera, String exposure, String date, String all, List<String> items})
+    parts,
+  ) {
+    final y = matTop + width * 0.045;
+    if (parts.camera.isNotEmpty) {
+      _headline = _painter(
+        parts.camera.toUpperCase(),
+        _museumStyle(
+          width,
+          inkColor,
+          family: template.headlineFont,
+          size: template.headlineSize,
+          weight: template.headlineWeight,
+          tracking: template.headlineTracking,
+        ),
+        textWidth * 0.62,
+        maxLines: 1,
+        textAlign: ui.TextAlign.left,
+      );
+      _headlineOffset = ui.Offset(left, y);
+    }
+    if (parts.exposure.isNotEmpty) {
+      _detail = _painter(
+        parts.exposure,
+        _museumStyle(
+          width,
+          inkMutedColor,
+          family: template.detailFont,
+          size: template.detailSize,
+          weight: template.detailWeight,
+          tracking: 0.02,
+        ),
+        textWidth * 0.36,
+        maxLines: 1,
+        textAlign: ui.TextAlign.right,
+      );
+      final baseline = _headline == null
+          ? y + _baselineOf(_detail!)
+          : y + _baselineOf(_headline!);
+      _detailOffset = ui.Offset(
+        left + textWidth - _detail!.width,
+        baseline - _baselineOf(_detail!),
+      );
+    }
+  }
+
+  /// One centred line: the camera in bold, the exposure in regular.
+  void _museumLoupe(
+    double width,
+    double left,
+    double textWidth,
+    double matTop,
+    double bottom,
+    ({String camera, String exposure, String date, String all, List<String> items})
+    parts,
+  ) {
+    final bold = _museumStyle(
+      width,
+      inkColor,
+      family: template.headlineFont,
+      size: template.headlineSize,
+      weight: template.headlineWeight,
+      tracking: template.headlineTracking,
+    );
+    final regular = _museumStyle(
+      width,
+      inkMutedColor,
+      family: template.detailFont,
+      size: template.detailSize,
+      weight: template.detailWeight,
+      tracking: template.headlineTracking,
+    );
+    final spans = <TextSpan>[];
+    if (parts.camera.isNotEmpty) {
+      spans.add(TextSpan(text: parts.camera.toUpperCase(), style: bold));
+    }
+    if (parts.exposure.isNotEmpty) {
+      if (spans.isNotEmpty) {
+        spans.add(TextSpan(text: '  ·  ', style: regular));
+      }
+      spans.add(TextSpan(text: parts.exposure.toUpperCase(), style: regular));
+    }
+    if (spans.isEmpty) return;
+
+    _headline = _museumRich(spans, textWidth, align: ui.TextAlign.center);
+    _headlineOffset = ui.Offset(
+      left + (textWidth - _headline!.width) / 2,
+      matTop + (bottom - _headline!.height) / 2,
+    );
+  }
+
+  /// One tabular row with pipes between the items, under a hairline rule.
+  void _museumStrip(
+    double width,
+    double left,
+    double textWidth,
+    double matTop,
+    ({String camera, String exposure, String date, String all, List<String> items})
+    parts,
+  ) {
+    if (parts.items.isEmpty) return;
+
+    final head = _museumStyle(
+      width,
+      inkColor,
+      family: template.headlineFont,
+      size: template.headlineSize,
+      weight: template.headlineWeight,
+      tracking: template.headlineTracking,
+    );
+    final rest = _museumStyle(
+      width,
+      inkMutedColor,
+      family: template.detailFont,
+      size: template.detailSize,
+      weight: template.detailWeight,
+      tracking: 0.02,
+    );
+    final spans = <TextSpan>[
+      TextSpan(text: parts.items.first.toUpperCase(), style: head),
+    ];
+    if (parts.items.length > 1) {
+      spans.add(TextSpan(text: '   |   ', style: rest));
+      spans.add(TextSpan(text: parts.items.skip(1).join(' | '), style: rest));
+    }
+
+    final ruleY = matTop + width * 0.012;
+    captionRule = ui.Rect.fromLTWH(
+      left,
+      ruleY,
+      textWidth,
+      width * template.stripRuleWidth,
+    );
+    _headline = _museumRich(spans, textWidth);
+    _headlineOffset = ui.Offset(left, ruleY + width * 0.016);
+  }
+
+  /// A split row over the blurred photo: camera left, exposure right.
+  void _museumGlass(
+    double width,
+    double left,
+    double textWidth,
+    double matTop,
+    ({String camera, String exposure, String date, String all, List<String> items})
+    parts,
+  ) {
+    final y = matTop + width * 0.045;
+    if (parts.camera.isNotEmpty) {
+      _headline = _painter(
+        parts.camera,
+        _museumStyle(
+          width,
+          inkColor,
+          family: template.headlineFont,
+          size: template.headlineSize,
+          weight: template.headlineWeight,
+          tracking: template.headlineTracking,
+        ),
+        textWidth * 0.55,
+        maxLines: 1,
+        textAlign: ui.TextAlign.left,
+      );
+      _headlineOffset = ui.Offset(left, y);
+    }
+    if (parts.exposure.isNotEmpty) {
+      _detail = _painter(
+        parts.exposure,
+        _museumStyle(
+          width,
+          inkMutedColor,
+          family: template.detailFont,
+          size: template.detailSize,
+          weight: template.detailWeight,
+          tracking: 0.02,
+        ),
+        textWidth * 0.42,
+        maxLines: 1,
+        textAlign: ui.TextAlign.right,
+      );
+      final baseline = _headline == null
+          ? y + _baselineOf(_detail!)
+          : y + _baselineOf(_headline!);
+      _detailOffset = ui.Offset(
+        left + textWidth - _detail!.width,
+        baseline - _baselineOf(_detail!),
+      );
+    }
   }
 
   /// The split line: the camera on the left, the settings on the right and the
@@ -863,7 +1307,17 @@ class FrameComposition {
     final page = ui.Offset.zero & size;
     canvas.drawRect(page, ui.Paint()..color = paperColor);
 
-    if (useBlur) _paintBlurredPhoto(canvas, page);
+    if (useBlur) {
+      _paintBlurredPhoto(canvas, page);
+      // A tint over the blur keeps light ink readable on a bright photo.
+      final tint = template.tint;
+      if (tint != null && template.tintOpacity > 0) {
+        canvas.drawRect(
+          page,
+          ui.Paint()..color = tint.withValues(alpha: template.tintOpacity),
+        );
+      }
+    }
 
     canvas.save();
     canvas.translate(_contentOffset.dx, _contentOffset.dy);
@@ -1022,13 +1476,31 @@ class FrameComposition {
     final border = template.photoBorder;
     if (border != null) {
       final stroke = referenceWidth * template.photoBorderWidth;
+      final offset = referenceWidth * template.photoBorderOffset;
+      final rect = template.photoBorderInside
+          ? photoRect.deflate(stroke / 2)
+          : photoRect.inflate(offset + stroke / 2);
       canvas.drawRect(
-        photoRect.inflate(stroke / 2),
+        rect,
         ui.Paint()
           ..style = ui.PaintingStyle.stroke
           ..strokeWidth = stroke
           ..isAntiAlias = true
           ..color = border,
+      );
+    }
+
+    // A hairline floated just outside the photo, as on a cut mat.
+    final bevel = template.bevel;
+    if (bevel != null) {
+      final stroke = referenceWidth * template.bevelWidth;
+      canvas.drawRect(
+        photoRect.inflate(referenceWidth * template.bevelOffset),
+        ui.Paint()
+          ..style = ui.PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..isAntiAlias = true
+          ..color = bevel,
       );
     }
 

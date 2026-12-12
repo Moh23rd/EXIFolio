@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:exifframe/app.dart';
 import 'package:exifframe/screens/editor_screen.dart';
+import 'package:exifframe/screens/splash_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -79,7 +80,11 @@ void main() {
     await binding.convertFlutterSurfaceToImage();
 
     await tester.pumpWidget(const ExifFrameApp());
-    await tester.pump(const Duration(milliseconds: 900));
+    // The cold start shows the splash over the home. Wait for it to leave, so
+    // the tap below lands on the home screen and not on the splash.
+    await _waitFor(tester, find.byTooltip('Settings'), 'the home screen');
+    await _waitUntilGone(tester, find.byType(SplashScreen), 'the splash');
+    await tester.pump(const Duration(milliseconds: 300));
 
     // Settings: look at both brightnesses. The app has one style only.
     await tester.tap(find.byTooltip('Settings'));

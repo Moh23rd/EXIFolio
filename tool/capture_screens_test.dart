@@ -59,6 +59,19 @@ Future<void> _loadFonts() async {
     'assets/fonts/InstrumentSerif-Italic.ttf',
   ]);
   await load('InstrumentSans', ['assets/fonts/InstrumentSans.ttf']);
+  await load('Newsreader', ['assets/fonts/Newsreader-400.ttf']);
+  await load('DMSans', ['assets/fonts/DMSans-400.ttf']);
+  await load('Inter', ['assets/fonts/Inter-500.ttf']);
+  await load('GeistMono', ['assets/fonts/GeistMono-400.ttf']);
+  await load('CormorantGaramond', ['assets/fonts/CormorantGaramond-500.ttf']);
+  await load('IBMPlexMono', ['assets/fonts/IBMPlexMono-300.ttf']);
+  await load('SpaceMono', [
+    'assets/fonts/SpaceMono-400.ttf',
+    'assets/fonts/SpaceMono-700.ttf',
+  ]);
+  await load('Oswald', ['assets/fonts/Oswald-300.ttf']);
+  await load('Archivo', ['assets/fonts/Archivo-400.ttf']);
+  await load('JetBrainsMono', ['assets/fonts/JetBrainsMono-400.ttf']);
 
   // The icon font, so icons show as glyphs and not as empty boxes.
   const icons = '/tmp/dl/sdk/flutter/bin/cache/artifacts/material_fonts/';

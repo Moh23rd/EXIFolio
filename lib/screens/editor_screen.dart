@@ -244,10 +244,16 @@ class _EditorScreenState extends State<EditorScreen> {
   CaptionPlacement get _placement =>
       _look.placement ?? _template.captionPlacement;
 
+  // The museum presets set their own label in the bottom mat, so the caption
+  // position and the mark do not apply to them.
   bool get _placementEditable =>
-      _template.layout == FrameLayout.standard && !_template.splitCaption;
+      _template.layout == FrameLayout.standard &&
+      !_template.splitCaption &&
+      _template.captionStyle == CaptionStyle.classic;
 
-  bool get _markEditable => _template.layout == FrameLayout.standard;
+  bool get _markEditable =>
+      _template.layout == FrameLayout.standard &&
+      _template.captionStyle == CaptionStyle.classic;
 
   @override
   void initState() {
