@@ -586,11 +586,11 @@ class _EditorScreenState extends State<EditorScreen> {
       var saved = 0;
       for (final job in jobs) {
         final result = await _render(job);
+        // Gal adds the extension itself; a name that ends in `.jpg` would
+        // land in the gallery as `name.jpg.jpg`.
         await Gal.putImageBytes(
           result.bytes,
-          name:
-              'frames_${DateTime.now().millisecondsSinceEpoch}_$saved.'
-              '${result.format.extension}',
+          name: 'frames_${DateTime.now().millisecondsSinceEpoch}_$saved',
         );
         last = result;
         saved++;
