@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:exifframe/app.dart';
 import 'package:exifframe/screens/editor_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:integration_test/integration_test.dart';
@@ -152,6 +153,14 @@ void main() {
     await _waitFor(tester, find.byTooltip('Close preview'), 'the full preview');
     await tester.pump(const Duration(milliseconds: 500));
     await binding.takeScreenshot('mono-fullview-light');
+
+    // The Flutter screenshots convert the surface to an image, which stops the
+    // app drawing to the display: a real `screencap` would show the launcher
+    // behind it. Put the surface back, so the shot below shows the app.
+    await const MethodChannel(
+      'plugins.flutter.io/integration_test',
+    ).invokeMethod<void>('revertFlutterImage');
+    await tester.pump(const Duration(milliseconds: 400));
 
     // Hold the page and show a marker in logcat. The workflow waits for the
     // marker, then takes a real screen shot with the status bar.
