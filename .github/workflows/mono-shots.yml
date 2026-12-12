@@ -11,6 +11,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/mono-shots.yml'
+      - 'integration_test/mono_shots_test.dart'
+      - 'tool/device_shot.sh'
 
 permissions:
   contents: read
