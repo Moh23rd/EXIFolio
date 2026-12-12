@@ -5,54 +5,55 @@ import 'app_palette.dart';
 import 'theme_style.dart';
 
 abstract final class AppFonts {
-  static const serif = 'InstrumentSerif';
-  static const sans = 'InstrumentSans';
+  /// The app chrome uses Inter, the closest free match to Apple's SF Pro.
+  /// The frame templates keep their own fonts.
+  static const ui = 'Inter';
 }
 
 /// Type styles. They carry no colour: every screen sets the colour from the
 /// current [AppPalette], so the same styles work in light and dark mode.
 abstract final class AppText {
   static const wordmark = TextStyle(
-    fontFamily: AppFonts.serif,
+    fontFamily: AppFonts.ui,
     fontStyle: FontStyle.italic,
     fontSize: 22,
   );
 
   static const display = TextStyle(
-    fontFamily: AppFonts.serif,
+    fontFamily: AppFonts.ui,
     fontSize: 40,
     height: 1.1,
     letterSpacing: -0.2,
   );
 
   static const title = TextStyle(
-    fontFamily: AppFonts.serif,
+    fontFamily: AppFonts.ui,
     fontSize: 24,
     height: 1.15,
   );
 
   static const body = TextStyle(
-    fontFamily: AppFonts.sans,
+    fontFamily: AppFonts.ui,
     fontSize: 15,
     height: 1.55,
   );
 
   static const label = TextStyle(
-    fontFamily: AppFonts.sans,
+    fontFamily: AppFonts.ui,
     fontSize: 10.5,
     letterSpacing: 1.6,
     fontWeight: FontWeight.w500,
   );
 
   static const button = TextStyle(
-    fontFamily: AppFonts.sans,
+    fontFamily: AppFonts.ui,
     fontSize: 12.5,
     letterSpacing: 1.5,
     fontWeight: FontWeight.w500,
   );
 
   static const value = TextStyle(
-    fontFamily: AppFonts.sans,
+    fontFamily: AppFonts.ui,
     fontSize: 13.5,
     height: 1.4,
   );
@@ -82,7 +83,7 @@ ThemeData buildAppTheme(
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
-    fontFamily: AppFonts.sans,
+    fontFamily: AppFonts.ui,
     scaffoldBackgroundColor: palette.paper,
     colorScheme: ColorScheme.fromSeed(
       seedColor: palette.ink,
@@ -101,7 +102,7 @@ ThemeData buildAppTheme(
     snackBarTheme: SnackBarThemeData(
       backgroundColor: palette.ink,
       contentTextStyle: TextStyle(
-        fontFamily: AppFonts.sans,
+        fontFamily: AppFonts.ui,
         fontSize: 13.5,
         color: palette.paper,
       ),
