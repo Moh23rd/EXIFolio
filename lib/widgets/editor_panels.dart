@@ -13,6 +13,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'frame_preview.dart';
 import 'pressable.dart';
+import 'scroll_fade.dart';
 
 /// The four panels under the preview: designs, layout, text and paper.
 enum EditorTab {
@@ -58,15 +59,16 @@ class EditorTabBar extends StatelessWidget {
                           child: AnimatedDefaultTextStyle(
                             duration: const Duration(milliseconds: 140),
                             curve: Curves.easeOut,
-                            style: AppText.weight(
-                              AppText.value,
-                              value == tab ? 600 : 450,
-                            ).copyWith(
-                              color: value == tab
-                                  ? palette.ink
-                                  : palette.inkSoft,
-                              fontSize: 13,
-                            ),
+                            style:
+                                AppText.weight(
+                                  AppText.value,
+                                  value == tab ? 600 : 450,
+                                ).copyWith(
+                                  color: value == tab
+                                      ? palette.ink
+                                      : palette.inkSoft,
+                                  fontSize: 13,
+                                ),
                             child: Text(value.label),
                           ),
                         ),
@@ -105,10 +107,7 @@ class EditorTabBar extends StatelessWidget {
 }
 
 /// The template designs, as pictures of the user's own photo.
-///
-/// The filter chips answer the one question the designs differ on: is the
-/// caption on the photo or under it.
-class EditorTemplatesPanel extends StatefulWidget {
+class EditorTemplatesPanel extends StatelessWidget {
   const EditorTemplatesPanel({
     super.key,
     required this.photo,
@@ -133,159 +132,41 @@ class EditorTemplatesPanel extends StatefulWidget {
   final ValueChanged<FrameTemplate> onSelect;
 
   @override
-  State<EditorTemplatesPanel> createState() => _EditorTemplatesPanelState();
-}
-
-enum _Filter {
-  all('All'),
-  outside('Outside Photo'),
-  inside('Inside Photo');
-
-  const _Filter(this.label);
-
-  final String label;
-}
-
-class _EditorTemplatesPanelState extends State<EditorTemplatesPanel> {
-  _Filter _filter = _Filter.all;
-
-  bool _isInside(FrameTemplate template) =>
-      (widget.look.placement ?? template.captionPlacement) ==
-      CaptionPlacement.overlayBottom;
-
-  List<FrameTemplate> get _templates => switch (_filter) {
-    _Filter.inside => [
-      for (final template in frameTemplates)
-        if (_isInside(template)) template,
-    ],
-    _Filter.outside => [
-      for (final template in frameTemplates)
-        if (!_isInside(template)) template,
-    ],
-    _ => frameTemplates,
-  };
-
-  @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final count = _templates.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            children: [
-              for (final filter in _Filter.values) ...[
-                if (filter != _Filter.all) const SizedBox(width: 6),
-                _FilterChip(
-                  label: filter.label,
-                  selected: _filter == filter,
-                  onTap: () => setState(() => _filter = filter),
-                ),
-              ],
-            ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 620
+            ? 6
+            : constraints.maxWidth >= 460
+            ? 4
+            : 3;
+        return GridView.builder(
+          key: const Key('editor-templates'),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 0.7,
           ),
-        ),
-        const SizedBox(height: 4),
-        Expanded(
-          child: count == 0
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Text(
-                      'No template puts the caption there.',
-                      textAlign: TextAlign.center,
-                      style: AppText.note.copyWith(color: palette.inkSoft),
-                    ),
-                  ),
-                )
-              : LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = constraints.maxWidth >= 620
-                        ? 6
-                        : constraints.maxWidth >= 460
-                        ? 4
-                        : 3;
-                    return GridView.builder(
-                      key: const Key('editor-templates'),
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                      gridDelegate:
-                          SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: columns,
-                            mainAxisSpacing: 8,
-                            crossAxisSpacing: 8,
-                            childAspectRatio: 0.66,
-                          ),
-                      itemCount: count,
-                      itemBuilder: (context, index) {
-                        final template = _templates[index];
-                        return _TemplateCard(
-                          template: template,
-                          photo: widget.photo,
-                          extraPhotos: widget.extraPhotos,
-                          blurPhoto: widget.blurPhoto,
-                          caption: widget.caption,
-                          look: widget.look,
-                          paper: widget.paper,
-                          aspect: widget.aspect,
-                          selected: template.id == widget.selectedId,
-                          onTap: () => widget.onSelect(template),
-                        );
-                      },
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: ShapeDecoration(
-            color: selected ? palette.ink : palette.soft,
-            shape: const StadiumBorder(),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: AppText.value.copyWith(
-                  color: selected ? palette.paper : palette.ink,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+          itemCount: frameTemplates.length,
+          itemBuilder: (context, index) {
+            final template = frameTemplates[index];
+            return _TemplateCard(
+              template: template,
+              photo: photo,
+              extraPhotos: extraPhotos,
+              blurPhoto: blurPhoto,
+              caption: caption,
+              look: look,
+              paper: paper,
+              aspect: aspect,
+              selected: template.id == selectedId,
+              onTap: () => onSelect(template),
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -615,6 +496,7 @@ class EditorColourPanel extends StatefulWidget {
   const EditorColourPanel({
     super.key,
     required this.paper,
+    required this.templatePaper,
     required this.templateColour,
     required this.onStart,
     required this.onChanged,
@@ -623,6 +505,10 @@ class EditorColourPanel extends StatefulWidget {
 
   /// Null keeps the template paper.
   final FramePaper? paper;
+
+  /// The paper the design starts with, so the panel shows a blur that comes
+  /// from the design and not from the user.
+  final FramePaper? templatePaper;
   final Color templateColour;
 
   /// Called once before a change, so the editor can keep one undo step.
@@ -637,11 +523,14 @@ class EditorColourPanel extends StatefulWidget {
 class _EditorColourPanelState extends State<EditorColourPanel> {
   late HSLColor _hsl;
   late bool _blur;
+  late double _strength;
 
   Color get _color => _hsl.toColor();
 
+  FramePaper? get _templatePaper => widget.templatePaper;
+
   FramePaper get _value =>
-      _blur ? const FramePaper.blur() : FramePaper.color(_color);
+      _blur ? FramePaper.blur(strength: _strength) : FramePaper.color(_color);
 
   @override
   void initState() {
@@ -652,13 +541,19 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
   @override
   void didUpdateWidget(covariant EditorColourPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.paper != widget.paper) _sync();
+    if (oldWidget.paper != widget.paper ||
+        oldWidget.templatePaper != widget.templatePaper) {
+      _sync();
+    }
   }
 
   void _sync() {
-    final paper = widget.paper;
-    _hsl = HSLColor.fromColor(paper?.color ?? widget.templateColour);
+    final paper = widget.paper ?? _templatePaper;
+    _hsl = HSLColor.fromColor(widget.paper?.color ?? widget.templateColour);
     _blur = paper?.blur ?? false;
+    _strength = paper?.blur == true
+        ? paper!.strength
+        : FramePaper.defaultBlurStrength;
   }
 
   void _pick(FramePaper? paper) {
@@ -666,9 +561,11 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
     setState(() {
       if (paper == null) {
         _hsl = HSLColor.fromColor(widget.templateColour);
-        _blur = false;
+        _blur = _templatePaper?.blur ?? false;
+        _strength = _templatePaper?.strength ?? FramePaper.defaultBlurStrength;
       } else if (paper.blur) {
         _blur = true;
+        _strength = paper.strength;
       } else {
         _blur = false;
         _hsl = HSLColor.fromColor(paper.color!);
@@ -683,11 +580,17 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
     widget.onChanged(_value);
   }
 
+  void _dragStrength(double value) {
+    setState(() => _strength = value);
+    widget.onChanged(FramePaper.blur(strength: value));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return ListView(
       key: const Key('editor-colour'),
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
       children: [
         Row(
           children: [
@@ -704,7 +607,9 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
               child: _Segment(
                 label: 'Blur',
                 selected: _blur,
-                onTap: _blur ? null : () => _pick(const FramePaper.blur()),
+                onTap: _blur
+                    ? null
+                    : () => _pick(FramePaper.blur(strength: _strength)),
                 dim: false,
               ),
             ),
@@ -712,7 +617,15 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
         ),
         const SizedBox(height: 12),
         if (_blur)
-          const _BlurTile()
+          _InkSlider(
+            label: 'Intensity',
+            value: '${(_strength * 100).round()}%',
+            position: _strength,
+            gradient: LinearGradient(colors: [palette.soft, palette.inkSoft]),
+            onStart: widget.onStart,
+            onEnd: widget.onEnd,
+            onChanged: _dragStrength,
+          )
         else ...[
           _InkSlider(
             label: 'Hue',
@@ -731,10 +644,8 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
             ),
             onStart: widget.onStart,
             onEnd: widget.onEnd,
-            onChanged: (value) => _drag(
-              value * 360,
-              (hsl, hue) => hsl.withHue(hue),
-            ),
+            onChanged: (value) =>
+                _drag(value * 360, (hsl, hue) => hsl.withHue(hue)),
           ),
           const SizedBox(height: 6),
           _InkSlider(
@@ -774,28 +685,34 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
           const SizedBox(height: 12),
           SizedBox(
             height: 36,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                _ColourDot(
-                  color: widget.templateColour,
-                  selected: widget.paper == null,
-                  label: 'Template colour',
-                  onTap: () => _pick(null),
-                ),
-                const SizedBox(width: 10),
-                for (final color in frameColorPresets) ...[
+            child: ScrollFade(
+              axis: Axis.horizontal,
+              extent: 28,
+              trailingHint: true,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(right: 18),
+                children: [
                   _ColourDot(
-                    color: color,
-                    selected:
-                        widget.paper != null &&
-                        !_blur &&
-                        color.toARGB32() == _color.toARGB32(),
-                    onTap: () => _pick(FramePaper.color(color)),
+                    color: widget.templateColour,
+                    selected: widget.paper == null,
+                    label: 'Template colour',
+                    onTap: () => _pick(null),
                   ),
                   const SizedBox(width: 10),
+                  for (final color in frameColorPresets) ...[
+                    _ColourDot(
+                      color: color,
+                      selected:
+                          widget.paper != null &&
+                          !_blur &&
+                          color.toARGB32() == _color.toARGB32(),
+                      onTap: () => _pick(FramePaper.color(color)),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ],
@@ -906,10 +823,7 @@ class _InkSlider extends StatelessWidget {
             width: 74,
             child: Text(
               label,
-              style: AppText.value.copyWith(
-                color: palette.ink,
-                fontSize: 12.5,
-              ),
+              style: AppText.value.copyWith(color: palette.ink, fontSize: 12.5),
             ),
           ),
           Expanded(
@@ -1019,38 +933,6 @@ class _ColourDot extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The note that explains the blur paper.
-class _BlurTile extends StatelessWidget {
-  const _BlurTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: ShapeDecoration(
-        color: palette.soft,
-        shape: context.corners.shape(12),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.blur_on, size: 17, color: palette.ink),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'A soft, blurred copy of the photo. Nothing leaves the phone.',
-              style: AppText.note.copyWith(
-                color: palette.inkSoft,
-                fontSize: 12.5,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1202,7 +1084,10 @@ class _MarkGlyph extends StatelessWidget {
     };
     return SizedBox(
       height: dot,
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: children),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: children,
+      ),
     );
   }
 }
@@ -1247,10 +1132,10 @@ class _Tool extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     label,
-                    style: AppText.weight(AppText.value, 500).copyWith(
-                      color: palette.ink,
-                      fontSize: 10.5,
-                    ),
+                    style: AppText.weight(
+                      AppText.value,
+                      500,
+                    ).copyWith(color: palette.ink, fontSize: 10.5),
                   ),
                 ),
                 const SizedBox(height: 1),
@@ -1334,11 +1219,7 @@ class _TextTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 15,
-                      color: palette.inkSoft,
-                    ),
+                    Icon(Icons.chevron_right, size: 15, color: palette.inkSoft),
                   ],
                 ),
               ],
@@ -1377,108 +1258,114 @@ class EditorFilmstrip extends StatelessWidget {
     final palette = context.palette;
     final corners = context.corners;
     return SizedBox(
-      height: 58,
-      child: ListView(
-        key: const Key('editor-filmstrip'),
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        children: [
-          for (var index = 0; index < photos.length; index++) ...[
-            if (index > 0) const SizedBox(width: 6),
-            Semantics(
-              button: true,
-              selected: index == selected,
-              label: 'Photo ${index + 1} of ${photos.length}',
-              child: Pressable(
-                child: GestureDetector(
-                  onTap: () => onSelect(index),
-                  onLongPress: photos.length > 1 && index > 0
-                      ? () => onRemove(index)
-                      : null,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: 50,
-                    height: 50,
-                    padding: const EdgeInsets.all(2),
-                    decoration: ShapeDecoration(
-                      shape: corners.shape(
-                        13,
-                        BorderSide(
-                          color: index == selected
-                              ? palette.ink
-                              : Colors.transparent,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
-                      child: RawImage(image: photos[index], fit: BoxFit.cover),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (photos.length < maxPhotos) ...[
-            const SizedBox(width: 6),
-            Semantics(
-              button: true,
-              label: 'Add a photo',
-              child: Pressable(
-                child: GestureDetector(
-                  key: const Key('editor-add-photo'),
-                  onTap: busy ? null : onAdd,
-                  child: Container(
-                    width: 50,
-                    height: 50,
-                    alignment: Alignment.center,
-                    decoration: ShapeDecoration(
-                      color: palette.soft,
-                      shape: corners.shape(
-                        13,
-                        BorderSide(
-                          color: palette.ink.withValues(alpha: 0.12),
-                        ),
-                      ),
-                    ),
-                    child: busy
-                        ? SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.4,
-                              valueColor: AlwaysStoppedAnimation(
-                                palette.inkSoft,
-                              ),
-                            ),
-                          )
-                        : Icon(
-                            Icons.add,
-                            size: 18,
-                            color: palette.inkSoft,
+      height: 54,
+      child: ScrollFade(
+        axis: Axis.horizontal,
+        extent: 18,
+        child: ListView(
+          key: const Key('editor-filmstrip'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            for (var index = 0; index < photos.length; index++) ...[
+              if (index > 0) const SizedBox(width: 6),
+              Semantics(
+                button: true,
+                selected: index == selected,
+                label: 'Photo ${index + 1} of ${photos.length}',
+                child: Pressable(
+                  child: GestureDetector(
+                    onTap: () => onSelect(index),
+                    onLongPress: photos.length > 1 && index > 0
+                        ? () => onRemove(index)
+                        : null,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 50,
+                      height: 50,
+                      padding: const EdgeInsets.all(2),
+                      decoration: ShapeDecoration(
+                        shape: corners.shape(
+                          13,
+                          BorderSide(
+                            color: index == selected
+                                ? palette.ink
+                                : Colors.transparent,
+                            width: 2,
                           ),
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: RawImage(
+                          image: photos[index],
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
+            if (photos.length < maxPhotos) ...[
+              const SizedBox(width: 6),
+              Semantics(
+                button: true,
+                label: 'Add a photo',
+                child: Pressable(
+                  child: GestureDetector(
+                    key: const Key('editor-add-photo'),
+                    onTap: busy ? null : onAdd,
+                    child: Container(
+                      width: 50,
+                      height: 50,
+                      alignment: Alignment.center,
+                      decoration: ShapeDecoration(
+                        color: palette.soft,
+                        shape: corners.shape(
+                          13,
+                          BorderSide(
+                            color: palette.ink.withValues(alpha: 0.12),
+                          ),
+                        ),
+                      ),
+                      child: busy
+                          ? SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.4,
+                                valueColor: AlwaysStoppedAnimation(
+                                  palette.inkSoft,
+                                ),
+                              ),
+                            )
+                          : Icon(Icons.add, size: 18, color: palette.inkSoft),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-/// The fixed bar at the foot of the editor: reset on the left, share and save
-/// on the right. The icons are bare glyphs, so the save pill is the one strong
-/// shape in the bar.
+/// The floating actions at the foot of the editor: undo and the full preview
+/// on the left, reset, share and save on the right. Each action is a soft
+/// circle on the page, with no bar and no border around it.
 class EditorBottomBar extends StatelessWidget {
   const EditorBottomBar({
     super.key,
     required this.onReset,
     required this.onShare,
     required this.onSave,
+    required this.onUndo,
+    required this.onPreview,
     required this.saveLabel,
+    this.canUndo = false,
     this.saving = false,
     this.canReset = true,
   });
@@ -1486,7 +1373,10 @@ class EditorBottomBar extends StatelessWidget {
   final VoidCallback onReset;
   final VoidCallback onShare;
   final VoidCallback? onSave;
+  final VoidCallback onUndo;
+  final VoidCallback onPreview;
   final String saveLabel;
+  final bool canUndo;
   final bool saving;
   final bool canReset;
 
@@ -1494,65 +1384,68 @@ class EditorBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
       child: Row(
         children: [
-          _BarIcon(
+          _FloatAction(
+            key: const Key('editor-undo'),
+            icon: Icons.undo,
+            tooltip: 'Undo',
+            onTap: canUndo ? onUndo : null,
+          ),
+          const SizedBox(width: 10),
+          _FloatAction(
+            key: const Key('editor-full-preview'),
+            icon: Icons.open_in_full,
+            tooltip: 'Open full preview',
+            onTap: onPreview,
+          ),
+          const Spacer(),
+          _FloatAction(
             key: const Key('editor-reset'),
             icon: Icons.restart_alt,
             tooltip: 'Reset the edits',
             onTap: canReset ? onReset : null,
           ),
-          const Spacer(),
-          _BarIcon(
+          const SizedBox(width: 10),
+          _FloatAction(
             key: const Key('editor-share'),
-            icon: Icons.share,
+            icon: Icons.ios_share,
             tooltip: 'Share the frame',
             onTap: onShare,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 10),
           Semantics(
             button: true,
             label: saveLabel,
-            child: Pressable(
-              child: GestureDetector(
-                key: const Key('editor-save'),
-                onTap: saving ? null : onSave,
-                child: Container(
-                  height: 44,
-                  width: 116,
-                  alignment: Alignment.center,
-                  decoration: ShapeDecoration(
-                    color: palette.ink,
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (saving)
-                        SizedBox(
-                          width: 13,
-                          height: 13,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 1.4,
-                            valueColor: AlwaysStoppedAnimation(palette.paper),
+            child: Tooltip(
+              message: saveLabel,
+              child: Pressable(
+                child: GestureDetector(
+                  key: const Key('editor-save'),
+                  onTap: saving ? null : onSave,
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: ShapeDecoration(
+                      color: palette.ink,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: saving
+                        ? SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.4,
+                              valueColor: AlwaysStoppedAnimation(palette.paper),
+                            ),
+                          )
+                        : Icon(
+                            Icons.download_rounded,
+                            size: 20,
+                            color: palette.paper,
                           ),
-                        )
-                      else
-                        Icon(
-                          Icons.download_rounded,
-                          size: 17,
-                          color: palette.paper,
-                        ),
-                      const SizedBox(width: 7),
-                      Text(
-                        saveLabel,
-                        style: AppText.button.copyWith(
-                          color: palette.paper,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ),
@@ -1564,8 +1457,9 @@ class EditorBottomBar extends StatelessWidget {
   }
 }
 
-class _BarIcon extends StatelessWidget {
-  const _BarIcon({
+/// One floating action: a soft circle on the page, with no border.
+class _FloatAction extends StatelessWidget {
+  const _FloatAction({
     super.key,
     required this.icon,
     required this.tooltip,
@@ -1589,12 +1483,17 @@ class _BarIcon extends StatelessWidget {
           child: GestureDetector(
             onTap: onTap,
             child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 100),
-              opacity: onTap == null ? 0.32 : 1,
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Icon(icon, size: 21, color: palette.ink),
+              duration: const Duration(milliseconds: 120),
+              opacity: onTap == null ? 0.35 : 1,
+              child: Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                  color: palette.soft,
+                  shape: const StadiumBorder(),
+                ),
+                child: Icon(icon, size: 20, color: palette.ink),
               ),
             ),
           ),

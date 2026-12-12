@@ -26,6 +26,7 @@ class FramePreview extends StatefulWidget {
     this.look = FrameLook.none,
     this.shadow = true,
     this.cacheRaster = true,
+    this.onSlotTap,
   });
 
   final ui.Image photo;
@@ -51,6 +52,10 @@ class FramePreview extends StatefulWidget {
   /// Keeps a painted copy for a large, still frame. Small template cards turn
   /// this off, so their bitmaps do not fill the memory.
   final bool cacheRaster;
+
+  /// Called with the cell index when the user taps a photo box of a four-photo
+  /// frame. A null value leaves the preview still.
+  final ValueChanged<int>? onSlotTap;
 
   @override
   State<FramePreview> createState() => _FramePreviewState();
@@ -128,11 +133,58 @@ class _FramePreviewState extends State<FramePreview> {
       ),
       child: AspectRatio(
         aspectRatio: size.width / size.height,
-        child: CustomPaint(
-          painter: _FramePainter(_composition),
-          isComplex: widget.cacheRaster,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              painter: _FramePainter(_composition),
+              isComplex: widget.cacheRaster,
+            ),
+            if (widget.onSlotTap != null &&
+                _composition.cellRectsInFrame.isNotEmpty)
+              _SlotTargets(
+                cells: _composition.cellRectsInFrame,
+                onTap: widget.onSlotTap!,
+              ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// One tap target over each photo of a four-photo frame. A tap opens the photo
+/// picker for that box.
+class _SlotTargets extends StatelessWidget {
+  const _SlotTargets({required this.cells, required this.onTap});
+
+  final List<ui.Rect> cells;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Stack(
+          children: [
+            for (var index = 0; index < cells.length; index++)
+              Positioned(
+                left: cells[index].left * constraints.maxWidth,
+                top: cells[index].top * constraints.maxHeight,
+                width: cells[index].width * constraints.maxWidth,
+                height: cells[index].height * constraints.maxHeight,
+                child: Semantics(
+                  button: true,
+                  label: 'Choose photo for box ${index + 1}',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onTap(index),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

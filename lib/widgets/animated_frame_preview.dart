@@ -31,6 +31,7 @@ class AnimatedFramePreview extends StatefulWidget {
     this.shadow = true,
     this.duration = const Duration(milliseconds: 460),
     this.curve = Curves.easeInOutCubic,
+    this.onSlotTap,
   });
 
   final ui.Image photo;
@@ -52,6 +53,10 @@ class AnimatedFramePreview extends StatefulWidget {
   final bool shadow;
   final Duration duration;
   final Curve curve;
+
+  /// Called with the cell index when the user taps a box of a four-photo
+  /// frame.
+  final ValueChanged<int>? onSlotTap;
 
   @override
   State<AnimatedFramePreview> createState() => _AnimatedFramePreviewState();
@@ -142,6 +147,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
           aspect: _from + (_to - _from) * t,
           look: widget.look,
           shadow: widget.shadow,
+          onSlotTap: widget.onSlotTap,
         );
       },
     );

@@ -145,7 +145,7 @@ void main() {
     // must stay light. The Colour tab is a panel, not a page, so the editor is
     // still open. Leave the app on the preview, so the workflow can take a
     // real device shot that includes the status bar.
-    await tester.tap(find.byKey(const Key('editor-preview')));
+    await tester.tap(find.byKey(const Key('editor-full-preview')));
     await tester.pump(const Duration(milliseconds: 600));
     await _waitFor(tester, find.byTooltip('Close preview'), 'the full preview');
     await tester.pump(const Duration(milliseconds: 500));
@@ -154,9 +154,8 @@ void main() {
     // The Flutter screenshots convert the surface to an image, which stops the
     // app drawing to the display: a real `screencap` would show the launcher
     // behind it. Put the surface back, so the shot below shows the app.
-    await const MethodChannel(
-      'plugins.flutter.io/integration_test',
-    ).invokeMethod<void>('revertFlutterImage');
+    await const MethodChannel('plugins.flutter.io/integration_test')
+        .invokeMethod<void>('revertFlutterImage');
     await tester.pump(const Duration(milliseconds: 400));
 
     // Hold the page and show a marker in logcat. The workflow waits for the

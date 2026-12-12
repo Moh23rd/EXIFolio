@@ -101,13 +101,10 @@ void main() {
     expect(find.text('Paper'), findsWidgets);
     _expectSelected(tester, 'Paper', selected: true);
 
-    // The inside filter is honest: no design puts the caption inside yet.
-    await tester.tap(find.text('Inside Photo'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('No template puts the caption there'), findsOneWidget);
-
-    await tester.tap(find.text('All'));
-    await tester.pumpAndSettle();
+    // The panel shows every design, with no filter row above it.
+    expect(find.text('All'), findsNothing);
+    expect(find.text('Outside Photo'), findsNothing);
+    expect(find.text('Inside Photo'), findsNothing);
     _expectSelected(tester, 'Paper', selected: true);
     semantics.dispose();
   });

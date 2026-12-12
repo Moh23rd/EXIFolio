@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
-import '../frames/frame_composition.dart';
 import '../frames/frame_look.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
@@ -76,18 +75,6 @@ const _shapes = <_Shape>[
 class _AspectRatioScreenState extends State<AspectRatioScreen> {
   double? _aspect;
 
-  double get _previewAspect =>
-      _aspect ??
-      FrameComposition.aspectFor(
-        template: widget.template,
-        caption: widget.caption,
-        photo: widget.photo,
-        extraPhotos: widget.extraPhotos,
-        alignment: widget.alignment,
-        paper: widget.paper,
-        look: widget.look,
-      );
-
   @override
   void initState() {
     super.initState();
@@ -114,7 +101,6 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
             Expanded(
               child: EditorWorkbench(
                 previewKey: const Key('aspect-preview'),
-                previewAspect: _previewAspect,
                 preview: AnimatedFramePreview(
                   photo: widget.photo,
                   extraPhotos: widget.extraPhotos,
@@ -220,10 +206,10 @@ class _ShapeRow extends StatelessWidget {
                   child: Text(
                     shape.label,
                     maxLines: 1,
-                    style: AppText.weight(AppText.value, 500).copyWith(
-                      color: foreground,
-                      fontSize: 13.5,
-                    ),
+                    style: AppText.weight(
+                      AppText.value,
+                      500,
+                    ).copyWith(color: foreground, fontSize: 13.5),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -238,8 +224,7 @@ class _ShapeRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (selected)
-                  Icon(Icons.check, size: 18, color: palette.paper),
+                if (selected) Icon(Icons.check, size: 18, color: palette.paper),
               ],
             ),
           ),

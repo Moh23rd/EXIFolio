@@ -202,10 +202,13 @@ void main() {
     await tester.tap(find.text('Colour'));
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '09-editor-colour'));
+    await tester.tap(find.text('Blur'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '09b-editor-blur'));
     await tester.tap(find.text('Templates'));
     await _settle(tester);
 
-    await tester.tap(find.byKey(const Key('editor-preview')));
+    await tester.tap(find.byKey(const Key('editor-full-preview')));
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '04c-editor-fullscreen'));
     navigator.pop();

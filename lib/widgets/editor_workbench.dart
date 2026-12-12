@@ -35,11 +35,11 @@ class EditorWorkbench extends StatelessWidget {
   final double? previewAspect;
 
   /// The space above and below the art in portrait.
-  static const _portraitTop = 2.0;
-  static const _portraitBottom = 22.0;
+  static const _portraitTop = 0.0;
+  static const _portraitBottom = 8.0;
 
   /// The side space around the art in portrait.
-  static const _portraitSide = 14.0;
+  static const _portraitSide = 10.0;
 
   /// The widest the art may grow on a large page.
   static const _maxArt = 820.0;
@@ -96,8 +96,7 @@ class EditorWorkbench extends StatelessWidget {
           _maxArt,
         );
         final ratio = previewAspect;
-        final natural =
-            ratio == null || !ratio.isFinite || ratio <= 0
+        final natural = ratio == null || !ratio.isFinite || ratio <= 0
             ? null
             : artWidth / ratio + _portraitTop + _portraitBottom;
         final cap = math.max(240.0, constraints.maxHeight * 0.64);

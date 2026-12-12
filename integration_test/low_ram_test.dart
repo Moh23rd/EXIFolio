@@ -30,7 +30,9 @@ const _photoPath = String.fromEnvironment(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('12 MP photo: editor, blur and export on low RAM', (tester) async {
+  testWidgets('12 MP photo: editor, blur and export on low RAM', (
+    tester,
+  ) async {
     final report = StringBuffer();
     final provided = File(_photoPath);
     final photo = provided.existsSync()
@@ -56,9 +58,7 @@ void main() {
     }
 
     try {
-      report.writeln(
-        'total_ram_kb=${_procKb('/proc/meminfo', 'MemTotal')}',
-      );
+      report.writeln('total_ram_kb=${_procKb('/proc/meminfo', 'MemTotal')}');
       report.writeln('photo=${photo.path} bytes=${photo.lengthSync()}');
 
       await tester.pumpWidget(
@@ -88,8 +88,8 @@ void main() {
       await tester.tap(find.text('Blur'));
       await _waitFor(
         tester,
-        find.textContaining('blurred copy of the photo'),
-        'the blur note',
+        find.text('Intensity'),
+        'the blur intensity slider',
         seconds: 180,
       );
       record('blur_selected');
