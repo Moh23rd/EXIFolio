@@ -45,6 +45,20 @@ Future<void> _waitUntilGone(
   throw TestFailure('Timed out after ${seconds}s waiting for $label.');
 }
 
+/// A new install opens the tour over the home. Its scrim takes every tap, so
+/// close it before the test taps the settings button. A later run has no tour.
+Future<void> _dismissTour(WidgetTester tester) async {
+  final skip = find.text('Skip');
+  final end = DateTime.now().add(const Duration(seconds: 5));
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (skip.evaluate().isEmpty) continue;
+    await tester.tap(skip);
+    await tester.pump(const Duration(milliseconds: 500));
+    return;
+  }
+}
+
 /// A 4:3 photo with four colour bands, written to the app cache.
 Future<String> _writePhoto() async {
   final file = File('${Directory.systemTemp.path}/mono_photo.jpg');
@@ -85,6 +99,7 @@ void main() {
     await _waitFor(tester, find.byTooltip('Settings'), 'the home screen');
     await _waitUntilGone(tester, find.byType(SplashScreen), 'the splash');
     await tester.pump(const Duration(milliseconds: 300));
+    await _dismissTour(tester);
 
     // Settings: look at both brightnesses. The app has one style only.
     await tester.tap(find.byTooltip('Settings'));
