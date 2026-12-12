@@ -12,6 +12,8 @@ import '../frames/frame_look.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../frames/templates.dart';
+import '../guide/guide_controller.dart';
+import '../guide/guide_overlay.dart';
 import '../models/photo_exif.dart';
 import '../services/blur_backdrop.dart';
 import '../services/frame_exporter.dart';
@@ -125,6 +127,34 @@ class _EditorScreenState extends State<EditorScreen> {
   int _blurJob = 0;
 
   EditorTab _tab = EditorTab.templates;
+
+  /// The tour lights up these places, one step at a time.
+  final GlobalKey _guidePreview = GlobalKey();
+  final GlobalKey _guideTabs = GlobalKey();
+  final GlobalKey _guidePanel = GlobalKey();
+  final GlobalKey _guideActions = GlobalKey();
+  GuideController? _guide;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final guide = GuideScope.maybeOf(context);
+    if (identical(guide, _guide)) return;
+    _guide?.removeListener(_onGuideStep);
+    _guide = guide;
+    _guide?.addListener(_onGuideStep);
+    _onGuideStep();
+  }
+
+  /// Opens the panel a guide step talks about, so the words match the page.
+  void _onGuideStep() {
+    final step = _guide?.current;
+    if (step == null || step.screen != GuideScreen.editor || !mounted) return;
+    final tab = step.tab;
+    if (tab == null) return;
+    final target = EditorTab.values[tab.clamp(0, EditorTab.values.length - 1)];
+    if (target != _tab) setState(() => _tab = target);
+  }
 
   /// The photos that fill the frame.
   List<PhotoSession> get _photos => _slots.whereType<PhotoSession>().toList();
@@ -248,6 +278,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   void dispose() {
+    _guide?.removeListener(_onGuideStep);
     for (final image in _blurCopies.values) {
       image.dispose();
     }
@@ -382,6 +413,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   void _selectTemplate(FrameTemplate template) {
     if (template.id == _template.id) return;
+    _guide?.tapped('template');
     _commit(() {
       _template = template;
       _alignment = null;
@@ -629,15 +661,32 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final landscape =
-                constraints.maxWidth > constraints.maxHeight &&
-                constraints.maxWidth >= 560;
-            return landscape ? _landscape(constraints) : _portrait(constraints);
-          },
-        ),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final landscape =
+                    constraints.maxWidth > constraints.maxHeight &&
+                    constraints.maxWidth >= 560;
+                return landscape
+                    ? _landscape(constraints)
+                    : _portrait(constraints);
+              },
+            ),
+          ),
+          if (_guide != null)
+            GuideOverlay(
+              guide: _guide!,
+              screen: GuideScreen.editor,
+              targets: {
+                'editor-preview': _guidePreview,
+                'editor-tabs': _guideTabs,
+                'editor-panel': _guidePanel,
+                'editor-actions': _guideActions,
+              },
+            ),
+        ],
       ),
     );
   }
@@ -677,8 +726,8 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   /// The frame and the controls in portrait. The preview takes the room the
-  /// fixed controls leave. The panel keeps one height for every tab, so the
-  /// frame and the controls never jump when the tab changes.
+  /// controls leave. The panel fits its page up to one limit, and changes size
+  /// only through an animation, so the frame never jumps.
   Widget _portrait(BoxConstraints constraints) {
     final session = _current;
     final panel = session == null ? null : _panel(session);
@@ -691,21 +740,41 @@ class _EditorScreenState extends State<EditorScreen> {
               : Column(
                   children: [
                     Expanded(
-                      child: Padding(
-                        key: const Key('editor-preview'),
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-                        child: Center(child: _preview(session)),
+                      child: KeyedSubtree(
+                        key: _guidePreview,
+                        child: Padding(
+                          key: const Key('editor-preview'),
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+                          child: Center(child: _preview(session)),
+                        ),
                       ),
                     ),
                     _tabRow(),
-                    SizedBox(
-                      height: (constraints.maxHeight * 0.31).clamp(
-                        206.0,
-                        286.0,
+                    KeyedSubtree(
+                      key: _guidePanel,
+                      // The body takes the height it needs, up to the usual
+                      // limit, so a short page leaves no band of empty paper
+                      // under it. The size change runs with the cross-fade, so
+                      // the frame grows instead of jumping.
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.bottomCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: (constraints.maxHeight * 0.31).clamp(
+                              206.0,
+                              286.0,
+                            ),
+                          ),
+                          child: ScrollFade(child: panel),
+                        ),
                       ),
-                      child: ScrollFade(child: panel),
                     ),
-                    _bottomBar(session),
+                    KeyedSubtree(
+                      key: _guideActions,
+                      child: _bottomBar(session),
+                    ),
                   ],
                 ),
         ),
@@ -756,8 +825,13 @@ class _EditorScreenState extends State<EditorScreen> {
           child: Column(
             children: [
               _tabRow(),
-              Expanded(child: ScrollFade(child: panel)),
-              _bottomBar(session),
+              Expanded(
+                child: KeyedSubtree(
+                  key: _guidePanel,
+                  child: ScrollFade(child: panel),
+                ),
+              ),
+              KeyedSubtree(key: _guideActions, child: _bottomBar(session)),
             ],
           ),
         ),
@@ -806,20 +880,36 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
-  Widget _tabRow() =>
-      EditorTabBar(tab: _tab, onTab: (tab) => setState(() => _tab = tab));
+  Widget _tabRow() => KeyedSubtree(
+    key: _guideTabs,
+    child: EditorTabBar(
+      tab: _tab,
+      onTab: (tab) {
+        setState(() => _tab = tab);
+        _guide?.tapped('tab');
+      },
+    ),
+  );
 
   Widget _bottomBar(PhotoSession session) => EditorBottomBar(
-    onReset: _reset,
-    onShare: _share,
-    onSave: _save,
-    onUndo: _undo,
-    onPreview: () => _openFullPreview(session),
+    onReset: _tapThen('bottom', _reset),
+    onShare: _tapThen('bottom', _share),
+    onSave: _tapThen('bottom', _save),
+    onUndo: _tapThen('bottom', _undo),
+    onPreview: _tapThen('bottom', () => _openFullPreview(session)),
     saveLabel: 'Save frame',
     canUndo: _history.isNotEmpty,
     saving: _exporting,
     canReset: _isCustom,
   );
+
+  /// Runs an action, and lets the tour see the tap first.
+  VoidCallback _tapThen(String action, VoidCallback run) {
+    return () {
+      _guide?.tapped(action);
+      run();
+    };
+  }
 
   Widget _preview(PhotoSession session) {
     return RepaintBoundary(

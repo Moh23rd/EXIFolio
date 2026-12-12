@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed icon layer: a white print card with the photo window cut out and
-     the two caption dashes. The card sits in the middle 72 of the 108 units,
-     where a launcher shows the layer, and keeps the shape of the full icon.
-     The window is a hole, so the launcher tint shows through it. -->
+<!-- The themed icon layer: the white print card with the photo window cut out,
+     and the caption dash. Drawn by tool/make_icon.dart. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -11,8 +9,8 @@
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M38.34,26.19h31.32a5.94,5.94 0 0 1 5.94,5.94v43.74a5.94,5.94 0 0 1 -5.94,5.94h-31.32a5.94,5.94 0 0 1 -5.94,-5.94v-43.74a5.94,5.94 0 0 1 5.94,-5.94z M36.68,29.43h34.64a1.04,1.04 0 0 1 1.04,1.04v31.29a1.04,1.04 0 0 1 -1.04,1.04h-34.64a1.04,1.04 0 0 1 -1.04,-1.04v-31.29a1.04,1.04 0 0 1 1.04,-1.04z" />
+        android:pathData="M37.83,30.43 H70.17 A5.43,5.43 0 0 1 75.60,35.86 V72.14 A5.43,5.43 0 0 1 70.17,77.57 H37.83 A5.43,5.43 0 0 1 32.40,72.14 V35.86 A5.43,5.43 0 0 1 37.83,30.43 Z M38.08,34.00 H69.92 A1.85,1.85 0 0 1 71.77,35.86 V57.39 A1.85,1.85 0 0 1 69.92,59.25 H38.08 A1.85,1.85 0 0 1 36.23,57.39 V35.86 A1.85,1.85 0 0 1 38.08,34.00 Z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36.25,67.53h17.87a0.61,0.61 0 0 1 0,1.22h-17.87a0.61,0.61 0 0 1 0,-1.22z M38.45,70.42h9.8a0.61,0.61 0 0 1 0,1.22h-9.8a0.61,0.61 0 0 1 0,-1.22z" />
+        android:pathData="M43.91,62.33 H64.09 A1.14,1.14 0 0 1 65.23,63.47 V63.47 A1.14,1.14 0 0 1 64.09,64.61 H43.91 A1.14,1.14 0 0 1 42.77,63.47 V63.47 A1.14,1.14 0 0 1 43.91,62.33 Z" />
 </vector>

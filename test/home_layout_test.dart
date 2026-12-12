@@ -15,6 +15,9 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(const ExifFrameApp());
+      // The cold-start page waits for a first raster, or a short clock in a
+      // test, then runs its second.
+      await tester.pump(const Duration(milliseconds: 3700));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);

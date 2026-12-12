@@ -1,4 +1,5 @@
 <resources>
     <color name="ic_launcher_background">#000000</color>
-    <color name="paper">#F2ECE1</color>
+    <!-- The window behind Flutter, and the Android 12 splash page. -->
+    <color name="splash_paper">#FFFFFF</color>
 </resources>

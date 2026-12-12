@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../guide/guide_controller.dart';
+import '../guide/guide_overlay.dart';
 import '../services/photo_importer.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
@@ -22,6 +24,16 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   bool _picking = false;
+
+  /// The tour reads this key to light up the action button.
+  final GlobalKey _chooseKey = GlobalKey();
+  GuideController? _guide;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _guide = GuideScope.maybeOf(context);
+  }
 
   late final AnimationController _entrance = AnimationController(
     vsync: this,
@@ -49,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _choosePhoto() async {
     if (_picking) return;
+    _guide?.tapped('choose-photo');
     setState(() => _picking = true);
     try {
       final path = await const PhotoImporter().pickFromGallery();
@@ -76,25 +89,35 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final landscape =
-                    constraints.maxWidth > constraints.maxHeight &&
-                    constraints.maxWidth >= 560;
-                return landscape
-                    ? _landscape(constraints)
-                    : _portrait(
-                        constraints,
-                        dense: constraints.maxHeight < 660,
-                      );
-              },
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final landscape =
+                        constraints.maxWidth > constraints.maxHeight &&
+                        constraints.maxWidth >= 560;
+                    return landscape
+                        ? _landscape(constraints)
+                        : _portrait(
+                            constraints,
+                            dense: constraints.maxHeight < 660,
+                          );
+                  },
+                ),
+              ),
             ),
           ),
-        ),
+          if (_guide != null)
+            GuideOverlay(
+              guide: _guide!,
+              screen: GuideScreen.home,
+              targets: {'home-choose': _chooseKey},
+            ),
+        ],
       ),
     );
   }
@@ -357,6 +380,7 @@ class _HomeScreenState extends State<HomeScreen>
     return FadeTransition(
       opacity: _action,
       child: SizedBox(
+        key: _chooseKey,
         width: double.infinity,
         child: PrimaryButton(
           label: 'Choose a photo',

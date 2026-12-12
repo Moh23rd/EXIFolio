@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
+import '../guide/guide_controller.dart';
 import '../settings/settings_controller.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
+import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -43,6 +45,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: 22),
+                  Container(height: 1, color: palette.hairline),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Expanded(child: _Caption('Guide')),
+                      TextAction(
+                        label: 'Run the tour again',
+                        onPressed: () {
+                          GuideScope.maybeOf(context)?.replay();
+                          Navigator.of(context).maybePop();
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   Container(height: 1, color: palette.hairline),
                   const SizedBox(height: 18),
                   _About(

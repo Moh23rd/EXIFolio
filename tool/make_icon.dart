@@ -2,42 +2,33 @@
 //
 //   /tmp/dl/sdk/flutter/bin/dart run tool/make_icon.dart
 //
-// The icon is a warm cream tile with a cream instant-print card: a sunset over
-// hills in the photo window, and two rows of soft grey dashes under it. The
-// whole mark is drawn here, so the icon has no image assets of its own and the
-// same code makes the adaptive layers, the legacy icon and the proofs.
+// The mark is a black squircle tile with a white print card: a black photo
+// window and one short caption dash under it. It is the mark of the app in
+// black and white, drawn from `lib/brand/mark_geometry.dart`, so the launcher,
+// the themed icon and the splash screen share one shape.
 //
-// Geometry is in fractions of the icon square, so one painter serves every
-// size. Colours are the warm paper of the templates.
+// Geometry is in fractions of the tile, so one painter serves every size.
 
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:exifframe/brand/mark_geometry.dart';
 import 'package:image/image.dart' as img;
 
 /// Master edge, in pixels. The proofs and the 1024 square come from this.
 const _master = 1024;
 
-/// Colours. The tile is a warm cream that turns to peach at the corners.
-const _tileTop = _Rgb(0xFB, 0xEF, 0xDA);
-const _tileBottom = _Rgb(0xF6, 0xCF, 0x9C);
-const _tileGlow = _Rgb(0xFF, 0xF0, 0xD2);
-
-const _cardTop = _Rgb(0xFF, 0xFC, 0xF4);
-const _cardBottom = _Rgb(0xF6, 0xE9, 0xD4);
-
-const _skyHigh = _Rgb(0xF1, 0xA6, 0x6C);
-const _skyLow = _Rgb(0xFB, 0xC8, 0x7C);
-const _sun = _Rgb(0xFF, 0xF8, 0xE0);
-const _cloud = _Rgb(0xFF, 0xDD, 0xAE);
-
-const _hillFar = _Rgb(0xE0, 0xA4, 0x76);
-const _hillMid = _Rgb(0xC2, 0x7E, 0x55);
-const _hillDeep = _Rgb(0x9C, 0x5C, 0x3C);
-const _hillNear = _Rgb(0x6B, 0x3A, 0x2C);
-
-const _dash = _Rgb(0xCF, 0xBA, 0xA3);
+/// Ink and paper. Neutral greys only: the icon is black and white like the
+/// app shell.
+const _tile = _Rgb(0x00, 0x00, 0x00);
+const _tileLift = _Rgb(0x16, 0x16, 0x16);
+const _cardTop = _Rgb(0xFF, 0xFF, 0xFF);
+const _cardBottom = _Rgb(0xF1, 0xF1, 0xF1);
+const _cardEdge = _Rgb(0xDD, 0xDD, 0xDD);
+const _windowTop = _Rgb(0x1D, 0x1D, 0x1D);
+const _windowBottom = _Rgb(0x00, 0x00, 0x00);
+const _dashInk = _Rgb(0x00, 0x00, 0x00);
 
 class _Rgb {
   const _Rgb(this.r, this.g, this.b);
@@ -64,7 +55,6 @@ class _Buf {
     final i = (y * size + x) * 4;
     final da = data[i + 3];
     if (da >= 0.999) {
-      // An opaque page: mix the colour only, so a later layer still shows.
       data[i] += (color.r / 255.0 - data[i]) * alpha;
       data[i + 1] += (color.g / 255.0 - data[i + 1]) * alpha;
       data[i + 2] += (color.b / 255.0 - data[i + 2]) * alpha;
@@ -87,17 +77,10 @@ class _Buf {
     data[i + 2] = b;
     data[i + 3] = a;
   }
-
-  void fill(_Rgb color, double alpha) {
-    for (var y = 0; y < size; y++) {
-      for (var x = 0; x < size; x++) {
-        blend(x, y, color, alpha);
-      }
-    }
-  }
 }
 
-double _clamp(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+double _clamp(double v, double lo, double hi) =>
+    v < lo ? lo : (v > hi ? hi : v);
 
 double _smooth(double edge0, double edge1, double x) {
   final t = _clamp((x - edge0) / (edge1 - edge0), 0, 1);
@@ -145,284 +128,131 @@ double _superellipse(
   return (math.pow(x.abs(), n) + math.pow(y.abs(), n)) - 1;
 }
 
-/// The card geometry for one layout, in pixels of a canvas of [size].
-class _Card {
-  const _Card({
-    required this.left,
-    required this.top,
-    required this.width,
-    required this.height,
-    required this.radius,
-  });
-
-  final double left;
-  final double top;
-  final double width;
-  final double height;
-  final double radius;
-
-  double get right => left + width;
-  double get bottom => top + height;
-  double get cx => left + width / 2;
-  double get cy => top + height / 2;
-}
-
-/// The full icon: the card is large, like the reference picture.
-_Card _fullCard(double s) => _Card(
-  left: s * 0.13,
-  top: s * 0.115,
-  width: s * 0.74,
-  height: s * 0.77,
-  radius: s * 0.105,
-);
-
-/// The adaptive foreground: the card keeps the shape of the full icon and is
-/// as large as the safe circle allows. A launcher shows the middle 72 of the
-/// 108 units, so this card reads at about 70% of the masked icon, close to the
-/// reference, and no corner is cut by a circular mask.
-_Card _adaptiveCard(double s) => _Card(
-  left: s * 0.2675,
-  top: s * 0.259,
-  width: s * 0.465,
-  height: s * 0.481,
-  radius: s * 0.062,
-);
-
+/// The tile: black, with a quiet lift behind the card so it is not flat.
 void _paintTile(_Buf buf) {
   final size = buf.size;
   for (var y = 0; y < size; y++) {
     for (var x = 0; x < size; x++) {
-      final u = x / size;
-      final v = y / size;
-      // Diagonal cream-to-peach wash, then a warm pool behind the card.
-      final diagonal = _clamp((u * 0.45 + v * 0.75), 0, 1);
-      var color = _mix(_tileTop, _tileBottom, _smooth(0.0, 1.02, diagonal));
+      final u = (x + 0.5) / size;
+      final v = (y + 0.5) / size;
       final dx = u - 0.5;
-      final dy = v - 0.42;
-      final glow = math.exp(-(dx * dx + dy * dy) / (2 * 0.30 * 0.30));
-      color = _mix(color, _tileGlow, glow * 0.55);
-      // A soft darker rim keeps the tile from looking flat at small sizes.
-      final edge =
-          math.max(
-            math.max(0.0, 0.06 - u),
-            math.max(math.max(0.0, u - 0.94), math.max(0.0, 0.06 - v)),
-          ) +
-          math.max(0.0, v - 0.94);
-      color = _mix(color, _tileBottom, _clamp(edge * 6, 0, 0.5));
+      final dy = v - 0.44;
+      final lift = math.exp(-(dx * dx + dy * dy) / (2 * 0.34 * 0.34));
+      final color = _mix(_tile, _tileLift, lift * 0.55);
       buf.write(x, y, color.r / 255, color.g / 255, color.b / 255, 1);
     }
   }
 }
 
-void _paintCard(_Buf buf, _Card card) {
+/// The card, its window and its dash. [cardWidth] is in pixels.
+void _paintMark(_Buf buf, double cardWidth, {double centerY = 0.5}) {
   final size = buf.size;
-  final pad = card.width * 0.085;
-  final photo = _Card(
-    left: card.left + pad,
-    top: card.top + pad,
-    width: card.width - pad * 2,
-    height: card.height * 0.55,
-    radius: card.width * 0.035,
+  final cardHeight =
+      cardWidth *
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop) /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+  final left = (size - cardWidth) / 2;
+  final top = size * centerY - cardHeight / 2;
+  final radius =
+      cardWidth *
+      MarkGeometry.cardRadius /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+
+  // Window and dash, measured from the card.
+  final inset =
+      (MarkGeometry.windowLeft - MarkGeometry.cardLeft) /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+  final winTop =
+      (MarkGeometry.windowTop - MarkGeometry.cardTop) /
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop);
+  final winHeight =
+      (MarkGeometry.windowBottom - MarkGeometry.windowTop) /
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop);
+  final winRadius =
+      cardWidth *
+      MarkGeometry.windowRadius /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+  final window = (
+    left: left + inset * cardWidth,
+    top: top + winTop * cardHeight,
+    width: cardWidth * (1 - inset * 2),
+    height: winHeight * cardHeight,
   );
+
+  final dashTop =
+      (MarkGeometry.dashTop - MarkGeometry.cardTop) /
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop);
+  final dashHeight =
+      (MarkGeometry.dashBottom - MarkGeometry.dashTop) /
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop);
+  final dashWidth =
+      cardWidth *
+      (MarkGeometry.dashRight - MarkGeometry.dashLeft) /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+  final dashSlotTop = top + dashTop * cardHeight;
+  final dashThickness = dashHeight * cardHeight;
+  final dashLeft = (size - dashWidth) / 2;
 
   for (var y = 0; y < size; y++) {
     for (var x = 0; x < size; x++) {
       final px = x + 0.5;
       final py = y + 0.5;
 
-      // Shadow: a soft, slightly lowered copy of the card.
-      final shadowD = _roundBox(
-        px,
-        py,
-        card.cx,
-        card.cy + card.height * 0.035,
-        card.width / 2,
-        card.height / 2,
-        card.radius,
-      );
-      final shadow = math.exp(-math.max(0.0, shadowD) / (card.width * 0.07));
-      buf.blend(x, y, const _Rgb(0x8A, 0x5A, 0x33), shadow * 0.34);
-
-      // The card itself: a light top and a warm foot.
       final cardD = _roundBox(
         px,
         py,
-        card.cx,
-        card.cy,
-        card.width / 2,
-        card.height / 2,
-        card.radius,
+        size / 2,
+        top + cardHeight / 2,
+        cardWidth / 2,
+        cardHeight / 2,
+        radius,
       );
       final cardCov = _clamp(0.5 - cardD, 0, 1);
-      if (cardCov > 0) {
-        final v = _clamp((py - card.top) / card.height, 0, 1);
-        final body = _mix(_cardTop, _cardBottom, _smooth(0.35, 1.0, v));
-        buf.blend(x, y, body, cardCov);
-        // A hairline highlight along the top edge.
-        final rim = _clamp(1 - (cardD + card.width * 0.0016).abs() * 30, 0, 1);
-        if (rim > 0) buf.blend(x, y, const _Rgb(0xFF, 0xFF, 0xFA), rim * 0.5);
+      if (cardCov <= 0) continue;
+
+      // Card: light top, a quiet grey foot.
+      final v = _clamp((py - top) / cardHeight, 0, 1);
+      var color = _mix(_cardTop, _cardBottom, _smooth(0.35, 1.0, v));
+      buf.blend(x, y, color, cardCov);
+
+      // A hairline at the card edge, so the white does not bleed into black.
+      final rim = _clamp(1 - (cardD + 1.2).abs() * 0.9, 0, 1);
+      if (rim > 0) {
+        buf.blend(x, y, _cardEdge, rim * 0.55 * cardCov);
       }
 
-      // The photo window.
-      final photoD = _roundBox(
+      // Photo window.
+      final windowD = _roundBox(
         px,
         py,
-        photo.cx,
-        photo.cy,
-        photo.width / 2,
-        photo.height / 2,
-        photo.radius,
+        window.left + window.width / 2,
+        window.top + window.height / 2,
+        window.width / 2,
+        window.height / 2,
+        winRadius,
       );
-      final photoCov = _clamp(0.5 - photoD, 0, 1);
-      if (photoCov > 0) {
-        final u = _clamp((px - photo.left) / photo.width, 0, 1);
-        final v = _clamp((py - photo.top) / photo.height, 0, 1);
-        buf.blend(x, y, _sunset(u, v), photoCov);
+      final windowCov = _clamp(0.5 - windowD, 0, 1);
+      if (windowCov > 0) {
+        final u = _clamp((px - window.left) / window.width, 0, 1);
+        final w = _clamp((py - window.top) / window.height, 0, 1);
+        color = _mix(_windowTop, _windowBottom, _smooth(0, 1, (u + w) / 2));
+        buf.blend(x, y, color, windowCov);
       }
 
-      // The two rows of dashes under the photo.
-      final dashTop = card.top + card.height * 0.735;
-      final rowH = card.height * 0.026;
-      for (var row = 0; row < 2; row++) {
-        final segments = row == 0
-            ? const [
-                0.150,
-                0.070,
-                0.062,
-                0.070,
-                0.125,
-                0.074,
-                0.022,
-                0.062,
-              ]
-            : const [0.108, 0.070, 0.062, 0.150, 0.108, 0.070];
-        final gaps = row == 0
-            ? const [0.020, 0.018, 0.017, 0.020, 0.016, 0.014, 0.014, 0.0]
-            : const [0.018, 0.016, 0.018, 0.016, 0.018, 0.0];
-        final lead = row == 0 ? 0.0 : 0.018;
-        var cursor = photo.left + card.width * lead;
-        final top = dashTop + row * card.height * 0.058;
-        for (var i = 0; i < segments.length; i++) {
-          final w = card.width * segments[i];
-          final d = _roundBox(
-            px,
-            py,
-            cursor + w / 2,
-            top + rowH / 2,
-            w / 2,
-            rowH / 2,
-            rowH / 2,
-          );
-          final cov = _clamp(0.5 - d, 0, 1);
-          if (cov > 0) buf.blend(x, y, _dash, cov * 0.95);
-          cursor += w + card.width * gaps[i];
-        }
-      }
-    }
-  }
-}
-
-/// A smooth curve through evenly spaced values, with soft ends. Used for the
-/// hill lines, so every slope rolls instead of cutting a straight edge.
-double _curve(List<double> ys, double u) {
-  final n = ys.length - 1;
-  final x = _clamp(u, 0, 1) * n;
-  final i = x.floor().clamp(0, n - 1);
-  final t = x - i;
-  final y0 = ys[(i - 1).clamp(0, n)];
-  final y1 = ys[i];
-  final y2 = ys[i + 1];
-  final y3 = ys[(i + 2).clamp(0, n)];
-  return 0.5 *
-      (2 * y1 +
-          (-y0 + y2) * t +
-          (2 * y0 - 5 * y1 + 4 * y2 - y3) * t * t +
-          (-y0 + 3 * y1 - 3 * y2 + y3) * t * t * t);
-}
-
-/// The photo: an orange sky, a low sun, soft clouds and three hills.
-_Rgb _sunset(double u, double v) {
-  // Sky, warmer as it comes down to the horizon.
-  var color = _mix(_skyHigh, _skyLow, _smooth(0.0, 0.58, v));
-  color = _mix(color, const _Rgb(0xFB, 0xD9, 0xA4), _smooth(0.22, 0.55, v) * 0.6);
-
-  // Clouds: two flat bands, soft on both edges, only over part of the sky.
-  final cloud1 =
-      _smooth(0.10, 0.15, v) *
-      (1 - _smooth(0.18, 0.23, v)) *
-      _smooth(0.06, 0.18, u) *
-      (1 - _smooth(0.58, 0.72, u));
-  final cloud2 =
-      _smooth(0.21, 0.25, v) *
-      (1 - _smooth(0.27, 0.31, v)) *
-      _smooth(0.50, 0.62, u) *
-      (1 - _smooth(0.97, 1.05, u));
-  final cloud3 =
-      _smooth(0.06, 0.10, v) *
-      (1 - _smooth(0.12, 0.16, v)) *
-      _smooth(0.62, 0.74, u) *
-      (1 - _smooth(0.95, 1.05, u));
-  color = _mix(
-    color,
-    _cloud,
-    (cloud1 * 0.50 + cloud2 * 0.36 + cloud3 * 0.30).clamp(0.0, 1.0),
-  );
-
-  // The sun sits on the horizon, with a wide warm halo.
-  final sx = 0.56;
-  final sy = 0.468;
-  final d = math.sqrt(math.pow(u - sx, 2) + math.pow((v - sy) * 0.95, 2));
-  color = _mix(color, _sun, math.exp(-math.pow(d / 0.135, 2)) * 0.34);
-  color = _mix(color, _sun, math.exp(-math.pow(d / 0.055, 2)) * 0.9);
-  if (d < 0.045) color = _sun;
-
-  // A warm pool of light lies along the horizon under the sun.
-  final pool =
-      math.exp(-math.pow((v - 0.55) / 0.09, 2)) *
-      math.exp(-math.pow((u - sx) / 0.40, 2));
-  color = _mix(color, const _Rgb(0xFF, 0xE6, 0xBA), pool * 0.5);
-
-  // Four soft ridges, far to near. A thin haze sits above each one, so the
-  // layers stay separate at 48 px.
-  final ridges = <List<double>>[
-    const [0.598, 0.572, 0.585, 0.612, 0.626, 0.606],
-    const [0.704, 0.664, 0.642, 0.668, 0.702, 0.686],
-    const [0.822, 0.778, 0.760, 0.794, 0.830, 0.846],
-    const [0.930, 0.884, 0.858, 0.892, 0.934, 0.966],
-  ];
-  final ridgeMist = <double>[0.42, 0.30, 0.20, 0.10];
-  final ridgeColors = [_hillFar, _hillMid, _hillDeep, _hillNear];
-  for (var i = 0; i < ridges.length; i++) {
-    final ridgeY = _curve(ridges[i], u);
-    final above = ridgeY - v;
-    if (above > 0) {
-      final haze = _clamp(1 - above / 0.035, 0, 1) * ridgeMist[i];
-      color = _mix(color, const _Rgb(0xF9, 0xD2, 0xA2), haze);
-    }
-    final below = v - ridgeY;
-    if (below > 0) {
-      final cov = _clamp(below * 700, 0, 1);
-      final depth = _clamp(below / (1 - ridges[i][0]), 0, 1);
-      final shade = _mix(
-        ridgeColors[i],
-        _Rgb(
-          (ridgeColors[i].r * 0.70).round(),
-          (ridgeColors[i].g * 0.70).round(),
-          (ridgeColors[i].b * 0.70).round(),
-        ),
-        depth * 0.6,
+      // The caption dash, a stadium centred under the window.
+      final dashD = _roundBox(
+        px,
+        py,
+        dashLeft + dashWidth / 2,
+        dashSlotTop + dashThickness / 2,
+        dashWidth / 2,
+        dashThickness / 2,
+        dashThickness / 2,
       );
-      color = _mix(color, shade, cov);
+      final dashCov = _clamp(0.5 - dashD, 0, 1);
+      if (dashCov > 0) buf.blend(x, y, _dashInk, dashCov);
     }
   }
-
-  // A quiet vignette inside the print.
-  final vx = (u - 0.5).abs() * 2;
-  final vy = (v - 0.5).abs() * 2;
-  final vig = _smooth(0.55, 1.05, math.max(vx, vy));
-  color = _mix(color, const _Rgb(0x6B, 0x3A, 0x2A), vig * 0.16);
-
-  return color;
 }
 
 /// Copies [src] over [dst] through [mask], both the same size.
@@ -442,14 +272,7 @@ _Buf _masked(_Buf src, bool Function(double x, double y) inside) {
         }
       }
       if (cov <= 0) continue;
-      out.write(
-        x,
-        y,
-        src.data[i],
-        src.data[i + 1],
-        src.data[i + 2],
-        a * cov,
-      );
+      out.write(x, y, src.data[i], src.data[i + 1], src.data[i + 2], a * cov);
     }
   }
   return out;
@@ -476,7 +299,7 @@ img.Image _toImage(_Buf buf) => img.Image.fromBytes(
   order: img.ChannelOrder.rgba,
 );
 
-/// Box downscale. Keeps small sizes crisp and never aliases the dashes.
+/// Box downscale. Keeps small sizes crisp and never aliases the dash.
 img.Image _resize(img.Image src, int edge) {
   final out = img.Image(width: edge, height: edge, numChannels: 4);
   final step = src.width / edge;
@@ -528,30 +351,140 @@ void _write(String path, img.Image image) {
 
 /// Puts a masked icon on a light grey page, so the edges are easy to judge.
 img.Image _proofOnGrey(img.Image icon) {
-  final page = img.Image(width: icon.width, height: icon.height, numChannels: 4);
+  final page = img.Image(
+    width: icon.width,
+    height: icon.height,
+    numChannels: 4,
+  );
   img.fill(page, color: img.ColorRgba8(0xEC, 0xEC, 0xEC, 255));
   img.compositeImage(page, icon, dstX: 0, dstY: 0);
   return page;
+}
+
+String _num(double value) => value.toStringAsFixed(2);
+
+/// A rounded rect path, clockwise, for the monochrome vector.
+String _rectPath(double x, double y, double w, double h, double r) {
+  final rr = math.min(r, math.min(w, h) / 2);
+  return 'M${_num(x + rr)},${_num(y)} '
+      'H${_num(x + w - rr)} '
+      'A${_num(rr)},${_num(rr)} 0 0 1 ${_num(x + w)},${_num(y + rr)} '
+      'V${_num(y + h - rr)} '
+      'A${_num(rr)},${_num(rr)} 0 0 1 ${_num(x + w - rr)},${_num(y + h)} '
+      'H${_num(x + rr)} '
+      'A${_num(rr)},${_num(rr)} 0 0 1 ${_num(x)},${_num(y + h - rr)} '
+      'V${_num(y + rr)} '
+      'A${_num(rr)},${_num(rr)} 0 0 1 ${_num(x + rr)},${_num(y)} Z';
+}
+
+/// The themed icon layer for Android 13: a white card with the window cut out,
+/// and the dash. It uses the same fractions as the raster icon.
+void _writeMonochrome() {
+  const canvas = 108.0;
+  final cardWidth = MarkGeometry.adaptiveCardWidth;
+  final cardHeight =
+      cardWidth *
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop) /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+  final left = (canvas - cardWidth) / 2;
+  final top = (canvas - cardHeight) / 2;
+  final radius =
+      cardWidth *
+      MarkGeometry.cardRadius /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+
+  final inset =
+      (MarkGeometry.windowLeft - MarkGeometry.cardLeft) /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+  final winTop =
+      (MarkGeometry.windowTop - MarkGeometry.cardTop) /
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop);
+  final winHeight =
+      (MarkGeometry.windowBottom - MarkGeometry.windowTop) /
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop);
+  final winRadius =
+      cardWidth *
+      MarkGeometry.windowRadius /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+  final windowLeft = left + inset * cardWidth;
+  final windowTop = top + winTop * cardHeight;
+  final windowWidth = cardWidth * (1 - inset * 2);
+  final windowHeight = winHeight * cardHeight;
+
+  final dashTop =
+      (MarkGeometry.dashTop - MarkGeometry.cardTop) /
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop);
+  final dashHeight =
+      (MarkGeometry.dashBottom - MarkGeometry.dashTop) /
+      (MarkGeometry.cardBottom - MarkGeometry.cardTop);
+  final dashWidth =
+      cardWidth *
+      (MarkGeometry.dashRight - MarkGeometry.dashLeft) /
+      (MarkGeometry.cardRight - MarkGeometry.cardLeft);
+  final dashThickness = dashHeight * cardHeight;
+  final dashSlotTop = top + dashTop * cardHeight;
+
+  final card = _rectPath(left, top, cardWidth, cardHeight, radius);
+  final window = _rectPath(
+    windowLeft,
+    windowTop,
+    windowWidth,
+    windowHeight,
+    winRadius,
+  );
+  final dash = _rectPath(
+    (canvas - dashWidth) / 2,
+    dashSlotTop,
+    dashWidth,
+    dashThickness,
+    dashThickness / 2,
+  );
+
+  final xml =
+      '''<?xml version="1.0" encoding="utf-8"?>
+<!-- The themed icon layer: the white print card with the photo window cut out,
+     and the caption dash. Drawn by tool/make_icon.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="$card $window" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="$dash" />
+</vector>
+''';
+  File('android/app/src/main/res/drawable/ic_launcher_monochrome.xml')
+      .writeAsStringSync(xml);
+  stdout.writeln(
+    '  android/app/src/main/res/drawable/ic_launcher_monochrome.xml',
+  );
 }
 
 void main() {
   final t0 = DateTime.now();
   stdout.writeln('Drawing the Frames icon at $_master px');
 
-  // Full-colour icon, exactly like the reference: cream squircle tile.
+  final s = _master.toDouble();
+
+  // The full icon: a black squircle tile with the mark.
   final full = _Buf(_master);
   _paintTile(full);
-  _paintCard(full, _fullCard(_master.toDouble()));
+  _paintMark(full, s * (MarkGeometry.cardRight - MarkGeometry.cardLeft));
 
-  // Adaptive layers: the tile edge to edge, the card on its own.
+  // Adaptive layers: the tile edge to edge, the mark on its own, small enough
+  // for the safe circle of every launcher mask.
   final adaptiveBackground = _Buf(_master);
   _paintTile(adaptiveBackground);
   final adaptiveForeground = _Buf(_master);
-  _paintCard(adaptiveForeground, _adaptiveCard(_master.toDouble()));
+  _paintMark(adaptiveForeground, s * MarkGeometry.adaptiveCardWidth / 108);
 
   // The full icon keeps its own squircle edge, so a launcher that does not
-  // mask an icon still shows the cream tile and not a hard square.
-  final s = _master.toDouble();
+  // mask an icon still shows the tile and not a hard square.
   final tileFull = _masked(
     full,
     (x, y) => _superellipse(x, y, s, s * 0.5, 4.0) <= 0,
@@ -571,33 +504,27 @@ void main() {
   }
 
   // What a launcher really draws: the adaptive layers under each mask.
-  _Buf adaptiveComposite() {
-    final out = _Buf(_master);
-    for (var i = 0; i < out.data.length; i++) {
-      out.data[i] = adaptiveBackground.data[i];
+  final composite = _Buf(_master);
+  for (var i = 0; i < composite.data.length; i++) {
+    composite.data[i] = adaptiveBackground.data[i];
+  }
+  for (var y = 0; y < _master; y++) {
+    for (var x = 0; x < _master; x++) {
+      final i = (y * _master + x) * 4;
+      final a = adaptiveForeground.data[i + 3];
+      if (a <= 0) continue;
+      composite.data[i] =
+          adaptiveForeground.data[i] * a + composite.data[i] * (1 - a);
+      composite.data[i + 1] =
+          adaptiveForeground.data[i + 1] * a + composite.data[i + 1] * (1 - a);
+      composite.data[i + 2] =
+          adaptiveForeground.data[i + 2] * a + composite.data[i + 2] * (1 - a);
+      composite.data[i + 3] = 1;
     }
-    for (var y = 0; y < _master; y++) {
-      for (var x = 0; x < _master; x++) {
-        final i = (y * _master + x) * 4;
-        final a = adaptiveForeground.data[i + 3];
-        if (a <= 0) continue;
-        // Real source-over: the card shadow is soft, so its weak pixels must
-        // tint the tile, not replace it.
-        out.data[i] = adaptiveForeground.data[i] * a + out.data[i] * (1 - a);
-        out.data[i + 1] =
-            adaptiveForeground.data[i + 1] * a + out.data[i + 1] * (1 - a);
-        out.data[i + 2] =
-            adaptiveForeground.data[i + 2] * a + out.data[i + 2] * (1 - a);
-        out.data[i + 3] = 1;
-      }
-    }
-    return out;
   }
 
-  final composite = adaptiveComposite();
-
-  // Shape proofs: the masks a launcher may apply, drawn over the middle 72 of
-  // the 108 units, which is all a launcher shows of the adaptive layers.
+  // Shape proofs: the masks a launcher may apply, over the middle 72 of the
+  // 108 units, which is all a launcher shows of the adaptive layers.
   final visible = s * 72 / 108;
   final shapes = <String, bool Function(double x, double y)>{
     'circle': (x, y) =>
@@ -605,12 +532,16 @@ void main() {
         (visible * 0.5) * (visible * 0.5),
     'squircle': (x, y) => _superellipse(x, y, s, visible * 0.5, 4.0) <= 0,
     'rounded': (x, y) =>
-        _roundBox(x, y, s / 2, s / 2, visible / 2, visible / 2, visible * 0.22) <=
+        _roundBox(
+          x,
+          y,
+          s / 2,
+          s / 2,
+          visible / 2,
+          visible / 2,
+          visible * 0.22,
+        ) <=
         0,
-    'teardrop': (x, y) =>
-        (x - s / 2) * (x - s / 2) + (y - s / 2) * (y - s / 2) <
-            (visible * 0.5) * (visible * 0.5) ||
-        (x >= s / 2 && y >= s / 2),
   };
   for (final entry in shapes.entries) {
     _write(
@@ -619,19 +550,20 @@ void main() {
     );
   }
 
-  // Safe-zone proof: the 66% circle, with the card inside it.
+  // Safe-zone proof: the 66% circle, with the mark inside it.
   final zone = _Buf(_master);
   for (var i = 0; i < zone.data.length; i++) {
     zone.data[i] = composite.data[i];
   }
-  // (composite is already source-over; copy it straight across.)
   for (var y = 0; y < _master; y++) {
     for (var x = 0; x < _master; x++) {
       final dx = x + 0.5 - s / 2;
       final dy = y + 0.5 - s / 2;
       final d = math.sqrt(dx * dx + dy * dy);
       final ring = (d - s * 0.33).abs();
-      if (ring < s * 0.0022) zone.blend(x, y, const _Rgb(0x00, 0x66, 0xCC), 0.9);
+      if (ring < s * 0.0022) {
+        zone.blend(x, y, const _Rgb(0x00, 0x66, 0xCC), 0.9);
+      }
     }
   }
   _write('preview/icon/adaptive-safe-zone.png', _toImage(zone));
@@ -659,6 +591,7 @@ void main() {
     _write('$dir/ic_launcher_background.png', _resize(bgImage, edge));
     _write('$dir/ic_launcher_foreground.png', _resize(fgImage, edge));
   }
+  _writeMonochrome();
 
   final ms = DateTime.now().difference(t0).inMilliseconds;
   stdout.writeln('done in ${ms}ms');

@@ -95,10 +95,12 @@ Future<PhotoSession> _session() async {
 }
 
 /// Pumps a few fixed frames. `pumpAndSettle` can wait forever on a screen that
-/// animates, and a route only needs about 400 ms.
+/// animates, and a route only needs about 400 ms. The wait also clears the
+/// one second cold-start page, so a shot is never of the splash.
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 120));
+  await tester.pump(const Duration(milliseconds: 1400));
   await tester.pump(const Duration(milliseconds: 400));
 }
 

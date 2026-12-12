@@ -1,0 +1,4 @@
+<resources>
+    <!-- The dark paper of the app shell. -->
+    <color name="splash_paper">#000000</color>
+</resources>
