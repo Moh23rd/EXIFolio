@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
+import '../frames/frame_look.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import 'frame_preview.dart';
@@ -26,6 +27,7 @@ class AnimatedFramePreview extends StatefulWidget {
     this.alignment,
     this.paper,
     this.aspect,
+    this.look = FrameLook.none,
     this.shadow = true,
     this.duration = const Duration(milliseconds: 460),
     this.curve = Curves.easeInOutCubic,
@@ -43,6 +45,9 @@ class AnimatedFramePreview extends StatefulWidget {
 
   /// Shape of the frame. Null keeps the template shape.
   final double? aspect;
+
+  /// The user's caption placement and mark.
+  final FrameLook look;
 
   final bool shadow;
   final Duration duration;
@@ -70,6 +75,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
       extraPhotos: widget.extraPhotos,
       alignment: widget.alignment,
       paper: widget.paper,
+      look: widget.look,
     );
   }
 
@@ -93,7 +99,8 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
         oldWidget.photo != widget.photo ||
         !listEquals(oldWidget.extraPhotos, widget.extraPhotos) ||
         oldWidget.caption != widget.caption ||
-        oldWidget.paper != widget.paper;
+        oldWidget.paper != widget.paper ||
+        oldWidget.look != widget.look;
     if (!aspectChanged && !layoutChanged) return;
 
     final target = _target;
@@ -133,6 +140,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
           alignment: widget.alignment,
           paper: widget.paper,
           aspect: _from + (_to - _from) * t,
+          look: widget.look,
           shadow: widget.shadow,
         );
       },

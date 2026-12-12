@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
+import '../frames/frame_look.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import 'blur_backdrop.dart';
@@ -60,6 +61,7 @@ class FrameExporter {
     CaptionAlignment? alignment,
     FramePaper? paper,
     double? aspect,
+    FrameLook look = FrameLook.none,
   }) async {
     // Read the format from the header and decode from the file. The source
     // file is never loaded into the Dart heap.
@@ -97,6 +99,7 @@ class FrameExporter {
         alignment: alignment,
         paper: paper,
         aspect: aspect,
+        look: look,
       );
 
       var scale = photo.width / composition.contentWidth;

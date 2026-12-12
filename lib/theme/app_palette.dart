@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// The frame templates carry their own paper colours; this palette styles the
 /// screens around the frame. [soft] is a quiet fill for a control that must
-/// look tappable without a border.
+/// look tappable without a border. The shell is black and white only.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -16,26 +16,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.hairline,
     required this.shadow,
   });
-
-  static const light = AppPalette(
-    paper: Color(0xFFF2ECE1),
-    surface: Color(0xFFFBF7EF),
-    soft: Color(0xFFF0E7D7),
-    ink: Color(0xFF26221C),
-    inkSoft: Color(0xFF6B6458),
-    hairline: Color(0xFFDCD3C2),
-    shadow: Color(0xFF2A2620),
-  );
-
-  static const dark = AppPalette(
-    paper: Color(0xFF15130F),
-    surface: Color(0xFF1C1813),
-    soft: Color(0xFF231E18),
-    ink: Color(0xFFF2EADC),
-    inkSoft: Color(0xFFA79C8A),
-    hairline: Color(0xFF3A342A),
-    shadow: Color(0xFF000000),
-  );
 
   /// Pure black and white, no warm tint.
   static const monoLight = AppPalette(
@@ -111,5 +91,5 @@ class AppPalette extends ThemeExtension<AppPalette> {
 extension AppPaletteContext on BuildContext {
   /// The shell palette for the current theme.
   AppPalette get palette =>
-      Theme.of(this).extension<AppPalette>() ?? AppPalette.light;
+      Theme.of(this).extension<AppPalette>() ?? AppPalette.monoLight;
 }

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed icon layer: the print card, the photo window and two dash lines.
-     The card sits in the middle 72 of the 108 units, where a launcher shows
-     the layer, and keeps the shape of the full icon. -->
+<!-- Themed icon layer: a white print card with the photo window cut out and
+     the two caption dashes. The card sits in the middle 72 of the 108 units,
+     where a launcher shows the layer, and keeps the shape of the full icon.
+     The window is a hole, so the launcher tint shows through it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -10,8 +11,8 @@
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M35.6,28h36.8a6.7,6.7 0 0 1 6.7,6.7v38.6a6.7,6.7 0 0 1 -6.7,6.7h-36.8a6.7,6.7 0 0 1 -6.7,-6.7v-38.6a6.7,6.7 0 0 1 6.7,-6.7z M35,32.3h38a1.8,1.8 0 0 1 1.8,1.8v24.9a1.8,1.8 0 0 1 -1.8,1.8h-38a1.8,1.8 0 0 1 -1.8,-1.8v-24.9a1.8,1.8 0 0 1 1.8,-1.8z" />
+        android:pathData="M38.34,26.19h31.32a5.94,5.94 0 0 1 5.94,5.94v43.74a5.94,5.94 0 0 1 -5.94,5.94h-31.32a5.94,5.94 0 0 1 -5.94,-5.94v-43.74a5.94,5.94 0 0 1 5.94,-5.94z M36.68,29.43h34.64a1.04,1.04 0 0 1 1.04,1.04v31.29a1.04,1.04 0 0 1 -1.04,1.04h-34.64a1.04,1.04 0 0 1 -1.04,-1.04v-31.29a1.04,1.04 0 0 1 1.04,-1.04z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M33.2,66.2h17.9a1.15,1.15 0 0 1 0,2.3h-17.9a1.15,1.15 0 0 1 0,-2.3z M52.4,66.2h7.6a1.15,1.15 0 0 1 0,2.3h-7.6a1.15,1.15 0 0 1 0,-2.3z M61.3,66.2h12.7a1.15,1.15 0 0 1 0,2.3h-12.7a1.15,1.15 0 0 1 0,-2.3z M34.2,69.6h9.9a1.15,1.15 0 0 1 0,2.3h-9.9a1.15,1.15 0 0 1 0,-2.3z M45.3,69.6h9.9a1.15,1.15 0 0 1 0,2.3h-9.9a1.15,1.15 0 0 1 0,-2.3z M56.4,69.6h9.9a1.15,1.15 0 0 1 0,2.3h-9.9a1.15,1.15 0 0 1 0,-2.3z" />
+        android:pathData="M36.25,67.53h17.87a0.61,0.61 0 0 1 0,1.22h-17.87a0.61,0.61 0 0 1 0,-1.22z M38.45,70.42h9.8a0.61,0.61 0 0 1 0,1.22h-9.8a0.61,0.61 0 0 1 0,-1.22z" />
 </vector>

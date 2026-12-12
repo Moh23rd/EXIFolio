@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
+import '../frames/frame_look.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../theme/app_theme.dart';
@@ -25,6 +26,7 @@ class FullFrameScreen extends StatelessWidget {
     this.alignment,
     this.paper,
     this.aspect,
+    this.look = FrameLook.none,
   });
 
   /// The page is always dark, so its system bar icons are always light.
@@ -50,6 +52,7 @@ class FullFrameScreen extends StatelessWidget {
   final CaptionAlignment? alignment;
   final FramePaper? paper;
   final double? aspect;
+  final FrameLook look;
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +80,7 @@ class FullFrameScreen extends StatelessWidget {
                         alignment: alignment,
                         paper: paper,
                         aspect: aspect,
+                        look: look,
                         shadow: false,
                       ),
                     ),

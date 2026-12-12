@@ -47,12 +47,10 @@ class _ExifFrameAppState extends State<ExifFrameApp> {
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(
               Brightness.light,
-              style: _settings.themeStyle,
               screenRadius: _screenRadius,
             ),
             darkTheme: buildAppTheme(
               Brightness.dark,
-              style: _settings.themeStyle,
               screenRadius: _screenRadius,
             ),
             themeMode: _settings.themeMode,
@@ -77,8 +75,6 @@ class _ExifFrameAppState extends State<ExifFrameApp> {
                 child: child ?? const SizedBox.shrink(),
               );
             },
-            // A theme swap is instant: the paper corner and the squircle cannot
-            // blend without a jump, because they are different shapes.
             themeAnimationDuration: Duration.zero,
             home: const HomeScreen(),
           );

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
+import '../frames/frame_look.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../theme/app_corners.dart';
@@ -36,6 +37,7 @@ class AspectRatioScreen extends StatefulWidget {
     this.aspect,
     this.alignment,
     this.paper,
+    this.look = FrameLook.none,
   });
 
   final ui.Image photo;
@@ -48,6 +50,7 @@ class AspectRatioScreen extends StatefulWidget {
   final double? aspect;
   final CaptionAlignment? alignment;
   final FramePaper? paper;
+  final FrameLook look;
 
   @override
   State<AspectRatioScreen> createState() => _AspectRatioScreenState();
@@ -82,6 +85,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
         extraPhotos: widget.extraPhotos,
         alignment: widget.alignment,
         paper: widget.paper,
+        look: widget.look,
       );
 
   @override
@@ -120,6 +124,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                   alignment: widget.alignment,
                   paper: widget.paper,
                   aspect: _aspect,
+                  look: widget.look,
                 ),
                 fullPreview: FullFrameScreen(
                   photo: widget.photo,
@@ -130,6 +135,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                   alignment: widget.alignment,
                   paper: widget.paper,
                   aspect: _aspect,
+                  look: widget.look,
                 ),
                 controls: PageScroll(
                   key: const Key('aspect-controls'),

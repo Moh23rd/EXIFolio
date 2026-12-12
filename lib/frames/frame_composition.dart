@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 import 'frame_caption.dart';
+import 'frame_look.dart';
 import 'frame_paper.dart';
 import 'frame_template.dart';
 
@@ -23,6 +24,7 @@ class FrameComposition {
     this.alignment,
     this.paper,
     this.aspect,
+    this.look = FrameLook.none,
     this.referenceWidth = 1000,
   }) {
     _layout();
@@ -51,6 +53,9 @@ class FrameComposition {
   /// whole photo stays visible; the extra space uses the paper.
   final double? aspect;
 
+  /// The user's caption placement and mark, on top of the template.
+  final FrameLook look;
+
   final double referenceWidth;
 
   /// The width / height of the frame these values paint, without keeping the
@@ -64,6 +69,7 @@ class FrameComposition {
     CaptionAlignment? alignment,
     FramePaper? paper,
     double? aspect,
+    FrameLook look = FrameLook.none,
   }) {
     final probe = FrameComposition(
       template: template,
@@ -73,6 +79,7 @@ class FrameComposition {
       alignment: alignment,
       paper: paper,
       aspect: aspect,
+      look: look,
     );
     final value = probe.size.width / probe.size.height;
     probe.dispose();
@@ -96,12 +103,22 @@ class FrameComposition {
   ui.Rect? captionRule;
   ui.Rect? headerRule;
 
+  /// The dot of the caption mark, when the user asks for one.
+  ui.Rect? captionDot;
+
+  /// The free text box at the foot of the caption, when it has a border.
+  ui.Rect? textBoxRect;
+
   TextPainter? _headline;
   TextPainter? _detail;
   TextPainter? _date;
+  TextPainter? _signature;
+  TextPainter? _textBox;
   ui.Offset _headlineOffset = ui.Offset.zero;
   ui.Offset _detailOffset = ui.Offset.zero;
   ui.Offset _dateOffset = ui.Offset.zero;
+  ui.Offset _signatureOffset = ui.Offset.zero;
+  ui.Offset _textBoxOffset = ui.Offset.zero;
 
   TextPainter? _headerLeft;
   TextPainter? _headerRight;
@@ -161,8 +178,15 @@ class FrameComposition {
       ? const Color(0xFFB6AB99)
       : const Color(0xFF8B8375);
 
+  /// The shape of the photo opening: always the shape of the photo, so the
+  /// frame never removes part of it.
   double get _photoAspect =>
       photo.height <= 0 ? 1.0 : photo.width / photo.height;
+
+  /// True when the caption sits on the photo rather than under it.
+  bool get isOverlay =>
+      (look.placement ?? template.captionPlacement) ==
+      CaptionPlacement.overlayBottom;
 
   void _layout() {
     switch (template.layout) {
@@ -254,8 +278,7 @@ class FrameComposition {
   void _layoutStandard() {
     final width = referenceWidth;
     final bleed = template.bleedPhoto;
-    final isOverlay =
-        template.captionPlacement == CaptionPlacement.overlayBottom;
+    final isOverlay = this.isOverlay;
 
     final marginFraction = template.pageMargin;
     final margin = width * marginFraction;
@@ -292,8 +315,20 @@ class FrameComposition {
     final dateHeight = _date?.height ?? 0;
     final headlineGap = headlineHeight > 0 ? width * template.lineGap : 0.0;
     final dateGap = detailHeight > 0 ? width * template.lineGap * 0.55 : 0.0;
+    final signatureHeight = _signature?.height ?? 0;
+    final signatureGap = signatureHeight > 0 ? width * template.lineGap * 1.6 : 0.0;
+    final textBoxHeight = _textBox == null ? 0.0 : _textBox!.height + width * 0.028;
+    final textBoxGap = textBoxHeight > 0 ? width * 0.022 : 0.0;
     final blockHeight =
-        headlineHeight + headlineGap + detailHeight + dateGap + dateHeight;
+        headlineHeight +
+        headlineGap +
+        detailHeight +
+        dateGap +
+        dateHeight +
+        signatureGap +
+        signatureHeight +
+        textBoxGap +
+        textBoxHeight;
 
     final blockTop = printBottom + width * template.captionGap;
 
@@ -314,17 +349,27 @@ class FrameComposition {
         headlineGap,
         dateGap,
       );
+      _placeNotes(
+        width,
+        margin + innerPad,
+        textWidth - innerPad * 2,
+        overlayTop,
+        blockHeight,
+        dateGap,
+      );
+      _layoutMark(
+        width,
+        margin + innerPad,
+        textWidth - innerPad * 2,
+        overlayTop - width * 0.028,
+      );
     } else {
       final trailingBase = bleed ? template.captionInset : marginFraction;
       final bottomPad = width * trailingBase * template.captionTrailing;
       naturalSize = ui.Size(width, blockTop + blockHeight + bottomPad);
       _placeText(textLeft, blockTop, textWidth, headlineGap, dateGap);
-
-      if (template.ornament == FrameOrnament.ruleAboveCaption) {
-        final ruleWidth = math.min(textWidth, width * 0.2);
-        final y = blockTop - width * 0.03;
-        captionRule = ui.Rect.fromLTWH(textLeft, y, ruleWidth, width * 0.0024);
-      }
+      _placeNotes(width, textLeft, textWidth, blockTop, blockHeight, dateGap);
+      _layoutMark(width, textLeft, textWidth, blockTop - width * 0.032);
     }
 
     _fitToFrame(naturalSize);
@@ -577,6 +622,142 @@ class FrameComposition {
         maxLines: 2,
       );
     }
+
+    // The two custom blocks: a signature line and a free text box. Both sit
+    // under the caption, in the same measure, so the frame keeps one column.
+    final signature = caption.signature?.trim() ?? '';
+    if (signature.isNotEmpty) {
+      _signature = _painter(
+        signature,
+        TextStyle(
+          fontFamily: 'InstrumentSerif',
+          fontStyle: ui.FontStyle.italic,
+          fontSize: width * (template.headlineSize * 0.86),
+          height: 1.15,
+          color: inkMutedColor,
+        ),
+        maxWidth,
+        maxLines: 1,
+        textAlign: ui.TextAlign.left,
+      );
+    }
+
+    final note = caption.textBox?.trim() ?? '';
+    if (note.isNotEmpty) {
+      _textBox = _painter(
+        note,
+        TextStyle(
+          fontFamily: 'InstrumentSans',
+          fontSize: width * (template.detailSize * 0.82).clamp(0.011, 0.015),
+          height: 1.45,
+          color: inkColor,
+          fontVariations: const [ui.FontVariation('wght', 450)],
+        ),
+        maxWidth - width * 0.028,
+        maxLines: 4,
+        textAlign: ui.TextAlign.left,
+      );
+    }
+  }
+
+  /// Places the signature and the text box under the caption lines.
+  void _placeNotes(
+    double width,
+    double left,
+    double textWidth,
+    double blockTop,
+    double blockHeight,
+    double dateGap,
+  ) {
+    final headline = _headline;
+    final detail = _detail;
+    final date = _date;
+    var y = blockTop;
+    if (headline != null) y += headline.height;
+    if (headline != null && detail != null) y += width * template.lineGap;
+    if (detail != null) y += detail.height + dateGap;
+    if (date != null) y += date.height;
+
+    final signature = _signature;
+    if (signature != null) {
+      y += width * template.lineGap * 1.6;
+      _signatureOffset = ui.Offset(_alignedX(left, textWidth, signature.width), y);
+      y += signature.height;
+    }
+
+    final box = _textBox;
+    if (box != null) {
+      y += width * 0.022;
+      final pad = width * 0.014;
+      textBoxRect = ui.Rect.fromLTWH(
+        left,
+        y,
+        textWidth,
+        box.height + pad * 2,
+      );
+      _textBoxOffset = ui.Offset(left + pad, y + pad);
+    }
+  }
+
+  double _alignedX(double left, double textWidth, double painterWidth) {
+    return switch (captionAlignment) {
+      CaptionAlignment.center => left + math.max(0, (textWidth - painterWidth) / 2),
+      CaptionAlignment.right => left + math.max(0, textWidth - painterWidth),
+      CaptionAlignment.left => left,
+    };
+  }
+
+  /// Draws the mark above the caption: a dot and a short rule. `none` falls
+  /// back to the mark the template draws, so a design keeps its own look.
+  void _layoutMark(double width, double left, double textWidth, double y) {
+    final mark = look.mark;
+    if (mark == FrameMark.none) {
+      if (template.ornament != FrameOrnament.ruleAboveCaption) return;
+      captionRule = ui.Rect.fromLTWH(
+        left,
+        y,
+        math.min(textWidth, width * 0.2),
+        width * 0.0024,
+      );
+      return;
+    }
+
+    final ruleWidth = math.min(textWidth * 0.34, width * 0.2);
+    final thickness = width * 0.0024;
+    final dot = width * 0.009;
+    switch (mark) {
+      case FrameMark.none:
+        return;
+      case FrameMark.left:
+        captionDot = ui.Rect.fromLTWH(left, y - dot * 0.3, dot, dot);
+        captionRule = ui.Rect.fromLTWH(
+          left + dot * 2,
+          y + dot * 0.2,
+          ruleWidth,
+          thickness,
+        );
+      case FrameMark.right:
+        captionRule = ui.Rect.fromLTWH(
+          left + textWidth - ruleWidth - dot * 2,
+          y + dot * 0.2,
+          ruleWidth,
+          thickness,
+        );
+        captionDot = ui.Rect.fromLTWH(left + textWidth - dot, y - dot * 0.3, dot, dot);
+      case FrameMark.centre:
+        captionDot = ui.Rect.fromLTWH(
+          left + textWidth / 2 - dot / 2,
+          y - dot * 1.6,
+          dot,
+          dot,
+        );
+        captionRule = ui.Rect.fromLTWH(
+          left + (textWidth - ruleWidth) / 2,
+          y,
+          ruleWidth,
+          thickness,
+        );
+    }
   }
 
   TextStyle _sansStyle(
@@ -680,6 +861,22 @@ class FrameComposition {
       canvas.drawRect(rule, ui.Paint()..color = accentColor);
     }
 
+    final dot = captionDot;
+    if (dot != null) {
+      canvas.drawOval(dot, ui.Paint()..color = accentColor);
+    }
+
+    final box = textBoxRect;
+    if (box != null) {
+      canvas.drawRect(
+        box,
+        ui.Paint()
+          ..style = ui.PaintingStyle.stroke
+          ..strokeWidth = referenceWidth * 0.0016
+          ..color = inkColor.withValues(alpha: 0.28),
+      );
+    }
+
     final panel = captionPanel;
     if (panel != null) {
       canvas.drawRect(
@@ -694,6 +891,8 @@ class FrameComposition {
     _headline?.paint(canvas, _headlineOffset);
     _detail?.paint(canvas, _detailOffset);
     _date?.paint(canvas, _dateOffset);
+    _signature?.paint(canvas, _signatureOffset);
+    _textBox?.paint(canvas, _textBoxOffset);
 
     canvas.restore();
   }
@@ -745,12 +944,13 @@ class FrameComposition {
       }
       final image = photos[index];
       final aspect = image.height <= 0 ? 1.0 : image.width / image.height;
+      final target = _coverRect(cell, aspect);
       canvas.save();
       canvas.clipRRect(rounded);
       canvas.drawImageRect(
         image,
-        ui.Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-        _coverRect(cell, aspect),
+        _fullSourceRect,
+        target,
         ui.Paint()
           ..filterQuality = ui.FilterQuality.high
           ..isAntiAlias = true,
@@ -816,8 +1016,12 @@ class FrameComposition {
     _footerRight?.paint(canvas, _footerRightOffset);
   }
 
-  /// The whole photo. The frame shape never crops it.
-  ui.Rect get _sourceRect =>
+  /// The part of the photo the opening shows: the whole photo, so the frame
+  /// never removes part of it.
+  ui.Rect get _sourceRect => _fullSourceRect;
+
+  /// The whole photo, for the blur paper.
+  ui.Rect get _fullSourceRect =>
       ui.Rect.fromLTWH(0, 0, photo.width.toDouble(), photo.height.toDouble());
 
   /// The soft photo paper, cropped to cover the page.
@@ -865,7 +1069,7 @@ class FrameComposition {
     );
     canvas.drawImageRect(
       photo,
-      _sourceRect,
+      _fullSourceRect,
       _coverRect(bounds, photoAspect),
       ui.Paint()
         ..filterQuality = ui.FilterQuality.high
@@ -914,6 +1118,8 @@ class FrameComposition {
     _headline?.dispose();
     _detail?.dispose();
     _date?.dispose();
+    _signature?.dispose();
+    _textBox?.dispose();
     _headerLeft?.dispose();
     _headerRight?.dispose();
     _footerLeft?.dispose();

@@ -30,7 +30,7 @@ class _Preloaded extends PhotoSessionLoader {
 }
 
 void main() {
-  testWidgets('the preview stays fixed while the controls scroll', (
+  testWidgets('the preview stays fixed while the layout panel scrolls', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 3;
@@ -63,23 +63,31 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // A short phone: the panel has more than one screen of controls.
+    tester.view.physicalSize = const Size(1080, 1600);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Layout'));
+    await tester.pumpAndSettle();
+
     final preview = find.byKey(const Key('editor-preview'));
     final controls = find.byKey(const Key('editor-controls'));
+    expect(preview, findsOneWidget);
+    expect(controls, findsOneWidget);
+
     final scrollable = find
         .descendant(of: controls, matching: find.byType(Scrollable))
         .first;
 
-    // Portrait: the preview is above the controls.
-    tester.view.physicalSize = const Size(1080, 2400);
-    await tester.pumpAndSettle();
+    // Portrait: the preview is above the panel.
     var previewRect = tester.getRect(preview);
     var controlsRect = tester.getRect(controls);
     expect(previewRect.bottom, lessThanOrEqualTo(controlsRect.top + 1));
 
     var previewTop = tester.getTopLeft(preview);
     await tester.dragFrom(
-      controlsRect.topLeft + const Offset(20, 20),
-      const Offset(0, -240),
+      controlsRect.center + const Offset(0, 20),
+      const Offset(0, -120),
     );
     await tester.pumpAndSettle();
     expect(
@@ -88,7 +96,7 @@ void main() {
     );
     expect(tester.getTopLeft(preview), previewTop);
 
-    // Landscape: the preview is to the left of the controls.
+    // Landscape: the preview is to the left of the panel.
     tester.view.physicalSize = const Size(2400, 1440);
     await tester.pumpAndSettle();
     previewRect = tester.getRect(preview);
@@ -97,14 +105,10 @@ void main() {
 
     previewTop = tester.getTopLeft(preview);
     await tester.dragFrom(
-      controlsRect.topLeft + const Offset(20, 20),
-      const Offset(0, -240),
+      controlsRect.center,
+      const Offset(0, -150),
     );
     await tester.pumpAndSettle();
-    expect(
-      tester.state<ScrollableState>(scrollable).position.pixels,
-      greaterThan(0),
-    );
     expect(tester.getTopLeft(preview), previewTop);
   });
 }

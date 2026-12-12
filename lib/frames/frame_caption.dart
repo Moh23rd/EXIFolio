@@ -2,6 +2,46 @@ import 'package:flutter/foundation.dart';
 
 import '../models/photo_exif.dart';
 
+/// The text the user typed over the frame text.
+///
+/// A null field keeps what the file says. An empty string clears the line, so
+/// a user can take a line out without losing the EXIF data behind it.
+@immutable
+class FrameText {
+  const FrameText({this.headline, this.details, this.date});
+
+  final String? headline;
+  final String? details;
+  final String? date;
+
+  bool get isEmpty => headline == null && details == null && date == null;
+
+  FrameText copyWith({
+    String? headline,
+    String? details,
+    String? date,
+    bool clearHeadline = false,
+    bool clearDetails = false,
+    bool clearDate = false,
+  }) {
+    return FrameText(
+      headline: clearHeadline ? null : (headline ?? this.headline),
+      details: clearDetails ? null : (details ?? this.details),
+      date: clearDate ? null : (date ?? this.date),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is FrameText &&
+      other.headline == headline &&
+      other.details == details &&
+      other.date == date;
+
+  @override
+  int get hashCode => Object.hash(headline, details, date);
+}
+
 /// The text that goes under (or over) the photo in a frame.
 @immutable
 class FrameCaption {
@@ -12,6 +52,8 @@ class FrameCaption {
     this.monthDay,
     this.weekday,
     this.year,
+    this.signature,
+    this.textBox,
   });
 
   /// Serif line, normally the place: `Kamakura, Japan`.
@@ -32,6 +74,12 @@ class FrameCaption {
   /// Year: `2026`. Used by Phone and One Day.
   final String? year;
 
+  /// A handwritten line under the caption, set in the serif italic.
+  final String? signature;
+
+  /// A free text block at the foot of the caption.
+  final String? textBox;
+
   factory FrameCaption.fromExif(PhotoExif exif) {
     final details = exif.detailsLine;
     return FrameCaption(
@@ -44,8 +92,47 @@ class FrameCaption {
     );
   }
 
+  /// This caption with the user's text on top. A null field keeps the file
+  /// text; an empty string takes the line out.
+  FrameCaption withText(FrameText text) {
+    String? line(String? typed, String? current) =>
+        typed == null ? current : (typed.trim().isEmpty ? null : typed);
+
+    return FrameCaption(
+      headline: line(text.headline, headline),
+      details: line(text.details, details) ?? '',
+      dateLine: line(text.date, dateLine),
+      monthDay: monthDay,
+      weekday: weekday,
+      year: year,
+      signature: _clean(signature),
+      textBox: _clean(textBox),
+    );
+  }
+
+  /// This caption with a signature and a text box. Null or blank removes one.
+  FrameCaption withNotes({String? signature, String? textBox}) {
+    return FrameCaption(
+      headline: headline,
+      details: details,
+      dateLine: dateLine,
+      monthDay: monthDay,
+      weekday: weekday,
+      year: year,
+      signature: _clean(signature),
+      textBox: _clean(textBox),
+    );
+  }
+
+  static String? _clean(String? value) {
+    final text = value?.trim();
+    return text == null || text.isEmpty ? null : text;
+  }
+
   bool get isEmpty =>
       (headline == null || headline!.trim().isEmpty) &&
       details.trim().isEmpty &&
-      (dateLine == null || dateLine!.trim().isEmpty);
+      (dateLine == null || dateLine!.trim().isEmpty) &&
+      signature == null &&
+      textBox == null;
 }

@@ -1,26 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../theme/theme_style.dart';
-
 /// Holds the choices that outlive one visit to a screen, and saves them to the
-/// phone: the theme style and the brightness.
+/// phone: the brightness.
 class SettingsController extends ChangeNotifier {
-  SettingsController({
-    ThemeMode mode = ThemeMode.system,
-    ThemeStyle style = ThemeStyle.mono,
-  }) : _themeMode = mode,
-       _themeStyle = style;
+  SettingsController({ThemeMode mode = ThemeMode.system}) : _themeMode = mode;
 
   static const _themeKey = 'theme_mode';
-  static const _styleKey = 'theme_style';
 
   ThemeMode _themeMode;
-  ThemeStyle _themeStyle;
 
   ThemeMode get themeMode => _themeMode;
-
-  ThemeStyle get themeStyle => _themeStyle;
 
   /// Reads the saved choices. A missing plugin or a broken value keeps the
   /// defaults, so the app always starts.
@@ -32,13 +22,8 @@ class SettingsController extends ChangeNotifier {
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       };
-      final style = switch (prefs.getString(_styleKey)) {
-        'paper' => ThemeStyle.paper,
-        _ => ThemeStyle.mono,
-      };
-      if (mode != _themeMode || style != _themeStyle) {
+      if (mode != _themeMode) {
         _themeMode = mode;
-        _themeStyle = style;
         notifyListeners();
       }
     } on Object {
@@ -53,18 +38,6 @@ class SettingsController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_themeKey, mode.name);
-    } on Object {
-      // The choice still applies for this session.
-    }
-  }
-
-  Future<void> setThemeStyle(ThemeStyle style) async {
-    if (style == _themeStyle) return;
-    _themeStyle = style;
-    notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_styleKey, style.name);
     } on Object {
       // The choice still applies for this session.
     }

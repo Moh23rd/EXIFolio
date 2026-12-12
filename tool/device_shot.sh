@@ -17,8 +17,6 @@ mkdir -p "$(dirname "$OUT")"
 # Start with an empty log, so an old marker cannot match.
 adb -s "$DEVICE" logcat -c || true
 
-# Keep the app on the device after the drive, so the launcher shot below can
-# find its icon. Without the flag the drive removes the app when it finishes.
 flutter drive \
   --driver=test_driver/mono_shots_driver.dart \
   --target=integration_test/mono_shots_test.dart \

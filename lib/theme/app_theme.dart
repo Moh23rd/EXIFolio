@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_corners.dart';
 import 'app_palette.dart';
-import 'theme_style.dart';
 
 abstract final class AppFonts {
   /// The app chrome uses Plus Jakarta Sans: a geometric face with round joints
@@ -121,27 +120,14 @@ abstract final class AppText {
   }
 }
 
-/// Builds the shell theme.
+/// Builds the shell theme: black and white, continuous corners.
 ///
-/// [style] picks the black and white look or the warm paper look.
 /// [screenRadius] is the corner radius of the phone display, in logical
-/// pixels; the mono style turns its curves at the same rate.
-ThemeData buildAppTheme(
-  Brightness brightness, {
-  ThemeStyle style = ThemeStyle.mono,
-  double screenRadius = 24,
-}) {
+/// pixels; the shell turns its curves at the same rate.
+ThemeData buildAppTheme(Brightness brightness, {double screenRadius = 24}) {
   final dark = brightness == Brightness.dark;
-  final palette = switch (style) {
-    ThemeStyle.paper => dark ? AppPalette.dark : AppPalette.light,
-    ThemeStyle.mono => dark ? AppPalette.monoDark : AppPalette.monoLight,
-  };
-  final corners = style == ThemeStyle.paper
-      ? AppCorners.paper
-      : AppCorners(
-          radius: screenRadius.clamp(20, 30),
-          continuous: true,
-        );
+  final palette = dark ? AppPalette.monoDark : AppPalette.monoLight;
+  final corners = AppCorners(radius: screenRadius.clamp(20, 30));
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,

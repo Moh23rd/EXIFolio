@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
+import '../frames/frame_look.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../frames/templates.dart';
@@ -14,23 +17,24 @@ import '../services/frame_exporter.dart';
 import '../services/photo_importer.dart';
 import '../services/photo_session.dart';
 import '../services/temp_storage.dart';
-import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
 import '../widgets/app_route.dart';
-import '../widgets/editor_workbench.dart';
-import '../widgets/frame_preview.dart';
+import '../widgets/editor_panels.dart';
 import '../widgets/full_frame_view.dart';
-import '../widgets/metadata_table.dart';
-import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
-import '../widgets/screen_bar.dart';
 import 'aspect_ratio_screen.dart';
-import 'frame_color_screen.dart';
+import 'editor_text_sheet.dart';
 import 'metadata_edit_screen.dart';
 
+/// The one screen where a frame is made.
+///
+/// The frame, the photos and the controls each have a fixed place: the frame
+/// never moves, the four panels take turns under it, and every action sits in
+/// the bottom bar. A batch of photos shares one set of edits; each photo only
+/// keeps its own text from the file.
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
     super.key,
@@ -47,33 +51,95 @@ class EditorScreen extends StatefulWidget {
   State<EditorScreen> createState() => _EditorScreenState();
 }
 
+/// One change the editor can take back.
+class _Snapshot {
+  const _Snapshot({
+    required this.template,
+    required this.text,
+    required this.signature,
+    required this.textBox,
+    required this.look,
+    required this.paper,
+    required this.aspect,
+    required this.alignment,
+  });
+
+  final FrameTemplate template;
+  final FrameText text;
+  final String? signature;
+  final String? textBox;
+  final FrameLook look;
+  final FramePaper? paper;
+  final double? aspect;
+  final CaptionAlignment? alignment;
+}
+
+/// One frame to render: a photo and the photos that fill the other slots.
+class _FrameJob {
+  const _FrameJob(this.photo, this.extras);
+
+  final PhotoSession photo;
+  final List<PhotoSession> extras;
+}
+
 class _EditorScreenState extends State<EditorScreen> {
-  PhotoSession? _session;
-  PhotoExif? _exif;
-  PhotoExif? _originalExif;
+  final List<PhotoSession> _batch = [];
+  int _index = 0;
+
+  /// The EXIF in use for each photo. Editing the details changes one photo.
+  final Map<String, PhotoExif> _exif = {};
+  final Map<String, PhotoExif> _originalExif = {};
+
+  /// Files this screen copied out of the picker, so they can be cleaned up.
+  final Set<String> _picked = {};
+
   String? _error;
   bool _exporting = false;
+  bool _picking = false;
 
   FrameTemplate _template = paperTemplate;
-  CaptionAlignment? _alignment;
+  FrameText _text = const FrameText();
+  String? _signature;
+  String? _textBox;
+  FrameLook _look = FrameLook.none;
   FramePaper? _paper;
   double? _aspect;
+  CaptionAlignment? _alignment;
 
-  /// The photos of the second, third and fourth slots of a multi-photo
-  /// template. The photo the editor opened with is always the first slot.
-  final List<PhotoSession> _extras = [];
-  int _pickingSlot = -1;
+  final List<_Snapshot> _history = [];
+
+  /// The state before a colour drag, kept whole so undo takes back one drag.
+  _Snapshot? _paperEdit;
+
+  EditorTab _tab = EditorTab.templates;
+
+  PhotoSession? get _current =>
+      _batch.isEmpty ? null : _batch[_index.clamp(0, _batch.length - 1)];
+
+  PhotoExif _exifFor(PhotoSession session) =>
+      _exif[session.path] ?? session.exif;
+
+  FrameCaption _baseCaption(PhotoSession session) =>
+      FrameCaption.fromExif(_exifFor(session));
+
+  /// The caption of one photo: the file text under the user's text, plus the
+  /// signature and the text box the user set for the whole batch.
+  FrameCaption _captionFor(PhotoSession session) => _baseCaption(
+    session,
+  ).withText(_text).withNotes(signature: _signature, textBox: _textBox);
 
   List<ui.Image> get _extraPhotos => [
-    for (final session in _extras) session.preview,
+    for (final session in _batch.skip(1).take(3)) session.preview,
   ];
 
-  int get _filledSlots => _session == null ? 0 : 1 + _extras.length;
-
-  FrameCaption get _caption => FrameCaption.fromExif(_exif ?? PhotoExif.empty);
-
-  /// The paper in use: the user's choice, or the template's own default.
-  FramePaper? get _effectivePaper => _paper ?? _template.defaultPaper;
+  bool get _isCustom =>
+      !_look.isEmpty ||
+      !_text.isEmpty ||
+      _signature != null ||
+      _textBox != null ||
+      _paper != null ||
+      _aspect != null ||
+      _alignment != null;
 
   String get _aspectLabel => switch (_aspect) {
     null => 'Auto',
@@ -84,32 +150,38 @@ class _EditorScreenState extends State<EditorScreen> {
     _ => 'Custom',
   };
 
-  /// The shape of the frame on screen. The workbench gives the preview pane
-  /// exactly this height, so the pane ends where the art ends.
+  String get _detailsLabel {
+    final session = _current;
+    if (session == null) return '—';
+    final exif = _exifFor(session);
+    return exif.hasMetadata ? '${exif.tagCount} tags' : 'No EXIF';
+  }
+
+  /// The shape of the frame on screen. The preview takes exactly this shape, so
+  /// no blank band sits under the art.
   double? get _frameAspect {
     final aspect = _aspect;
     if (aspect != null) return aspect;
-    final session = _session;
+    final session = _current;
     if (session == null) return null;
     return FrameComposition.aspectFor(
       template: _template,
-      caption: _caption,
+      caption: _captionFor(session),
       photo: session.preview,
       extraPhotos: _extraPhotos,
       alignment: _alignment,
       paper: _paper,
+      look: _look,
     );
   }
 
-  String get _paperLabel {
-    final paper = _effectivePaper;
-    if (paper?.blur == true) return 'Blur';
-    if (_paper == null) return 'Template';
-    if (paper?.color?.toARGB32() == _template.paper.toARGB32()) {
-      return 'Template';
-    }
-    return 'Custom';
-  }
+  CaptionPlacement get _placement =>
+      _look.placement ?? _template.captionPlacement;
+
+  bool get _placementEditable =>
+      _template.layout == FrameLayout.standard && !_template.splitCaption;
+
+  bool get _markEditable => _template.layout == FrameLayout.standard;
 
   @override
   void initState() {
@@ -125,9 +197,11 @@ class _EditorScreenState extends State<EditorScreen> {
         return;
       }
       setState(() {
-        _session = session;
-        _exif = session.exif;
-        _originalExif = session.exif;
+        _batch.add(session);
+        _picked.add(widget.photoPath);
+        _picked.add(session.path);
+        _exif[session.path] = session.exif;
+        _originalExif[session.path] = session.exif;
       });
     } on Object catch (error) {
       if (mounted) {
@@ -138,24 +212,77 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   void dispose() {
-    for (final session in _extras) {
+    for (final session in _batch) {
       session.dispose();
-      unawaited(TempStorage.releasePickedFile(session.path));
     }
-    _session?.dispose();
-    // The picker keeps its own copy in the app cache. The editor is done with
-    // it, so remove it now instead of leaving tens of megabytes on the phone.
-    unawaited(TempStorage.releasePickedFile(widget.photoPath));
+    for (final path in _picked) {
+      unawaited(TempStorage.releasePickedFile(path));
+    }
     super.dispose();
   }
 
-  /// Fills one slot of a multi-photo template. Tapping a filled slot replaces
-  /// its photo; the first slot is always the photo the editor opened with.
-  Future<void> _pickExtra(int index) async {
-    if (_pickingSlot >= 0) return;
-    setState(() => _pickingSlot = index);
+  _Snapshot _snapshot() => _Snapshot(
+    template: _template,
+    text: _text,
+    signature: _signature,
+    textBox: _textBox,
+    look: _look,
+    paper: _paper,
+    aspect: _aspect,
+    alignment: _alignment,
+  );
+
+  /// Puts a copy of the state on the undo stack, then changes it.
+  void _commit(VoidCallback change) {
+    final snapshot = _snapshot();
+    setState(() {
+      _history.add(snapshot);
+      change();
+    });
+  }
+
+  void _undo() {
+    if (_history.isEmpty) return;
+    setState(() {
+      final snapshot = _history.removeLast();
+      _template = snapshot.template;
+      _text = snapshot.text;
+      _signature = snapshot.signature;
+      _textBox = snapshot.textBox;
+      _look = snapshot.look;
+      _paper = snapshot.paper;
+      _aspect = snapshot.aspect;
+      _alignment = snapshot.alignment;
+    });
+  }
+
+  void _reset() {
+    if (!_isCustom) return;
+    _commit(() {
+      _text = const FrameText();
+      _signature = null;
+      _textBox = null;
+      _look = FrameLook.none;
+      _paper = null;
+      _aspect = null;
+      _alignment = null;
+    });
+  }
+
+  /// Adds a photo to the batch. The edits already made apply to it too.
+  Future<void> _addPhoto() async {
+    if (_picking) return;
+    if (_batch.length >= EditorFilmstrip.maxPhotos) {
+      _showMessage(
+        'A batch holds up to ${EditorFilmstrip.maxPhotos} photos. '
+        'Save these first.',
+      );
+      return;
+    }
+    setState(() => _picking = true);
+    String? path;
     try {
-      final path = await const PhotoImporter().pickFromGallery();
+      path = await const PhotoImporter().pickFromGallery();
       if (path == null) return;
       final session = await widget.loader.load(path);
       if (!mounted) {
@@ -163,118 +290,182 @@ class _EditorScreenState extends State<EditorScreen> {
         unawaited(TempStorage.releasePickedFile(path));
         return;
       }
-      final previous = index - 1 < _extras.length ? _extras[index - 1] : null;
       setState(() {
-        if (index - 1 < _extras.length) {
-          _extras[index - 1] = session;
-        } else {
-          _extras.add(session);
-        }
+        _batch.add(session);
+        _picked.add(path!);
+        _picked.add(session.path);
+        _exif[session.path] = session.exif;
+        _originalExif[session.path] = session.exif;
+        _index = _batch.length - 1;
       });
-      if (previous != null) {
-        previous.dispose();
-        unawaited(TempStorage.releasePickedFile(previous.path));
-      }
     } on Object catch (error) {
       _showMessage('That photo could not be added. $error');
     } finally {
-      if (mounted) setState(() => _pickingSlot = -1);
+      if (mounted) setState(() => _picking = false);
     }
   }
 
-  void _removeExtra(int index) {
-    if (index >= _extras.length) return;
-    final session = _extras.removeAt(index);
+  void _removePhoto(int index) {
+    if (index <= 0 || index >= _batch.length) return;
+    final session = _batch.removeAt(index);
     session.dispose();
+    _exif.remove(session.path);
+    _originalExif.remove(session.path);
+    if (mounted) {
+      setState(() => _index = _index.clamp(0, _batch.length - 1));
+    }
     unawaited(TempStorage.releasePickedFile(session.path));
-    setState(() {});
+  }
+
+  Future<void> _openText(EditorTextField field) async {
+    final session = _current;
+    if (session == null) return;
+    final base = _baseCaption(session);
+    final (value, fromFile) = switch (field) {
+      EditorTextField.headline => (_text.headline, base.headline ?? ''),
+      EditorTextField.details => (_text.details, base.details),
+      EditorTextField.date => (_text.date, base.dateLine ?? ''),
+      EditorTextField.signature => (_signature, ''),
+      EditorTextField.textBox => (_textBox, ''),
+    };
+    final result = await showEditorTextSheet(
+      context,
+      field: field,
+      value: value,
+      fromFile: fromFile,
+    );
+    if (result == null || !mounted) return;
+    _commit(() {
+      switch (field) {
+        case EditorTextField.headline:
+          _text = _text.copyWith(headline: result);
+        case EditorTextField.details:
+          _text = _text.copyWith(details: result);
+        case EditorTextField.date:
+          _text = _text.copyWith(date: result);
+        case EditorTextField.signature:
+          _signature = result.trim().isEmpty ? null : result;
+        case EditorTextField.textBox:
+          _textBox = result.trim().isEmpty ? null : result;
+      }
+    });
   }
 
   Future<void> _openAspect() async {
-    final session = _session;
+    final session = _current;
     if (session == null) return;
     final result = await Navigator.of(context).push<AspectRatioResult>(
       appRoute(
         (context) => AspectRatioScreen(
           photo: session.preview,
           extraPhotos: _extraPhotos,
-          caption: _caption,
+          caption: _captionFor(session),
           template: _template,
           aspect: _aspect,
           alignment: _alignment,
           paper: _paper,
-          blurPhoto: session.blurPhoto,
+          look: _look,
         ),
       ),
     );
-    if (result != null && mounted) setState(() => _aspect = result.aspect);
-  }
-
-  Future<void> _openColor() async {
-    final session = _session;
-    if (session == null) return;
-    final result = await Navigator.of(context).push<FrameColorResult>(
-      appRoute(
-        (context) => FrameColorScreen(
-          photo: session.preview,
-          extraPhotos: _extraPhotos,
-          caption: _caption,
-          template: _template,
-          alignment: _alignment,
-          paper: _effectivePaper,
-          aspect: _aspect,
-          blurPhoto: session.blurPhoto,
-        ),
-      ),
-    );
-    if (result != null && mounted) setState(() => _paper = result.paper);
+    if (result != null && mounted) {
+      _commit(() => _aspect = result.aspect);
+    }
   }
 
   Future<void> _openDetails() async {
-    final exif = _exif;
-    final original = _originalExif;
-    if (exif == null || original == null) return;
+    final session = _current;
+    if (session == null) return;
+    final exif = _exifFor(session);
+    final original = _originalExif[session.path] ?? exif;
     final result = await Navigator.of(context).push<PhotoExif>(
       appRoute((context) => MetadataEditScreen(exif: exif, original: original)),
     );
-    if (result != null && mounted) setState(() => _exif = result);
+    if (result != null && mounted) {
+      setState(() => _exif[session.path] = result);
+    }
   }
 
-  Future<void> _export() async {
-    final session = _session;
-    if (session == null || _exporting) return;
-    final missing = _template.slotCount - _filledSlots;
-    if (missing > 0) {
+  void _selectTemplate(FrameTemplate template) {
+    if (template.id == _template.id) return;
+    _commit(() {
+      _template = template;
+      _alignment = null;
+      _look = _look.copyWith(clearPlacement: true);
+    });
+  }
+
+  void _beginPaperEdit() => _paperEdit = _snapshot();
+
+  void _endPaperEdit() {
+    final start = _paperEdit;
+    _paperEdit = null;
+    if (start == null || start.paper == _paper) return;
+    setState(() => _history.add(start));
+  }
+
+  void _previewPaper(FramePaper? paper) => setState(() => _paper = paper);
+
+  /// The frames to render. A multi-photo template uses the batch as its slots;
+  /// every other template makes one frame per photo.
+  List<_FrameJob> get _jobs {
+    final slots = _template.slotCount;
+    if (slots <= 1) {
+      return [for (final session in _batch) _FrameJob(session, const [])];
+    }
+    if (_batch.length < slots) return const [];
+    return [_FrameJob(_batch.first, _batch.sublist(1, slots))];
+  }
+
+  Future<ExportResult> _render(_FrameJob job) {
+    return const FrameExporter().export(
+      photoPath: job.photo.path,
+      extraPhotoPaths: [for (final session in job.extras) session.path],
+      template: _template,
+      caption: _captionFor(job.photo),
+      alignment: _alignment,
+      paper: _paper,
+      aspect: _aspect,
+      look: _look,
+    );
+  }
+
+  Future<void> _save() async {
+    final jobs = _jobs;
+    if (_batch.isEmpty || _exporting) return;
+    if (jobs.isEmpty) {
       _showMessage(
         'This template needs ${_template.slotCount} photos. '
-        'Add $missing more first.',
+        'Add ${_template.slotCount - _batch.length} more first.',
       );
       return;
     }
     setState(() => _exporting = true);
     try {
-      final result = await const FrameExporter().export(
-        photoPath: session.path,
-        extraPhotoPaths: [for (final extra in _extras) extra.path],
-        template: _template,
-        caption: _caption,
-        alignment: _alignment,
-        paper: _paper,
-        aspect: _aspect,
-      );
-      await Gal.putImageBytes(
-        result.bytes,
-        name:
-            'frames_${DateTime.now().millisecondsSinceEpoch}.${result.format.extension}',
-      );
-      if (!mounted) return;
+      ExportResult? last;
+      var saved = 0;
+      for (final job in jobs) {
+        final result = await _render(job);
+        await Gal.putImageBytes(
+          result.bytes,
+          name:
+              'frames_${DateTime.now().millisecondsSinceEpoch}_$saved.'
+              '${result.format.extension}',
+        );
+        last = result;
+        saved++;
+      }
+      if (!mounted || last == null) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: Text(
-              'Saved to Photos · ${result.format.label} '
-              '${result.pixelLabel} · ${result.sizeLabel}',
+              saved == 1
+                  ? 'Saved to Photos · ${last.format.label} '
+                        '${last.pixelLabel} · ${last.sizeLabel}'
+                  : 'Saved $saved frames · ${last.format.label} '
+                        '${last.pixelLabel}',
             ),
             action: SnackBarAction(label: 'OPEN', onPressed: () => Gal.open()),
           ),
@@ -282,11 +473,45 @@ class _EditorScreenState extends State<EditorScreen> {
     } on GalException catch (error) {
       _showMessage(
         error.type == GalExceptionType.permissionDenied
-            ? 'Frames needs permission to add photos. Allow it in Settings, then try again.'
+            ? 'Frames needs permission to add photos. Allow it in Settings, '
+                  'then try again.'
             : 'The photo could not be saved. ${error.type.name}',
       );
     } on Object catch (error) {
       _showMessage('The frame could not be rendered. $error');
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _share() async {
+    final jobs = _jobs;
+    if (_batch.isEmpty || _exporting) return;
+    if (jobs.isEmpty) {
+      _showMessage(
+        'This template needs ${_template.slotCount} photos. '
+        'Add ${_template.slotCount - _batch.length} more first.',
+      );
+      return;
+    }
+    setState(() => _exporting = true);
+    try {
+      final folder = await Directory.systemTemp.createTemp('frames_share');
+      final files = <XFile>[];
+      for (var index = 0; index < jobs.length; index++) {
+        final result = await _render(jobs[index]);
+        final file = File(
+          '${folder.path}/frames_${index + 1}.${result.format.extension}',
+        );
+        await file.writeAsBytes(result.bytes, flush: true);
+        files.add(XFile(file.path));
+      }
+      if (!mounted) return;
+      await SharePlus.instance.share(
+        ShareParams(files: files, text: 'Made with Frames'),
+      );
+    } on Object catch (error) {
+      _showMessage('The frame could not be shared. $error');
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -305,16 +530,7 @@ class _EditorScreenState extends State<EditorScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            ScreenBar(
-              eyebrow: 'Template',
-              title: _template.name,
-              trailing: PrimaryButton(
-                label: 'Export',
-                onPressed: _session == null ? null : _export,
-                busy: _exporting,
-                compact: true,
-              ),
-            ),
+            _bar(),
             Expanded(child: _content()),
           ],
         ),
@@ -322,20 +538,117 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
+  Widget _bar() {
+    final palette = context.palette;
+    final count = _batch.length;
+    final subtitle = count > 1
+        ? 'Active Template · ${_index + 1} / $count'
+        : (_isCustom ? 'Edited' : 'Active Template');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: Row(
+        children: [
+          const BackArrow(),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  child: Text(
+                    _template.name,
+                    key: ValueKey(_template.id),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.title.copyWith(
+                      color: palette.ink,
+                      fontSize: 19,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.value.copyWith(
+                    color: palette.inkSoft,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Semantics(
+            button: true,
+            enabled: _history.isNotEmpty,
+            label: 'Undo',
+            child: Pressable(
+              child: GestureDetector(
+                key: const Key('editor-undo'),
+                onTap: _history.isEmpty ? null : _undo,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 100),
+                  opacity: _history.isEmpty ? 0.3 : 1,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      Icons.undo,
+                      size: 21,
+                      color: palette.ink,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _content() {
     final error = _error;
     if (error != null) {
-      return _centred(
-        title: 'No frame yet',
-        body: error,
-        action: TextAction(
-          label: 'Choose another photo',
-          onPressed: () => Navigator.of(context).maybePop(),
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'No frame yet',
+                  style: AppText.title.copyWith(color: context.palette.ink),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  error,
+                  style: AppText.note.copyWith(
+                    color: context.palette.inkSoft,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                TextAction(
+                  label: 'Choose another photo',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }
 
-    final session = _session;
+    final session = _current;
     if (session == null) {
       return const Center(
         child: SizedBox(
@@ -346,859 +659,194 @@ class _EditorScreenState extends State<EditorScreen> {
       );
     }
 
-    final exif = _exif ?? PhotoExif.empty;
-    final palette = context.palette;
-    final preview = AnimatedFramePreview(
-      photo: session.preview,
-      extraPhotos: _extraPhotos,
-      blurPhoto: session.blurPhoto,
-      caption: _caption,
-      template: _template,
-      alignment: _alignment,
-      paper: _paper,
-      aspect: _aspect,
-    );
-
-    final controls = PageScroll(
-      key: const Key('editor-controls'),
-      maxWidth: 620,
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
-      children: [
-        _EditorToolbar(
-          aspect: _aspectLabel,
-          paper: _paperLabel,
-          paperSwatch: _effectivePaper?.blur == true
-              ? null
-              : (_effectivePaper?.color ?? _template.paper),
-          paperBlur: _effectivePaper?.blur == true,
-          details: exif.hasMetadata ? '${exif.tagCount} tags' : 'No EXIF',
-          onAspect: _openAspect,
-          onColour: _openColor,
-          onDetails: _openDetails,
-        ),
-        const SizedBox(height: 22),
-        _TemplateStrip(
-          photo: session.preview,
-          blurPhoto: session.blurPhoto,
-          caption: _caption,
-          alignment: _alignment,
-          paper: _paper,
-          aspect: _aspect,
-          selected: _template.id,
-          extraPhotos: _extraPhotos,
-          onSelected: (template) => setState(() => _template = template),
-        ),
-        if (_template.slotCount > 1) ...[
-          const SizedBox(height: 22),
-          SectionHeader(
-            label: 'Photos',
-            trailing: '$_filledSlots / ${_template.slotCount}',
-          ),
-          const SizedBox(height: 10),
-          _PhotoSlots(
-            photos: [session.preview, ..._extraPhotos],
-            slotCount: _template.slotCount,
-            busySlot: _pickingSlot,
-            allowsRemove: _template.slotCount > 1,
-            onPick: _pickExtra,
-            onRemove: _removeExtra,
-          ),
-        ],
-        if (_template.usesCaptionAlignment) ...[
-          const SizedBox(height: 24),
-          SectionHeader(label: 'Caption position'),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final option in CaptionAlignment.values) ...[
-                if (option != CaptionAlignment.left) const SizedBox(width: 8),
-                Expanded(
-                  child: _AlignmentOption(
-                    alignment: option,
-                    selected:
-                        (_alignment ?? _template.captionAlignment) == option,
-                    onTap: () => setState(() => _alignment = option),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-        const SizedBox(height: 26),
-        SectionHeader(
-          label: 'From the file',
-          trailing: exif.hasMetadata
-              ? '${exif.tagCount} tags read'
-              : 'none found',
-        ),
-        MetadataTable(exif: exif),
-        if (!exif.hasMetadata) ...[
-          const SizedBox(height: 12),
-          Text(
-            'This file has no EXIF block. Some apps and chat apps remove it '
-            'when they send a photo. Try the original file from the camera.',
-            style: AppText.note.copyWith(color: palette.inkSoft),
-          ),
-        ],
-      ],
-    );
-
-    return EditorWorkbench(
-      previewKey: const Key('editor-preview'),
-      previewAspect: _frameAspect,
-      preview: preview,
-      fullPreview: FullFrameScreen(
-        photo: session.preview,
-        extraPhotos: _extraPhotos,
-        blurPhoto: session.blurPhoto,
-        caption: _caption,
-        template: _template,
-        alignment: _alignment,
-        paper: _paper,
-        aspect: _aspect,
-      ),
-      controls: controls,
-    );
-  }
-
-  Widget _centred({
-    required String title,
-    required String body,
-    required Widget action,
-  }) {
-    final palette = context.palette;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: AppText.title.copyWith(color: palette.ink)),
-              const SizedBox(height: 10),
-              Text(
-                body,
-                style: AppText.note.copyWith(color: palette.inkSoft),
-              ),
-              const SizedBox(height: 20),
-              action,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The slots of a multi-photo template, in one row and in reading order. A
-/// filled slot keeps the photo; an empty slot asks for one.
-class _PhotoSlots extends StatelessWidget {
-  const _PhotoSlots({
-    required this.photos,
-    required this.slotCount,
-    required this.busySlot,
-    required this.allowsRemove,
-    required this.onPick,
-    required this.onRemove,
-  });
-
-  final List<ui.Image> photos;
-  final int slotCount;
-  final int busySlot;
-  final bool allowsRemove;
-  final ValueChanged<int> onPick;
-  final ValueChanged<int> onRemove;
-
-  @override
-  Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = 8.0;
-        final size = (constraints.maxWidth - gap * (slotCount - 1)) / slotCount;
-        return Row(
-          children: [
-            for (var index = 0; index < slotCount; index++) ...[
-              if (index > 0) const SizedBox(width: gap),
+        final landscape =
+            constraints.maxWidth > constraints.maxHeight &&
+            constraints.maxWidth >= 620;
+        final preview = _preview(session);
+        final panel = _panel(session);
+        final tabs = EditorTabBar(
+          tab: _tab,
+          onTab: (tab) => setState(() => _tab = tab),
+        );
+        final strip = EditorFilmstrip(
+          photos: [for (final entry in _batch) entry.preview],
+          selected: _index,
+          busy: _picking,
+          onSelect: (index) => setState(() => _index = index),
+          onAdd: _addPhoto,
+          onRemove: _removePhoto,
+        );
+        final bottom = EditorBottomBar(
+          onReset: _reset,
+          onShare: _share,
+          onSave: _save,
+          saveLabel: _batch.length > 1 && _template.slotCount <= 1
+              ? 'SAVE ALL'
+              : 'SAVE',
+          saving: _exporting,
+          canReset: _isCustom,
+        );
+
+        if (landscape) {
+          final panelWidth = (constraints.maxWidth * 0.36).clamp(300.0, 420.0);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        key: const Key('editor-preview'),
+                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+                        child: Center(child: preview),
+                      ),
+                    ),
+                    strip,
+                  ],
+                ),
+              ),
               SizedBox(
-                width: size,
-                height: size,
-                child: _PhotoSlot(
-                  index: index,
-                  image: index < photos.length ? photos[index] : null,
-                  busy: busySlot == index,
-                  canRemove:
-                      allowsRemove && index > 0 && index < photos.length,
-                  onTap: () => onPick(index),
-                  onRemove: () => onRemove(index),
+                width: panelWidth,
+                child: Column(
+                  children: [
+                    tabs,
+                    Expanded(child: panel),
+                    bottom,
+                  ],
                 ),
               ),
             ],
+          );
+        }
+
+        final ratio = _frameAspect;
+        final width = constraints.maxWidth - 32;
+        final natural = ratio == null || !ratio.isFinite || ratio <= 0
+            ? constraints.maxHeight * 0.4
+            : width / ratio + 8;
+        // A short phone gives the open panel more room, so a panel of controls
+        // fits without a scroll. The frame stays large enough to read.
+        final cap = constraints.maxHeight >= 700
+            ? 0.42
+            : switch (_tab) {
+                EditorTab.colour || EditorTab.layout => 0.26,
+                EditorTab.content => 0.30,
+                _ => 0.36,
+              };
+        final capHeight = constraints.maxHeight * cap;
+        final height = natural.clamp(
+          150.0,
+          capHeight < 150.0 ? 150.0 : capHeight,
+        );
+        return Column(
+          children: [
+            SizedBox(
+              key: const Key('editor-preview'),
+              height: height,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                child: Center(child: preview),
+              ),
+            ),
+            strip,
+            tabs,
+            Expanded(child: panel),
+            bottom,
           ],
         );
       },
     );
   }
-}
 
-class _PhotoSlot extends StatelessWidget {
-  const _PhotoSlot({
-    required this.index,
-    required this.image,
-    required this.busy,
-    required this.canRemove,
-    required this.onTap,
-    required this.onRemove,
-  });
-
-  final int index;
-  final ui.Image? image;
-  final bool busy;
-  final bool canRemove;
-  final VoidCallback onTap;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final corners = context.corners;
-    final photo = image;
+  Widget _preview(PhotoSession session) {
+    final frame = AnimatedFramePreview(
+      photo: session.preview,
+      extraPhotos: _extraPhotos,
+      blurPhoto: session.blurPhoto,
+      caption: _captionFor(session),
+      template: _template,
+      alignment: _alignment,
+      paper: _paper,
+      aspect: _aspect,
+      look: _look,
+    );
     return Semantics(
       button: true,
-      label: photo == null ? 'Add photo ${index + 1}' : 'Photo ${index + 1}',
-      child: Pressable(
-        child: GestureDetector(
-          onTap: busy ? null : onTap,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(corners.tile),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: palette.soft,
-                    shape: corners.shape(
-                      corners.tile,
-                      BorderSide(
-                        color: palette.ink.withValues(alpha: 0.10),
-                      ),
-                    ),
-                  ),
-                  child: photo == null
-                      ? Center(
-                          child: busy
-                              ? SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 1.4,
-                                    valueColor: AlwaysStoppedAnimation(
-                                      palette.inkSoft,
-                                    ),
-                                  ),
-                                )
-                              : Icon(
-                                  Icons.add,
-                                  size: 18,
-                                  color: palette.inkSoft,
-                                ),
-                        )
-                      : RawImage(image: photo, fit: BoxFit.cover),
-                ),
-                Positioned(
-                  left: 6,
-                  top: 6,
-                  child: Container(
-                    width: 15,
-                    height: 15,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: Color(0x8A000000),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${index + 1}',
-                      style: AppText.micro.copyWith(
-                        color: const Color(0xFFF7F2E8),
-                        fontSize: 8,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                ),
-                if (canRemove)
-                  Positioned(
-                    right: 2,
-                    top: 2,
-                    child: Semantics(
-                      button: true,
-                      label: 'Remove photo ${index + 1}',
-                      child: GestureDetector(
-                        onTap: onRemove,
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          alignment: Alignment.center,
-                          color: Colors.transparent,
-                          child: Container(
-                            width: 15,
-                            height: 15,
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: Color(0x8A000000),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.close,
-                              size: 10,
-                              color: Color(0xFFF7F2E8),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+      label: 'Open full preview',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).push(
+          appRoute(
+            (context) => FullFrameScreen(
+              photo: session.preview,
+              extraPhotos: _extraPhotos,
+              blurPhoto: session.blurPhoto,
+              caption: _captionFor(session),
+              template: _template,
+              alignment: _alignment,
+              paper: _paper,
+              aspect: _aspect,
+              look: _look,
             ),
           ),
         ),
+        child: frame,
       ),
     );
   }
-}
 
-/// Three quiet tiles under the preview. The value under each label says what
-/// is active now, so the editor does not need a second status block.
-class _EditorToolbar extends StatelessWidget {
-  const _EditorToolbar({
-    required this.aspect,
-    required this.paper,
-    required this.paperSwatch,
-    required this.paperBlur,
-    required this.details,
-    required this.onAspect,
-    required this.onColour,
-    required this.onDetails,
-  });
-
-  final String aspect;
-  final String paper;
-  final Color? paperSwatch;
-  final bool paperBlur;
-  final String details;
-  final VoidCallback onAspect;
-  final VoidCallback onColour;
-  final VoidCallback onDetails;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _Tool(
-            icon: Icons.aspect_ratio,
-            label: 'Aspect',
-            value: aspect,
-            onTap: onAspect,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _Tool(
-            icon: Icons.palette_outlined,
-            label: 'Colour',
-            value: paper,
-            swatch: paperSwatch,
-            blur: paperBlur,
-            onTap: onColour,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _Tool(
-            icon: Icons.edit_outlined,
-            label: 'Details',
-            value: details,
-            onTap: onDetails,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Tool extends StatelessWidget {
-  const _Tool({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.onTap,
-    this.swatch,
-    this.blur = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-  final Color? swatch;
-  final bool blur;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final corners = context.corners;
-    return Semantics(
-      button: true,
-      label: '$label: $value',
-      child: Pressable(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: corners.shape(corners.tile),
-            child: Container(
-              height: 78,
-              decoration: ShapeDecoration(
-                color: palette.soft,
-                shape: corners.shape(corners.tile),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (swatch != null)
-                    Container(
-                      width: 16,
-                      height: 16,
-                      decoration: ShapeDecoration(
-                        color: swatch,
-                        shape: corners.shape(
-                          5,
-                          BorderSide(
-                            color: palette.ink.withValues(alpha: 0.16),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    Icon(
-                      blur ? Icons.blur_on : icon,
-                      size: 17,
-                      color: palette.ink,
-                    ),
-                  const SizedBox(height: 8),
-                  Text(
-                    label.toUpperCase(),
-                    style: AppText.micro.copyWith(color: palette.inkSoft),
-                  ),
-                  const SizedBox(height: 2),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(
-                      value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.weight(AppText.value, 500).copyWith(
-                        color: palette.ink,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+  Widget _panel(PhotoSession session) {
+    final panel = switch (_tab) {
+      EditorTab.templates => EditorTemplatesPanel(
+        photo: session.preview,
+        extraPhotos: _extraPhotos,
+        blurPhoto: session.blurPhoto,
+        caption: _captionFor(session),
+        look: _look,
+        paper: _paper,
+        aspect: _aspect,
+        selectedId: _template.id,
+        onSelect: _selectTemplate,
       ),
-    );
-  }
-}
-
-/// A mini frame with the user's own photo, so the template choice is a picture
-/// and not a word.
-class _TemplateCard extends StatelessWidget {
-  const _TemplateCard({
-    required this.template,
-    required this.photo,
-    required this.caption,
-    this.extraPhotos = const [],
-    this.blurPhoto,
-    required this.selected,
-    required this.onTap,
-    this.alignment,
-    this.paper,
-    this.aspect,
-  });
-
-  final FrameTemplate template;
-  final ui.Image photo;
-  final List<ui.Image> extraPhotos;
-  final ui.Image? blurPhoto;
-  final FrameCaption caption;
-  final CaptionAlignment? alignment;
-  final FramePaper? paper;
-  final double? aspect;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final corners = context.corners;
-    final tile = corners.within(corners.tile, 3);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '${template.name} template',
-      child: Pressable(
-        child: GestureDetector(
-          onTap: onTap,
-          child: SizedBox(
-            width: 104,
-            child: Column(
-              children: [
-                SizedBox(
-                  height: 104,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                    padding: const EdgeInsets.all(3),
-                    decoration: ShapeDecoration(
-                      shape: corners.shape(
-                        tile,
-                        BorderSide(
-                          color: selected ? palette.ink : Colors.transparent,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: palette.soft,
-                        shape: corners.shape(tile),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: Center(
-                          child: FramePreview(
-                            photo: photo,
-                            extraPhotos: extraPhotos,
-                            blurPhoto: blurPhoto,
-                            caption: caption,
-                            template: template,
-                            alignment: alignment,
-                            paper: paper,
-                            aspect: aspect,
-                            shadow: false,
-                            cacheRaster: false,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 220),
-                  style: AppText.weight(
-                    AppText.micro,
-                    selected ? 700 : 500,
-                  ).copyWith(
-                    color: selected ? palette.ink : palette.inkSoft,
-                  ),
-                  child: Text(template.name.toUpperCase()),
-                ),
-              ],
-            ),
-          ),
+      EditorTab.layout => EditorLayoutPanel(
+        placement: _placement,
+        placementEditable: _placementEditable,
+        markEditable: _markEditable,
+        mark: _markEditable ? _look.mark : FrameMark.none,
+        aspectLabel: _aspectLabel,
+        detailsLabel: _detailsLabel,
+        onPlacement: (placement) => _commit(
+          () => _look = _look.copyWith(placement: placement),
         ),
+        onMark: (mark) => _commit(() => _look = _look.copyWith(mark: mark)),
+        onAspect: _openAspect,
+        onDetails: _openDetails,
       ),
-    );
-  }
-}
-
-/// The template cards in one row, with arrows that step the row and a counter
-/// that says where the row is.
-class _TemplateStrip extends StatefulWidget {
-  const _TemplateStrip({
-    required this.photo,
-    required this.caption,
-    this.extraPhotos = const [],
-    this.blurPhoto,
-    required this.selected,
-    required this.onSelected,
-    this.alignment,
-    this.paper,
-    this.aspect,
-  });
-
-  final ui.Image photo;
-  final List<ui.Image> extraPhotos;
-  final ui.Image? blurPhoto;
-  final FrameCaption caption;
-  final String selected;
-  final ValueChanged<FrameTemplate> onSelected;
-  final CaptionAlignment? alignment;
-  final FramePaper? paper;
-  final double? aspect;
-
-  @override
-  State<_TemplateStrip> createState() => _TemplateStripState();
-}
-
-class _TemplateStripState extends State<_TemplateStrip> {
-  static const _card = 104.0;
-  static const _gap = 10.0;
-  static const _step = _card + _gap;
-
-  final ScrollController _controller = ScrollController();
-  bool _back = false;
-  bool _forward = true;
-  int _index = 0;
-
-  /// The card the editor is using. The counter follows the pick, not the
-  /// row, so it stays true when the row is scrolled anywhere.
-  int get _selectedIndex {
-    final index = frameTemplates.indexWhere((t) => t.id == widget.selected);
-    return index < 0 ? 0 : index;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(_sync);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
-  }
-
-  @override
-  void dispose() {
-    _controller.removeListener(_sync);
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _sync() {
-    if (!mounted || !_controller.hasClients) return;
-    final position = _controller.position;
-    final back = position.pixels > 2;
-    final forward = position.pixels < position.maxScrollExtent - 2;
-    final index = (position.pixels / _step).round().clamp(
-      0,
-      frameTemplates.length - 1,
-    );
-    if (back == _back && forward == _forward && index == _index) return;
-    setState(() {
-      _back = back;
-      _forward = forward;
-      _index = index;
-    });
-  }
-
-  void _stepBy(double direction) {
-    if (!_controller.hasClients) return;
-    final target = (_controller.offset + direction * _step).clamp(
-      0.0,
-      _controller.position.maxScrollExtent,
-    );
-    _controller.animateTo(
-      target,
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  void _reveal(int index) {
-    if (!_controller.hasClients) return;
-    final position = _controller.position;
-    final target = (index * _step - (position.viewportDimension - _card) / 2)
-        .clamp(0.0, position.maxScrollExtent);
-    _controller.animateTo(
-      target,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text(
-              'TEMPLATE',
-              style: AppText.label.copyWith(color: palette.inkSoft),
-            ),
-            const Spacer(),
-            Text(
-              '${_selectedIndex + 1} / ${frameTemplates.length}',
-              style: AppText.micro.copyWith(color: palette.inkSoft),
-            ),
-            const SizedBox(width: 10),
-            _StripArrow(
-              icon: Icons.chevron_left,
-              tooltip: 'Previous template',
-              onPressed: _back ? () => _stepBy(-1) : null,
-            ),
-            const SizedBox(width: 4),
-            _StripArrow(
-              icon: Icons.chevron_right,
-              tooltip: 'Next template',
-              onPressed: _forward ? () => _stepBy(1) : null,
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 126,
-          child: ShaderMask(
-            shaderCallback: (rect) => const LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Colors.white, Colors.white, Colors.transparent],
-              stops: [0, 0.92, 1],
-            ).createShader(rect),
-            blendMode: BlendMode.dstIn,
-            child: ListView.separated(
-              controller: _controller,
-              scrollDirection: Axis.horizontal,
-              itemCount: frameTemplates.length,
-              separatorBuilder: (_, _) => const SizedBox(width: _gap),
-              itemBuilder: (context, index) {
-                final template = frameTemplates[index];
-                return _TemplateCard(
-                  template: template,
-                  photo: widget.photo,
-                  extraPhotos: widget.extraPhotos,
-                  blurPhoto: widget.blurPhoto,
-                  caption: widget.caption,
-                  alignment: widget.alignment,
-                  paper: widget.paper,
-                  aspect: widget.aspect,
-                  selected: template.id == widget.selected,
-                  onTap: () {
-                    widget.onSelected(template);
-                    _reveal(index);
-                  },
-                );
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One arrow of the template strip. A dim arrow does nothing at the ends.
-class _StripArrow extends StatelessWidget {
-  const _StripArrow({
-    required this.icon,
-    required this.tooltip,
-    this.onPressed,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final enabled = onPressed != null;
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        label: tooltip,
-        child: Pressable(
-          child: GestureDetector(
-            onTap: onPressed,
-            child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 180),
-              opacity: enabled ? 1 : 0.3,
-              child: SizedBox(
-                width: 30,
-                height: 30,
-                child: Icon(icon, size: 19, color: palette.ink),
-              ),
-            ),
-          ),
-        ),
+      EditorTab.content => EditorContentPanel(
+        text: _text,
+        signature: _signature,
+        textBox: _textBox,
+        alignment: _alignment ?? _template.captionAlignment,
+        onEdit: _openText,
+        onAlignment: (alignment) =>
+            _commit(() => _alignment = alignment),
       ),
-    );
-  }
-}
-
-class _AlignmentOption extends StatelessWidget {
-  const _AlignmentOption({
-    required this.alignment,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final CaptionAlignment alignment;
-  final bool selected;
-  final VoidCallback onTap;
-
-  String get _label => switch (alignment) {
-    CaptionAlignment.left => 'Left',
-    CaptionAlignment.center => 'Centre',
-    CaptionAlignment.right => 'Right',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$_label caption position',
-      child: Pressable(
-        child: GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: ShapeDecoration(
-              color: selected ? palette.ink : palette.soft,
-              shape: const StadiumBorder(),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    switch (alignment) {
-                      CaptionAlignment.left => Icons.format_align_left,
-                      CaptionAlignment.center => Icons.format_align_center,
-                      CaptionAlignment.right => Icons.format_align_right,
-                    },
-                    size: 15,
-                    color: selected ? palette.paper : palette.ink,
-                  ),
-                  const SizedBox(width: 8),
-                  AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 200),
-                    style: AppText.button.copyWith(
-                      color: selected ? palette.paper : palette.ink,
-                      fontSize: 11,
-                    ),
-                    child: Text(_label.toUpperCase()),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      EditorTab.colour => EditorColourPanel(
+        paper: _paper,
+        templateColour: _template.paper,
+        onStart: _beginPaperEdit,
+        onChanged: _previewPaper,
+        onEnd: _endPaperEdit,
       ),
+    };
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 140),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: KeyedSubtree(key: ValueKey(_tab), child: panel),
     );
   }
 }

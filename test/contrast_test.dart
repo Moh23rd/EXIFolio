@@ -45,19 +45,4 @@ void main() {
     }
   });
 
-  test('Paper text meets WCAG AA', () {
-    for (final palette in [AppPalette.light, AppPalette.dark]) {
-      final dark = palette.isDark;
-      expect(
-        _ratio(palette.inkSoft, palette.paper),
-        greaterThanOrEqualTo(4.5),
-        reason: 'secondary text on the page, dark=$dark',
-      );
-      expect(
-        _ratio(palette.ink, palette.soft),
-        greaterThanOrEqualTo(4.5),
-        reason: 'text on a quiet button, dark=$dark',
-      );
-    }
-  });
 }

@@ -6,7 +6,6 @@ import 'package:exifframe/screens/editor_screen.dart';
 import 'package:exifframe/services/image_format.dart';
 import 'package:exifframe/services/photo_session.dart';
 import 'package:exifframe/theme/app_theme.dart';
-import 'package:exifframe/widgets/screen_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,13 +31,7 @@ class _Preloaded extends PhotoSessionLoader {
   Future<PhotoSession> load(String path) async => session;
 }
 
-/// The template name in the top bar.
-Finder _title(String name) => find.descendant(
-  of: find.byType(ScreenBar),
-  matching: find.text(name),
-);
-
-/// Says if the strip marks a template card as the chosen one.
+/// Says if the panel marks a template card as the chosen one.
 void _expectSelected(
   WidgetTester tester,
   String name, {
@@ -54,19 +47,8 @@ void _expectSelected(
   );
 }
 
-/// Opacity of one strip arrow: 1 is live, 0.3 is the end of the row.
-double _arrowOpacity(WidgetTester tester, String tooltip) {
-  final opacity = tester.widget<AnimatedOpacity>(
-    find.descendant(
-      of: find.byTooltip(tooltip),
-      matching: find.byType(AnimatedOpacity),
-    ),
-  );
-  return opacity.opacity;
-}
-
 void main() {
-  testWidgets('the strip arrows step the row and a card picks the template', (
+  testWidgets('a card picks the template, and the undo button takes it back', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -101,33 +83,32 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The editor opens on the first template.
-    expect(find.text('1 / 9'), findsOneWidget);
-    expect(_title('Paper'), findsOneWidget);
-    expect(_arrowOpacity(tester, 'Previous template'), 0.3);
+    // The editor opens on the first template, in the template panel.
+    expect(find.text('Paper'), findsWidgets);
+    expect(find.text('Templates'), findsOneWidget);
     _expectSelected(tester, 'Paper', selected: true);
-
-    // A step forward moves the row one card and keeps the pick as it was, so
-    // the counter still names the first template.
-    await tester.tap(find.byTooltip('Next template'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 / 9'), findsOneWidget);
-    expect(_title('Paper'), findsOneWidget);
-    expect(_arrowOpacity(tester, 'Previous template'), 1);
-
-    // A step back returns the row to the start, and the arrow goes dim.
-    await tester.tap(find.byTooltip('Previous template'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 / 9'), findsOneWidget);
-    expect(_arrowOpacity(tester, 'Previous template'), 0.3);
 
     // A tap on a card picks that template.
     await tester.tap(find.bySemanticsLabel(RegExp('^Gallery template')));
     await tester.pumpAndSettle();
-    expect(_title('Gallery'), findsOneWidget);
-    expect(find.text('2 / 9'), findsOneWidget);
+    expect(find.text('Gallery'), findsWidgets);
     _expectSelected(tester, 'Gallery', selected: true);
     _expectSelected(tester, 'Paper', selected: false);
+
+    // Undo brings the first template back.
+    await tester.tap(find.byKey(const Key('editor-undo')));
+    await tester.pumpAndSettle();
+    expect(find.text('Paper'), findsWidgets);
+    _expectSelected(tester, 'Paper', selected: true);
+
+    // The inside filter is honest: no design puts the caption inside yet.
+    await tester.tap(find.text('Inside Photo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No template puts the caption there'), findsOneWidget);
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    _expectSelected(tester, 'Paper', selected: true);
     semantics.dispose();
   });
 }

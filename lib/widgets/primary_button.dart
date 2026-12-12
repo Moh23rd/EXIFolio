@@ -137,8 +137,8 @@ class TextAction extends StatelessWidget {
   }
 }
 
-/// A bar icon: settings, back. The mono style puts it in a squircle that is
-/// concentric with the display corner; the paper style keeps a bare icon.
+/// A bar icon: settings, back. A bare glyph in a 44 pt hit area, like a
+/// toolbar item on iOS.
 class IconAction extends StatelessWidget {
   const IconAction({
     super.key,
@@ -154,17 +154,6 @@ class IconAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final corners = context.corners;
-    if (!corners.continuous) {
-      return Pressable(
-        child: IconButton(
-          onPressed: onPressed,
-          icon: Icon(icon, size: 20),
-          color: palette.ink,
-          tooltip: tooltip,
-        ),
-      );
-    }
     return Pressable(
       child: Tooltip(
         message: tooltip,
@@ -173,15 +162,11 @@ class IconAction extends StatelessWidget {
           label: tooltip,
           child: GestureDetector(
             onTap: onPressed,
-            child: Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: ShapeDecoration(
-                shape: corners.shape(13),
-                color: palette.soft,
-              ),
-              child: Icon(icon, size: 19, color: palette.ink),
+            behavior: HitTestBehavior.opaque,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(icon, size: 21, color: palette.ink),
             ),
           ),
         ),

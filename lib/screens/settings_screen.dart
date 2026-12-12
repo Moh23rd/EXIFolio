@@ -5,91 +5,50 @@ import '../settings/settings_controller.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
-import '../theme/theme_style.dart';
 import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/screen_bar.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
   @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _aboutOpen = false;
+
+  @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final settings = SettingsScope.of(context);
+    final palette = context.palette;
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenBar(eyebrow: 'App', title: 'Settings'),
+            const ScreenBar(title: 'Settings'),
             Expanded(
               child: PageScroll(
                 maxWidth: 620,
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
                 children: [
-                  const _SectionLabel('Style'),
-                  for (final option in _styleOptions)
-                    _ChoiceRow(
-                      label: option.label,
-                      note: option.note,
-                      selected: settings.themeStyle == option.style,
-                      onTap: () => settings.setThemeStyle(option.style),
-                    ),
-                  const SizedBox(height: 28),
-                  const _SectionLabel('Brightness'),
-                  for (final option in _themeOptions)
-                    _ChoiceRow(
-                      label: option.label,
-                      note: option.note,
-                      selected: settings.themeMode == option.mode,
-                      onTap: () => settings.setThemeMode(option.mode),
-                    ),
-                  const SizedBox(height: 32),
-                  const _SectionLabel('About'),
-                  const SizedBox(height: 2),
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Expanded(
-                        child: Text(
-                          AppInfo.name,
-                          style: AppText.title.copyWith(
-                            color: palette.ink,
-                            fontSize: 22,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        child: Text(
-                          AppInfo.versionLabel.toUpperCase(),
-                          style: AppText.micro.copyWith(
-                            color: palette.inkSoft,
-                          ),
-                        ),
+                      const Expanded(child: _Caption('Appearance')),
+                      _ThemeSwitch(
+                        mode: settings.themeMode,
+                        onChanged: settings.setThemeMode,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    AppInfo.summary,
-                    style: AppText.note.copyWith(color: palette.inkSoft),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    AppInfo.privacy,
-                    style: AppText.note.copyWith(color: palette.inkSoft),
-                  ),
                   const SizedBox(height: 22),
-                  _InfoLine(label: 'Build', value: AppInfo.stack),
-                  const SizedBox(height: 12),
-                  _InfoLine(label: 'Type', value: AppInfo.credits),
-                  const SizedBox(height: 26),
-                  Text(
-                    'MADE FOR PRINTS, NOT FEEDS',
-                    style: AppText.micro.copyWith(color: palette.inkSoft),
+                  Container(height: 1, color: palette.hairline),
+                  const SizedBox(height: 18),
+                  _About(
+                    open: _aboutOpen,
+                    onToggle: () =>
+                        setState(() => _aboutOpen = !_aboutOpen),
                   ),
                 ],
               ),
@@ -101,24 +60,19 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// A section name in the page type, not a rule between blocks.
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.label);
+/// A quiet line that names the control under it.
+class _Caption extends StatelessWidget {
+  const _Caption(this.label);
 
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(
-        label,
-        style: AppText.title.copyWith(
-          color: palette.ink,
-          fontSize: 20,
-          letterSpacing: -0.4,
-        ),
+    return Text(
+      label,
+      style: AppText.weight(AppText.value, 500).copyWith(
+        color: context.palette.inkSoft,
+        fontSize: 12,
       ),
     );
   }
@@ -152,120 +106,222 @@ class _InfoLine extends StatelessWidget {
   }
 }
 
-class _StyleOption {
-  const _StyleOption(this.style, this.label, this.note);
+/// The About block: one tappable header, and the text under it when it is open.
+/// It starts closed, so the page is short and needs no scrolling.
+class _About extends StatelessWidget {
+  const _About({required this.open, required this.onToggle});
 
-  final ThemeStyle style;
-  final String label;
-  final String note;
-}
-
-const _styleOptions = <_StyleOption>[
-  _StyleOption(
-    ThemeStyle.mono,
-    'Mono',
-    'Black and white, continuous corners',
-  ),
-  _StyleOption(
-    ThemeStyle.paper,
-    'Paper',
-    'Warm paper, sharp corners',
-  ),
-];
-
-class _ThemeOption {
-  const _ThemeOption(this.mode, this.label, this.note);
-
-  final ThemeMode mode;
-  final String label;
-  final String note;
-}
-
-const _themeOptions = <_ThemeOption>[
-  _ThemeOption(ThemeMode.system, 'Auto', 'Follow the phone setting'),
-  _ThemeOption(ThemeMode.light, 'Light', 'Light paper, dark ink'),
-  _ThemeOption(ThemeMode.dark, 'Dark', 'Dark paper, light ink'),
-];
-
-/// One choice. The whole row is the button: a quiet fill when it is not picked
-/// and ink when it is, with a check on the right.
-class _ChoiceRow extends StatelessWidget {
-  const _ChoiceRow({
-    required this.label,
-    required this.note,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final String note;
-  final bool selected;
-  final VoidCallback onTap;
+  final bool open;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final corners = context.corners;
-    final foreground = selected ? palette.paper : palette.ink;
-    final secondary = selected
-        ? palette.paper.withValues(alpha: 0.72)
-        : palette.inkSoft;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$label setting',
-      child: Pressable(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              customBorder: corners.shape(corners.tile),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
-                decoration: ShapeDecoration(
-                  color: selected ? palette.ink : palette.soft,
-                  shape: corners.shape(corners.tile),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 200),
-                            style: AppText.weight(
-                              AppText.value,
-                              500,
-                            ).copyWith(color: foreground, fontSize: 15),
-                            child: Text(label),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: open,
+          child: Pressable(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onToggle,
+                customBorder: corners.shape(corners.tile),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'About',
+                          style: AppText.title.copyWith(
+                            color: palette.ink,
+                            fontSize: 20,
+                            letterSpacing: -0.4,
                           ),
-                          const SizedBox(height: 3),
-                          AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 200),
-                            style: AppText.body.copyWith(
-                              color: secondary,
-                              fontSize: 12.5,
-                            ),
-                            child: Text(note),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    AnimatedOpacity(
-                      duration: const Duration(milliseconds: 180),
-                      opacity: selected ? 1 : 0,
-                      child: Icon(Icons.check, size: 20, color: palette.paper),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      Text(
+                        AppInfo.versionLabel,
+                        style: AppText.value.copyWith(
+                          color: palette.inkSoft,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      AnimatedRotation(
+                        turns: open ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        child: Icon(
+                          Icons.expand_more,
+                          size: 20,
+                          color: palette.ink,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: open
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: _AboutBody(),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+}
+
+class _AboutBody extends StatelessWidget {
+  const _AboutBody();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          AppInfo.name,
+          style: AppText.title.copyWith(
+            color: palette.ink,
+            fontSize: 22,
+            letterSpacing: -0.4,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          AppInfo.summary,
+          style: AppText.note.copyWith(color: palette.inkSoft),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          AppInfo.privacy,
+          style: AppText.note.copyWith(color: palette.inkSoft),
+        ),
+        const SizedBox(height: 22),
+        const _InfoLine(label: 'Build', value: AppInfo.stack),
+        const SizedBox(height: 12),
+        const _InfoLine(label: 'Type', value: AppInfo.credits),
+        const SizedBox(height: 26),
+        Text(
+          'MADE FOR PRINTS, NOT FEEDS',
+          style: AppText.micro.copyWith(color: palette.inkSoft),
+        ),
+      ],
+    );
+  }
+}
+
+/// The brightness in one small pill: three icons, one thumb that slides.
+/// It takes 44 points of height, so the page keeps the space for its content.
+class _ThemeSwitch extends StatelessWidget {
+  const _ThemeSwitch({required this.mode, required this.onChanged});
+
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onChanged;
+
+  static const _options = <(ThemeMode, IconData, String)>[
+    (ThemeMode.system, Icons.contrast, 'Auto'),
+    (ThemeMode.light, Icons.light_mode_outlined, 'Light'),
+    (ThemeMode.dark, Icons.dark_mode_outlined, 'Dark'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final corners = context.corners;
+    final found = _options.indexWhere((option) => option.$1 == mode);
+    final selected = found < 0 ? 0 : found;
+    const width = 168.0;
+    const height = 44.0;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: palette.soft,
+          shape: corners.shape(15),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cell = constraints.maxWidth / _options.length;
+              return Stack(
+                children: [
+                  AnimatedAlign(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    alignment: Alignment(
+                      _options.length == 1
+                          ? 0
+                          : -1 + selected * 2 / (_options.length - 1),
+                      0,
+                    ),
+                    child: Container(
+                      width: cell,
+                      height: 40,
+                      decoration: ShapeDecoration(
+                        color: palette.ink,
+                        shape: corners.shape(13),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (var index = 0; index < _options.length; index++)
+                        Semantics(
+                          button: true,
+                          selected: index == selected,
+                          label: '${_options[index].$3} theme',
+                          child: Tooltip(
+                            message: '${_options[index].$3} theme',
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => onChanged(_options[index].$1),
+                              child: SizedBox(
+                                width: cell,
+                                height: 40,
+                                child: Center(
+                                  child: TweenAnimationBuilder<Color?>(
+                                    duration: const Duration(milliseconds: 180),
+                                    curve: Curves.easeOut,
+                                    tween: ColorTween(
+                                      end: index == selected
+                                          ? palette.paper
+                                          : palette.inkSoft,
+                                    ),
+                                    builder: (context, color, child) => Icon(
+                                      _options[index].$2,
+                                      size: 19,
+                                      color: color ?? palette.inkSoft,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),

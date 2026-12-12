@@ -81,11 +81,10 @@ void main() {
     await tester.pumpWidget(const ExifFrameApp());
     await tester.pump(const Duration(milliseconds: 900));
 
-    // Settings: pick Mono, then look at both brightnesses.
+    // Settings: look at both brightnesses. The app has one style only.
     await tester.tap(find.byTooltip('Settings'));
     await tester.pump(const Duration(milliseconds: 500));
-    await _waitFor(tester, find.text('Mono'), 'the settings screen');
-    await tester.tap(find.text('Mono'));
+    await _waitFor(tester, find.text('Brightness'), 'the settings screen');
     await tester.pump(const Duration(milliseconds: 400));
     await binding.takeScreenshot('mono-settings-light');
 
@@ -125,7 +124,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await binding.takeScreenshot('mono-editor-light');
 
-    // The colour screen shows the background chips.
+    // The frame tools live in the Layout tab. The colour screen shows the
+    // background chips.
+    await tester.tap(find.text('Layout'));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('COLOUR'));
     await tester.pump(const Duration(milliseconds: 600));
     await _waitFor(tester, find.text('BLUR'), 'the colour screen');

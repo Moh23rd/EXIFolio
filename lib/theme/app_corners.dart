@@ -2,63 +2,53 @@ import 'package:material_ui/material_ui.dart';
 
 /// The corner language of the shell.
 ///
-/// [paper] keeps a small square corner. The mono style uses a continuous
-/// corner: a squircle where the straight edge bends into the arc with no seam.
-/// It draws with [RoundedSuperellipseBorder], the native superellipse shape.
-/// Its radius comes from the corner of the phone display, so the on-screen
-/// curves turn at the same rate as the hardware corner.
+/// The app always uses a continuous corner: a squircle where the straight edge
+/// bends into the arc with no seam. It draws with [RoundedSuperellipseBorder],
+/// the native superellipse shape. Its radius comes from the corner of the phone
+/// display, so the on-screen curves turn at the same rate as the hardware
+/// corner.
 @immutable
 class AppCorners extends ThemeExtension<AppCorners> {
-  const AppCorners({required this.radius, required this.continuous});
-
-  static const paper = AppCorners(radius: 2, continuous: false);
+  const AppCorners({required this.radius});
 
   /// The outer radius of the shell, in logical pixels.
   final double radius;
 
-  /// True for a continuous corner (squircle).
-  final bool continuous;
+  /// True for a continuous corner (squircle). The shell has no other style.
+  bool get continuous => true;
 
   /// A tile in the middle of a page: smaller than the shell corner, so the
   /// curve still reads as one family.
-  double get tile => continuous ? 16 : 2;
+  double get tile => 16;
 
   /// The radius of a control nested inside a surface with this corner. The two
   /// curves share one centre when the inner radius is the outer radius less
-  /// the gap. The paper style keeps one small radius everywhere.
-  double inside(double gap) =>
-      continuous ? (radius - gap).clamp(0, radius) : radius;
+  /// the gap.
+  double inside(double gap) => (radius - gap).clamp(0, radius);
 
   /// The same rule for a tile with a given radius rather than the shell.
-  double within(double outer, double gap) =>
-      continuous ? (outer - gap).clamp(0, outer) : radius;
+  double within(double outer, double gap) => (outer - gap).clamp(0, outer);
 
   OutlinedBorder shape([double? value, BorderSide side = BorderSide.none]) {
-    final corners = BorderRadius.circular(value ?? radius);
-    return continuous
-        ? RoundedSuperellipseBorder(borderRadius: corners, side: side)
-        : RoundedRectangleBorder(borderRadius: corners, side: side);
+    return RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(value ?? radius),
+      side: side,
+    );
   }
 
   @override
-  AppCorners copyWith({double? radius, bool? continuous}) {
-    return AppCorners(
-      radius: radius ?? this.radius,
-      continuous: continuous ?? this.continuous,
-    );
+  AppCorners copyWith({double? radius}) {
+    return AppCorners(radius: radius ?? this.radius);
   }
 
   @override
   AppCorners lerp(covariant AppCorners? other, double t) {
     if (other == null) return this;
-    return AppCorners(
-      radius: radius + (other.radius - radius) * t,
-      continuous: t < 0.5 ? continuous : other.continuous,
-    );
+    return AppCorners(radius: radius + (other.radius - radius) * t);
   }
 }
 
 extension AppCornersContext on BuildContext {
   AppCorners get corners =>
-      Theme.of(this).extension<AppCorners>() ?? AppCorners.paper;
+      Theme.of(this).extension<AppCorners>() ?? const AppCorners(radius: 24);
 }

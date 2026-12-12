@@ -14,7 +14,6 @@ import 'package:exifframe/frames/frame_paper.dart';
 import 'package:exifframe/frames/templates.dart';
 import 'package:exifframe/screens/aspect_ratio_screen.dart';
 import 'package:exifframe/screens/editor_screen.dart';
-import 'package:exifframe/screens/frame_color_screen.dart';
 import 'package:exifframe/screens/metadata_edit_screen.dart';
 import 'package:exifframe/screens/settings_screen.dart';
 import 'package:exifframe/services/blur_backdrop.dart';
@@ -23,6 +22,7 @@ import 'package:exifframe/services/image_decoding.dart';
 import 'package:exifframe/services/image_format.dart';
 import 'package:exifframe/services/photo_session.dart';
 import 'package:exifframe/settings/settings_controller.dart';
+import 'package:exifframe/widgets/primary_button.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,6 +50,10 @@ Future<void> _loadFonts() async {
     await loader.load();
   }
 
+  await load('PlusJakartaSans', [
+    'assets/fonts/PlusJakartaSans.ttf',
+    'assets/fonts/PlusJakartaSans-Italic.ttf',
+  ]);
   await load('InstrumentSerif', [
     'assets/fonts/InstrumentSerif-Regular.ttf',
     'assets/fonts/InstrumentSerif-Italic.ttf',
@@ -115,6 +119,16 @@ void main() {
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '01-home-light'));
 
+    final homeSettings = SettingsScope.of(
+      tester.element(find.byType(Scaffold).first),
+    );
+    unawaited(homeSettings.setThemeMode(ThemeMode.dark));
+    await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => _capture(tester, '01d-home-dark'));
+    unawaited(homeSettings.setThemeMode(ThemeMode.light));
+    await _settle(tester);
+
     _size(tester, 800, 480);
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '01b-home-landscape'));
@@ -127,6 +141,11 @@ void main() {
     );
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '02-settings-light'));
+    await tester.tap(find.text('About'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '02c-settings-about'));
+    await tester.tap(find.text('About'));
+    await _settle(tester);
 
     final settings = SettingsScope.of(
       tester.element(find.byType(SettingsScreen)),
@@ -134,8 +153,22 @@ void main() {
     unawaited(settings.setThemeMode(ThemeMode.dark));
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '03-settings-dark'));
+
     unawaited(settings.setThemeMode(ThemeMode.light));
     await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => _capture(tester, '02b-settings-mono'));
+    unawaited(settings.setThemeMode(ThemeMode.dark));
+    await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => _capture(tester, '03b-settings-mono-dark'));
+
+    unawaited(settings.setThemeMode(ThemeMode.light));
+    await _settle(tester);
+    navigator.pop();
+    await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => _capture(tester, '01c-home-mono'));
     debugDisableShadows = true;
   });
 
@@ -160,7 +193,19 @@ void main() {
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '04-editor-phone'));
 
-    await tester.tap(find.byTooltip('Open full preview'));
+    await tester.tap(find.text('Layout'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '04d-editor-layout'));
+    await tester.tap(find.text('Content'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '04e-editor-content'));
+    await tester.tap(find.text('Colour'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '09-editor-colour'));
+    await tester.tap(find.text('Templates'));
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const Key('editor-preview')));
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '04c-editor-fullscreen'));
     navigator.pop();
@@ -177,6 +222,18 @@ void main() {
     _size(tester, 800, 480);
     await _settle(tester);
     await tester.runAsync(() => _capture(tester, '06b-editor-landscape'));
+    await tester.tap(find.text('Content'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '06c-editor-landscape-content'));
+    await tester.tap(find.text('Colour'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '06d-editor-landscape-colour'));
+    _size(tester, 360, 640);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '04f-editor-small-colour'));
+    await tester.tap(find.text('Layout'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '04g-editor-small-layout'));
 
     final settings = SettingsScope.of(
       tester.element(find.byType(EditorScreen)),
@@ -187,7 +244,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(() => _capture(tester, '07-editor-dark'));
     unawaited(settings.setThemeMode(ThemeMode.light));
+    _size(tester, 360, 1620);
     await _settle(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => _capture(tester, '07b-editor-mono'));
 
     navigator.pop();
     await _settle(tester);
@@ -214,14 +274,16 @@ void main() {
     );
     await _settle(tester);
 
+    await tester.tap(find.text('Layout'));
+    await _settle(tester);
     final controls = find.byKey(const Key('editor-controls'));
     final scrollable = find
         .descendant(of: controls, matching: find.byType(Scrollable))
         .first;
     final page = tester.state<ScrollableState>(scrollable).position;
     await tester.dragFrom(
-      tester.getTopLeft(controls) + const Offset(20, 20),
-      const Offset(0, -560),
+      tester.getCenter(controls),
+      const Offset(0, -200),
     );
     await _settle(tester);
     expect(page.pixels, greaterThan(0));
@@ -251,14 +313,15 @@ void main() {
       ),
     );
     await _settle(tester);
-    await tester.runAsync(() => _capture(tester, '11-strip-start'));
+    await tester.runAsync(() => _capture(tester, '11-template-start'));
 
-    final next = find.byTooltip('Next template');
-    await tester.tap(next);
+    await tester.tap(find.text('Gallery'));
     await _settle(tester);
-    await tester.tap(next);
+    await tester.runAsync(() => _capture(tester, '12-template-picked'));
+
+    await tester.tap(find.byKey(const Key('editor-undo')));
     await _settle(tester);
-    await tester.runAsync(() => _capture(tester, '12-strip-stepped'));
+    await tester.runAsync(() => _capture(tester, '13-template-undone'));
 
     navigator.pop();
     await _settle(tester);
@@ -341,53 +404,115 @@ void main() {
     navigator.pop();
     await _settle(tester);
 
-    await push(
-      FrameColorScreen(
-        photo: session.preview,
-        caption: session.caption,
-        template: paperTemplate,
-        paper: const FramePaper.color(Color(0xFF2F4636)),
-      ),
-    );
-    await tester.runAsync(() => _capture(tester, '09-colour'));
-
-    _size(tester, 800, 480);
-    await _settle(tester);
-    await tester.runAsync(() => _capture(tester, '09d-colour-landscape'));
-    _size(tester, 360, 800);
-    await _settle(tester);
-
-    navigator.pop();
-    await _settle(tester);
-
-    await push(
-      FrameColorScreen(
-        photo: session.preview,
-        caption: session.caption,
-        template: paperTemplate,
-        paper: const FramePaper.blur(),
-      ),
-    );
-    await tester.runAsync(() => _capture(tester, '09b-colour-blur'));
-    navigator.pop();
-    await _settle(tester);
-
-    await push(
-      FrameColorScreen(
-        photo: session.preview,
-        caption: session.caption,
-        template: galleryTemplate,
-        paper: const FramePaper.blur(),
-      ),
-    );
-    await tester.runAsync(() => _capture(tester, '09c-colour-blur-gallery'));
-    navigator.pop();
-    await _settle(tester);
-
     await push(MetadataEditScreen(exif: session.exif, original: session.exif));
     await tester.runAsync(() => _capture(tester, '10-details'));
     navigator.pop();
     await _settle(tester);
+    debugDisableShadows = true;
+  });
+
+  testWidgets('custom text and signature', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExifFrameApp());
+    await _settle(tester);
+
+    late PhotoSession session;
+    await tester.runAsync(() async => session = await _session());
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
+      ),
+    );
+    await _settle(tester);
+
+    await tester.tap(find.text('Content'));
+    await _settle(tester);
+
+    final controls = find.byKey(const Key('editor-content'));
+    final panelScroll = find
+        .descendant(of: controls, matching: find.byType(Scrollable))
+        .first;
+    Future<void> reveal(Finder target) async {
+      await tester.scrollUntilVisible(target, 90, scrollable: panelScroll);
+      await _settle(tester);
+    }
+
+    // A signature, typed over the frame.
+    await reveal(find.text('Signature'));
+    await tester.tap(find.text('Signature'));
+    await _settle(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      'Kamakura, 2008',
+    );
+    await tester.tap(find.widgetWithText(PrimaryButton, 'SAVE'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '14-editor-signature'));
+
+    // A free text box under the caption.
+    await reveal(find.text('Text box'));
+    await tester.tap(find.text('Text box'));
+    await _settle(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      'The day the rain stopped.',
+    );
+    await tester.tap(find.widgetWithText(PrimaryButton, 'SAVE'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '15-editor-textbox'));
+
+    // The mark combinations, on the same frame. They sit above the text
+    // tiles, so put the panel back at the top.
+    await tester.tap(find.text('Layout'));
+    await _settle(tester);
+    await tester.tap(find.text('Centre'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '16-editor-mark'));
+
+    navigator.pop();
+    await _settle(tester);
+    debugDisableShadows = true;
+  });
+
+  testWidgets('four-photo template', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExifFrameApp());
+    await _settle(tester);
+
+    late PhotoSession session;
+    await tester.runAsync(() async => session = await _session());
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
+      ),
+    );
+    await _settle(tester);
+
+    // The grid scrolls to the last design, the four-photo one.
+    final grid = find.byKey(const Key('editor-templates'));
+    await tester.scrollUntilVisible(
+      find.text('Four'),
+      120,
+      scrollable: find
+          .descendant(of: grid, matching: find.byType(Scrollable))
+          .first,
+    );
+    await _settle(tester);
+    await tester.tap(find.text('Four'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '05-editor-four'));
     debugDisableShadows = true;
   });
 }
