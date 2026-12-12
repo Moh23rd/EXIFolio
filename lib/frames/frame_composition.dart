@@ -35,8 +35,9 @@ class FrameComposition {
   final ui.Image photo;
 
   /// The other photos of a multi-slot template such as Four. The first slot is
-  /// always [photo]; a quad uses the next three in reading order.
-  final List<ui.Image> extraPhotos;
+  /// always [photo]; a quad uses the next three in reading order. A null is an
+  /// empty box, so a photo keeps the box the user chose.
+  final List<ui.Image?> extraPhotos;
 
   /// A small, already blurred copy of [photo] for the blur paper. The editor
   /// makes one per photo and shares it, so the border costs one draw, not a
@@ -65,7 +66,7 @@ class FrameComposition {
     required FrameTemplate template,
     required FrameCaption caption,
     required ui.Image photo,
-    List<ui.Image> extraPhotos = const [],
+    List<ui.Image?> extraPhotos = const [],
     CaptionAlignment? alignment,
     FramePaper? paper,
     double? aspect,
@@ -91,6 +92,25 @@ class FrameComposition {
 
   /// The cell of each photo in a quad frame, in reading order.
   late final List<ui.Rect> cellRects;
+
+  /// The cells of a quad frame in unit coordinates of the frame, so a preview
+  /// can place a tap target over each photo. Empty for other layouts.
+  List<ui.Rect> get cellRectsInFrame {
+    if (template.layout != FrameLayout.quad ||
+        size.width <= 0 ||
+        size.height <= 0) {
+      return const [];
+    }
+    return [
+      for (final cell in cellRects)
+        ui.Rect.fromLTWH(
+          (_contentOffset.dx + cell.left * _contentScale) / size.width,
+          (_contentOffset.dy + cell.top * _contentScale) / size.height,
+          cell.width * _contentScale / size.width,
+          cell.height * _contentScale / size.height,
+        ),
+    ];
+  }
 
   /// The full opening of the frame, before the photo shrinks into the mat.
   late final ui.Rect matRect;
@@ -265,12 +285,7 @@ class FrameComposition {
         headlineHeight +
         (lensHeight > 0 ? width * template.lineGap + lensHeight : 0);
     final ruleY = blockBottom + width * 0.026;
-    captionRule = ui.Rect.fromLTWH(
-      margin,
-      ruleY,
-      gridWidth,
-      width * 0.0016,
-    );
+    captionRule = ui.Rect.fromLTWH(margin, ruleY, gridWidth, width * 0.0016);
 
     _fitToFrame(ui.Size(width, ruleY + width * 0.052));
   }
@@ -316,8 +331,12 @@ class FrameComposition {
     final headlineGap = headlineHeight > 0 ? width * template.lineGap : 0.0;
     final dateGap = detailHeight > 0 ? width * template.lineGap * 0.55 : 0.0;
     final signatureHeight = _signature?.height ?? 0;
-    final signatureGap = signatureHeight > 0 ? width * template.lineGap * 1.6 : 0.0;
-    final textBoxHeight = _textBox == null ? 0.0 : _textBox!.height + width * 0.028;
+    final signatureGap = signatureHeight > 0
+        ? width * template.lineGap * 1.6
+        : 0.0;
+    final textBoxHeight = _textBox == null
+        ? 0.0
+        : _textBox!.height + width * 0.028;
     final textBoxGap = textBoxHeight > 0 ? width * 0.022 : 0.0;
     final blockHeight =
         headlineHeight +
@@ -681,7 +700,10 @@ class FrameComposition {
     final signature = _signature;
     if (signature != null) {
       y += width * template.lineGap * 1.6;
-      _signatureOffset = ui.Offset(_alignedX(left, textWidth, signature.width), y);
+      _signatureOffset = ui.Offset(
+        _alignedX(left, textWidth, signature.width),
+        y,
+      );
       y += signature.height;
     }
 
@@ -689,19 +711,15 @@ class FrameComposition {
     if (box != null) {
       y += width * 0.022;
       final pad = width * 0.014;
-      textBoxRect = ui.Rect.fromLTWH(
-        left,
-        y,
-        textWidth,
-        box.height + pad * 2,
-      );
+      textBoxRect = ui.Rect.fromLTWH(left, y, textWidth, box.height + pad * 2);
       _textBoxOffset = ui.Offset(left + pad, y + pad);
     }
   }
 
   double _alignedX(double left, double textWidth, double painterWidth) {
     return switch (captionAlignment) {
-      CaptionAlignment.center => left + math.max(0, (textWidth - painterWidth) / 2),
+      CaptionAlignment.center =>
+        left + math.max(0, (textWidth - painterWidth) / 2),
       CaptionAlignment.right => left + math.max(0, textWidth - painterWidth),
       CaptionAlignment.left => left,
     };
@@ -743,7 +761,12 @@ class FrameComposition {
           ruleWidth,
           thickness,
         );
-        captionDot = ui.Rect.fromLTWH(left + textWidth - dot, y - dot * 0.3, dot, dot);
+        captionDot = ui.Rect.fromLTWH(
+          left + textWidth - dot,
+          y - dot * 0.3,
+          dot,
+          dot,
+        );
       case FrameMark.centre:
         captionDot = ui.Rect.fromLTWH(
           left + textWidth / 2 - dot / 2,
@@ -909,7 +932,8 @@ class FrameComposition {
         cell,
         ui.Radius.circular(radius),
       );
-      if (index >= photos.length) {
+      final image = index < photos.length ? photos[index] : null;
+      if (image == null) {
         // An empty slot: a quiet veil, a thin edge and a plus. It reads as a
         // place for a photo, not as a blurred photo.
         canvas.drawRRect(
@@ -942,14 +966,21 @@ class FrameComposition {
         );
         continue;
       }
-      final image = photos[index];
       final aspect = image.height <= 0 ? 1.0 : image.width / image.height;
       final target = _coverRect(cell, aspect);
+      // Each box reads its own image in full. The first photo's source rect
+      // would crop or squash the other three.
+      final source = ui.Rect.fromLTWH(
+        0,
+        0,
+        image.width.toDouble(),
+        image.height.toDouble(),
+      );
       canvas.save();
       canvas.clipRRect(rounded);
       canvas.drawImageRect(
         image,
-        _fullSourceRect,
+        source,
         target,
         ui.Paint()
           ..filterQuality = ui.FilterQuality.high
@@ -959,11 +990,12 @@ class FrameComposition {
     }
   }
 
-  /// The photos the template shows, in reading order.
-  List<ui.Image> get _slotPhotos {
+  /// The photos the template shows, in reading order. A null keeps an empty
+  /// box in its place.
+  List<ui.Image?> get _slotPhotos {
     final wanted = template.slotCount;
     if (wanted <= 1) return [photo];
-    final photos = <ui.Image>[photo];
+    final photos = <ui.Image?>[photo];
     for (final image in extraPhotos) {
       if (photos.length >= wanted) break;
       photos.add(image);
@@ -1054,7 +1086,8 @@ class FrameComposition {
 
     // Fallback: one real blur layer. The photo is drawn past the page edge, so
     // the border has no soft, transparent edge of its own.
-    final radius = referenceWidth * 0.055;
+    final strength = useBlur ? (_paper?.strength ?? 0.55) : 0.55;
+    final radius = referenceWidth * 0.1 * strength.clamp(0.0, 1.0);
     final bleed = radius * 2.5;
     final bounds = page.inflate(bleed);
     final photoAspect = photo.height <= 0 ? 1.0 : photo.width / photo.height;

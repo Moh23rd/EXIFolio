@@ -68,7 +68,8 @@ class FrameExporter {
     final format = await ImageFormat.fromFile(photoPath);
     final photo = await decodeImageFile(photoPath, maxLongEdge: maxLongEdge);
 
-    final usesBlur = (paper ?? template.defaultPaper)?.blur ?? false;
+    final paperValue = paper ?? template.defaultPaper;
+    final usesBlur = paperValue?.blur ?? false;
     final extras = <ui.Image>[];
     ui.Image? backdrop;
     FrameComposition? composition;
@@ -78,7 +79,10 @@ class FrameExporter {
     try {
       if (usesBlur) {
         try {
-          backdrop = await makeBlurBackdrop(photo);
+          backdrop = await makeBlurBackdrop(
+            photo,
+            strength: paperValue?.strength ?? FramePaper.defaultBlurStrength,
+          );
         } on Object {
           // The composer then uses its filter fallback.
           backdrop = null;

@@ -84,15 +84,15 @@ void main() {
     // Settings: look at both brightnesses. The app has one style only.
     await tester.tap(find.byTooltip('Settings'));
     await tester.pump(const Duration(milliseconds: 500));
-    await _waitFor(tester, find.text('Brightness'), 'the settings screen');
+    await _waitFor(tester, find.text('Appearance'), 'the settings screen');
     await tester.pump(const Duration(milliseconds: 400));
     await binding.takeScreenshot('mono-settings-light');
 
-    await tester.tap(find.text('Dark'));
+    await tester.tap(find.byTooltip('Dark theme'));
     await tester.pump(const Duration(milliseconds: 400));
     await binding.takeScreenshot('mono-settings-dark');
 
-    await tester.tap(find.text('Light'));
+    await tester.tap(find.byTooltip('Light theme'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byTooltip('Back'));
     await tester.pump(const Duration(milliseconds: 600));
@@ -124,13 +124,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await binding.takeScreenshot('mono-editor-light');
 
-    // The frame tools live in the Layout tab. The colour screen shows the
-    // background chips.
-    await tester.tap(find.text('Layout'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('COLOUR'));
+    // The Colour tab holds the paper colour and the blur.
+    await tester.tap(find.text('Colour'));
     await tester.pump(const Duration(milliseconds: 600));
-    await _waitFor(tester, find.text('BLUR'), 'the colour screen');
+    await _waitFor(
+      tester,
+      find.byKey(const Key('editor-colour')),
+      'the colour screen',
+    );
     await _waitUntilGone(
       tester,
       find.byType(CircularProgressIndicator),
@@ -141,16 +142,10 @@ void main() {
     await binding.takeScreenshot('mono-colour-light');
 
     // The full preview is a dark page in every theme, so its system bar icons
-    // must stay light. Leave the app on this screen, so the workflow can take
-    // a real device shot that includes the status bar.
-    navigator.pop();
-    await tester.pump(const Duration(milliseconds: 600));
-    await _waitFor(
-      tester,
-      find.byKey(const Key('editor-preview')),
-      'the editor preview',
-    );
-    await tester.tap(find.byKey(const Key('editor-preview')));
+    // must stay light. The Colour tab is a panel, not a page, so the editor is
+    // still open. Leave the app on the preview, so the workflow can take a
+    // real device shot that includes the status bar.
+    await tester.tap(find.byKey(const Key('editor-full-preview')));
     await tester.pump(const Duration(milliseconds: 600));
     await _waitFor(tester, find.byTooltip('Close preview'), 'the full preview');
     await tester.pump(const Duration(milliseconds: 500));
@@ -159,9 +154,8 @@ void main() {
     // The Flutter screenshots convert the surface to an image, which stops the
     // app drawing to the display: a real `screencap` would show the launcher
     // behind it. Put the surface back, so the shot below shows the app.
-    await const MethodChannel(
-      'plugins.flutter.io/integration_test',
-    ).invokeMethod<void>('revertFlutterImage');
+    await const MethodChannel('plugins.flutter.io/integration_test')
+        .invokeMethod<void>('revertFlutterImage');
     await tester.pump(const Duration(milliseconds: 400));
 
     // Hold the page and show a marker in logcat. The workflow waits for the

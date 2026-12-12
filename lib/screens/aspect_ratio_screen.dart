@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
-import '../frames/frame_composition.dart';
 import '../frames/frame_look.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
@@ -42,8 +41,9 @@ class AspectRatioScreen extends StatefulWidget {
 
   final ui.Image photo;
 
-  /// The other photos of a multi-slot template such as Four.
-  final List<ui.Image> extraPhotos;
+  /// The other photos of a multi-slot template such as Four. A null is an
+  /// empty box.
+  final List<ui.Image?> extraPhotos;
   final ui.Image? blurPhoto;
   final FrameCaption caption;
   final FrameTemplate template;
@@ -76,18 +76,6 @@ const _shapes = <_Shape>[
 class _AspectRatioScreenState extends State<AspectRatioScreen> {
   double? _aspect;
 
-  double get _previewAspect =>
-      _aspect ??
-      FrameComposition.aspectFor(
-        template: widget.template,
-        caption: widget.caption,
-        photo: widget.photo,
-        extraPhotos: widget.extraPhotos,
-        alignment: widget.alignment,
-        paper: widget.paper,
-        look: widget.look,
-      );
-
   @override
   void initState() {
     super.initState();
@@ -114,7 +102,6 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
             Expanded(
               child: EditorWorkbench(
                 previewKey: const Key('aspect-preview'),
-                previewAspect: _previewAspect,
                 preview: AnimatedFramePreview(
                   photo: widget.photo,
                   extraPhotos: widget.extraPhotos,
@@ -220,10 +207,10 @@ class _ShapeRow extends StatelessWidget {
                   child: Text(
                     shape.label,
                     maxLines: 1,
-                    style: AppText.weight(AppText.value, 500).copyWith(
-                      color: foreground,
-                      fontSize: 13.5,
-                    ),
+                    style: AppText.weight(
+                      AppText.value,
+                      500,
+                    ).copyWith(color: foreground, fontSize: 13.5),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -239,7 +226,7 @@ class _ShapeRow extends StatelessWidget {
                   ),
                 ),
                 if (selected)
-                  Icon(Icons.check, size: 18, color: palette.paper),
+                  Icon(Icons.check_rounded, size: 18, color: palette.paper),
               ],
             ),
           ),
@@ -261,7 +248,7 @@ class _ShapeGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     final ratio = aspect;
     if (ratio == null) {
-      return Icon(Icons.aspect_ratio, size: 17, color: color);
+      return Icon(Icons.aspect_ratio_rounded, size: 17, color: color);
     }
     const box = 20.0;
     final wide = ratio >= 1;

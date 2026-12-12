@@ -11,9 +11,14 @@ import 'package:image/image.dart' as img;
 /// and no tile edges. A 160 px copy takes about 100 KB, so a low-end phone can
 /// keep it in memory without trouble. The preview and the saved file draw the
 /// same copy, so they match.
-Future<ui.Image> makeBlurBackdrop(ui.Image photo, {int extent = 160}) async {
+Future<ui.Image> makeBlurBackdrop(
+  ui.Image photo, {
+  int extent = 160,
+  double strength = 0.55,
+}) async {
   if (extent < 8) throw ArgumentError.value(extent, 'extent');
   final size = extent.toDouble();
+  final softness = strength.isFinite ? strength.clamp(0.0, 1.0) : 0.55;
 
   // The photo fills the whole square. The blur removes the detail, so the
   // small stretch on the way in does not show, and every pixel of the backdrop
@@ -49,7 +54,12 @@ Future<ui.Image> makeBlurBackdrop(ui.Image photo, {int extent = 160}) async {
       numChannels: 4,
       order: img.ChannelOrder.rgba,
     );
-    final blurred = img.gaussianBlur(raster, radius: (extent * 0.06).round());
+    // The slider spans no blur to a very soft wash. The radius is a share of
+    // the small copy, so the result looks the same at any preview size.
+    final radius = (extent * 0.11 * softness).round();
+    final blurred = radius <= 0
+        ? raster
+        : img.gaussianBlur(raster, radius: radius);
     rgba = blurred.getBytes(order: img.ChannelOrder.rgba);
   } finally {
     small.dispose();

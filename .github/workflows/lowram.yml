@@ -2,6 +2,12 @@ name: Android low RAM
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/lowram.yml'
+      - 'integration_test/low_ram_test.dart'
+      - 'tool/make_test_photo.dart'
 
 permissions:
   contents: read
@@ -187,24 +193,8 @@ jobs:
             adb shell "ls -l /sdcard/Pictures 2>/dev/null" || true
 
             echo "== installed footprint, release APK =="
-            adb uninstall app.exifframe || true
-            adb install -r -t build/app/outputs/flutter-apk/app-x86_64-release.apk
-            APK_PATH=""
-            i=0
-            while [ -z "$APK_PATH" ] && [ "$i" -lt 10 ]; do sleep 2; APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | head -1 | tr -d '\r'); i=$((i+1)); done
-            CODE_DIR=$(dirname "$APK_PATH")
-            echo "code_dir=$CODE_DIR"
-            if [ -n "$APK_PATH" ]; then adb shell "ls -l '$APK_PATH'"; fi
-            APP_KB=0
-            DATA_KB=0
-            if [ -n "$CODE_DIR" ] && [ "$CODE_DIR" != "." ]; then APP_KB=$(adb shell "du -sk '$CODE_DIR'" 2>/dev/null | tr -d '\r' | awk '{print $1}'); fi
-            DATA_KB=$(adb shell "du -sk /data/data/app.exifframe" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
-            if [ -z "$APP_KB" ]; then APP_KB=0; fi
-            if [ -z "$DATA_KB" ]; then DATA_KB=0; fi
-            echo "release_installed_code_kb=$APP_KB"
-            echo "release_installed_data_kb=$DATA_KB"
-            echo "release_installed_total_mb=$(( (APP_KB + DATA_KB) / 1024 ))"
-            adb shell "du -sk '$CODE_DIR' /data/data/app.exifframe" || true
+            # The runner gives every line its own shell, so keep the steps on one line.
+            adb uninstall app.exifframe >/dev/null 2>&1 || true; adb install -r -t build/app/outputs/flutter-apk/app-x86_64-release.apk; APK_PATH=$(adb shell pm path app.exifframe | sed 's/^package://' | head -1 | tr -d '\r'); CODE_DIR=$(dirname "$APK_PATH"); APP_KB=0; DATA_KB=0; if [ -n "$APK_PATH" ] && [ "$CODE_DIR" != "." ]; then APP_KB=$(adb shell "du -sk '$CODE_DIR'" 2>/dev/null | tr -d '\r' | awk '{print $1}'); fi; DATA_KB=$(adb shell "du -sk /data/data/app.exifframe" 2>/dev/null | tr -d '\r' | awk '{print $1}'); APP_KB=${APP_KB:-0}; DATA_KB=${DATA_KB:-0}; echo "code_dir=$CODE_DIR"; echo "release_installed_code_kb=$APP_KB"; echo "release_installed_data_kb=$DATA_KB"; echo "release_installed_total_mb=$(( (APP_KB + DATA_KB) / 1024 ))"
 
             EXIT_CODE=$(cat /tmp/test_exit 2>/dev/null); if [ -z "$EXIT_CODE" ]; then EXIT_CODE=0; fi; exit "$EXIT_CODE"
 

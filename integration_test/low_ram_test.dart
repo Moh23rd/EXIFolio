@@ -30,7 +30,9 @@ const _photoPath = String.fromEnvironment(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('12 MP photo: editor, blur and export on low RAM', (tester) async {
+  testWidgets('12 MP photo: editor, blur and export on low RAM', (
+    tester,
+  ) async {
     final report = StringBuffer();
     final provided = File(_photoPath);
     final photo = provided.existsSync()
@@ -56,9 +58,7 @@ void main() {
     }
 
     try {
-      report.writeln(
-        'total_ram_kb=${_procKb('/proc/meminfo', 'MemTotal')}',
-      );
+      report.writeln('total_ram_kb=${_procKb('/proc/meminfo', 'MemTotal')}');
       report.writeln('photo=${photo.path} bytes=${photo.lengthSync()}');
 
       await tester.pumpWidget(
@@ -77,19 +77,25 @@ void main() {
       );
       record('editor_open');
 
-      // Colour -> Blur.
-      await tester.tap(find.text('COLOUR'));
-      await _waitFor(tester, find.text('BLUR'), 'the colour screen');
-      await tester.tap(find.text('BLUR'));
-      await tester.pump(const Duration(milliseconds: 600));
+      // The Colour tab holds the paper colour and the blur.
+      await tester.tap(find.text('Colour'));
+      await _waitFor(
+        tester,
+        find.byKey(const Key('editor-colour')),
+        'the colour panel',
+        seconds: 90,
+      );
+      await tester.tap(find.text('Blur'));
+      await _waitFor(
+        tester,
+        find.text('Intensity'),
+        'the blur intensity slider',
+        seconds: 180,
+      );
       record('blur_selected');
 
-      await tester.tap(find.text('DONE'));
-      await _waitFor(tester, find.text('Blur'), 'the editor with blur paper');
-      record('editor_blur');
-
       // Export writes the frame to the phone gallery.
-      await tester.tap(find.text('EXPORT'));
+      await tester.tap(find.byKey(const Key('editor-save')));
       final saved = find.textContaining('Saved to Photos');
       await _waitFor(tester, saved, 'the saved message', seconds: 180);
       report.writeln('gallery_message=${tester.widget<Text>(saved).data}');

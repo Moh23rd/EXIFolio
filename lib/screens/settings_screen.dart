@@ -47,8 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 18),
                   _About(
                     open: _aboutOpen,
-                    onToggle: () =>
-                        setState(() => _aboutOpen = !_aboutOpen),
+                    onToggle: () => setState(() => _aboutOpen = !_aboutOpen),
                   ),
                 ],
               ),
@@ -70,10 +69,10 @@ class _Caption extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: AppText.weight(AppText.value, 500).copyWith(
-        color: context.palette.inkSoft,
-        fontSize: 12,
-      ),
+      style: AppText.weight(
+        AppText.value,
+        500,
+      ).copyWith(color: context.palette.inkSoft, fontSize: 12),
     );
   }
 }
@@ -158,7 +157,7 @@ class _About extends StatelessWidget {
                         duration: const Duration(milliseconds: 260),
                         curve: Curves.easeOutCubic,
                         child: Icon(
-                          Icons.expand_more,
+                          Icons.expand_more_rounded,
                           size: 20,
                           color: palette.ink,
                         ),
@@ -236,9 +235,9 @@ class _ThemeSwitch extends StatelessWidget {
   final ValueChanged<ThemeMode> onChanged;
 
   static const _options = <(ThemeMode, IconData, String)>[
-    (ThemeMode.system, Icons.contrast, 'Auto'),
-    (ThemeMode.light, Icons.light_mode_outlined, 'Light'),
-    (ThemeMode.dark, Icons.dark_mode_outlined, 'Dark'),
+    (ThemeMode.system, Icons.contrast_rounded, 'Auto'),
+    (ThemeMode.light, Icons.light_mode_rounded, 'Light'),
+    (ThemeMode.dark, Icons.dark_mode_rounded, 'Dark'),
   ];
 
   @override
