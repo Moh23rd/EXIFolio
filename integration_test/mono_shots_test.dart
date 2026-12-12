@@ -127,7 +127,11 @@ void main() {
     // The Colour tab holds the paper colour and the blur.
     await tester.tap(find.text('Colour'));
     await tester.pump(const Duration(milliseconds: 600));
-    await _waitFor(tester, find.text('BLUR'), 'the colour screen');
+    await _waitFor(
+      tester,
+      find.byKey(const Key('editor-colour')),
+      'the colour screen',
+    );
     await _waitUntilGone(
       tester,
       find.byType(CircularProgressIndicator),
