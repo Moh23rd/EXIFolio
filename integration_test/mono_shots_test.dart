@@ -136,5 +136,21 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     await binding.takeScreenshot('mono-colour-light');
+
+    // The full preview is a dark page in every theme, so its system bar icons
+    // must stay light. Leave the app on this screen, so the workflow can take
+    // a real device shot that includes the status bar.
+    navigator.pop();
+    await tester.pump(const Duration(milliseconds: 600));
+    await _waitFor(
+      tester,
+      find.byTooltip('Open full preview'),
+      'the full preview button',
+    );
+    await tester.tap(find.byTooltip('Open full preview'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await _waitFor(tester, find.byTooltip('Close preview'), 'the full preview');
+    await tester.pump(const Duration(milliseconds: 500));
+    await binding.takeScreenshot('mono-fullview-light');
   });
 }
