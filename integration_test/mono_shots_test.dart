@@ -142,15 +142,9 @@ void main() {
     await binding.takeScreenshot('mono-colour-light');
 
     // The full preview is a dark page in every theme, so its system bar icons
-    // must stay light. Leave the app on this screen, so the workflow can take
-    // a real device shot that includes the status bar.
-    navigator.pop();
-    await tester.pump(const Duration(milliseconds: 600));
-    await _waitFor(
-      tester,
-      find.byKey(const Key('editor-preview')),
-      'the editor preview',
-    );
+    // must stay light. The Colour tab is a panel, not a page, so the editor is
+    // still open. Leave the app on the preview, so the workflow can take a
+    // real device shot that includes the status bar.
     await tester.tap(find.byKey(const Key('editor-preview')));
     await tester.pump(const Duration(milliseconds: 600));
     await _waitFor(tester, find.byTooltip('Close preview'), 'the full preview');
