@@ -77,19 +77,25 @@ void main() {
       );
       record('editor_open');
 
-      // Colour -> Blur.
-      await tester.tap(find.text('COLOUR'));
-      await _waitFor(tester, find.text('BLUR'), 'the colour screen');
-      await tester.tap(find.text('BLUR'));
-      await tester.pump(const Duration(milliseconds: 600));
+      // The Colour tab holds the paper colour and the blur.
+      await tester.tap(find.text('Colour'));
+      await _waitFor(
+        tester,
+        find.byKey(const Key('editor-colour')),
+        'the colour panel',
+        seconds: 90,
+      );
+      await tester.tap(find.text('Blur'));
+      await _waitFor(
+        tester,
+        find.textContaining('blurred copy of the photo'),
+        'the blur note',
+        seconds: 180,
+      );
       record('blur_selected');
 
-      await tester.tap(find.text('DONE'));
-      await _waitFor(tester, find.text('Blur'), 'the editor with blur paper');
-      record('editor_blur');
-
       // Export writes the frame to the phone gallery.
-      await tester.tap(find.text('EXPORT'));
+      await tester.tap(find.byKey(const Key('editor-save')));
       final saved = find.textContaining('Saved to Photos');
       await _waitFor(tester, saved, 'the saved message', seconds: 180);
       report.writeln('gallery_message=${tester.widget<Text>(saved).data}');
