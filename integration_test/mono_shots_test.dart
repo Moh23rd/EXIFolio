@@ -152,5 +152,10 @@ void main() {
     await _waitFor(tester, find.byTooltip('Close preview'), 'the full preview');
     await tester.pump(const Duration(milliseconds: 500));
     await binding.takeScreenshot('mono-fullview-light');
+
+    // Hold the page and show a marker in logcat. The workflow waits for the
+    // marker, then takes a real screen shot with the status bar.
+    debugPrint('MONO_FULLVIEW_READY');
+    await Future<void>.delayed(const Duration(seconds: 30));
   });
 }
