@@ -80,18 +80,24 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    final before = tester.getSize(find.byType(FramePreview));
+    final startShape = before.width / before.height;
+
     await tester.tap(find.text('1:1'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
 
     // The preview is between the old shape and 1:1, so the frame resizes and
     // does not swap in one step.
-    var preview = tester.widget<FramePreview>(find.byType(FramePreview));
-    expect(preview.aspect, isNotNull);
-    expect(preview.aspect, isNot(closeTo(1, 0.0001)));
+    final middle = tester.getSize(find.byType(FramePreview));
+    final middleShape = middle.width / middle.height;
+    final low = startShape < 1 ? startShape : 1.0;
+    final high = startShape < 1 ? 1.0 : startShape;
+    expect(middleShape, greaterThan(low + 0.001));
+    expect(middleShape, lessThan(high - 0.001));
 
     await tester.pumpAndSettle();
-    preview = tester.widget<FramePreview>(find.byType(FramePreview));
+    final preview = tester.widget<FramePreview>(find.byType(FramePreview));
     expect(preview.aspect, closeTo(1, 0.0001));
 
     await tester.tap(find.text('DONE'));
@@ -145,6 +151,5 @@ void main() {
 
     var preview = tester.widget<FramePreview>(find.byType(FramePreview).first);
     expect(preview.aspect, 1);
-
   });
 }

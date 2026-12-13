@@ -25,6 +25,7 @@ class FramePreview extends StatefulWidget {
     this.paper,
     this.palette,
     this.aspect,
+    this.shapeAnimation,
     this.look = FrameLook.none,
     this.shadow = true,
     this.cacheRaster = true,
@@ -47,6 +48,11 @@ class FramePreview extends StatefulWidget {
 
   /// Shape of the frame. Null keeps the template shape.
   final double? aspect;
+
+  /// The shape to show now, tick by tick, when it moves from one value to
+  /// another. The frame is laid out once for [aspect]; every tick only sizes
+  /// and paints it again, so an animation costs no text layout.
+  final Animation<double>? shapeAnimation;
 
   /// The user's caption placement and mark.
   final FrameLook look;
@@ -116,6 +122,22 @@ class _FramePreviewState extends State<FramePreview> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final size = _composition.size;
+    final shapeAnimation = widget.shapeAnimation;
+    final content = Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(
+          painter: _FramePainter(_composition, animation: shapeAnimation),
+          isComplex: widget.cacheRaster,
+        ),
+        if (widget.onSlotTap != null &&
+            _composition.cellRectsInFrame.isNotEmpty)
+          _SlotTargets(
+            cells: _composition.cellRectsInFrame,
+            onTap: widget.onSlotTap!,
+          ),
+      ],
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         boxShadow: widget.shadow
@@ -137,24 +159,21 @@ class _FramePreviewState extends State<FramePreview> {
               ]
             : const [],
       ),
-      child: AspectRatio(
-        aspectRatio: size.width / size.height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CustomPaint(
-              painter: _FramePainter(_composition),
-              isComplex: widget.cacheRaster,
+      child: shapeAnimation == null
+          ? AspectRatio(aspectRatio: size.width / size.height, child: content)
+          : AnimatedBuilder(
+              animation: shapeAnimation,
+              builder: (context, child) {
+                final shape = shapeAnimation.value;
+                return AspectRatio(
+                  aspectRatio: shape.isFinite && shape > 0
+                      ? shape
+                      : size.width / size.height,
+                  child: child,
+                );
+              },
+              child: content,
             ),
-            if (widget.onSlotTap != null &&
-                _composition.cellRectsInFrame.isNotEmpty)
-              _SlotTargets(
-                cells: _composition.cellRectsInFrame,
-                onTap: widget.onSlotTap!,
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -197,12 +216,20 @@ class _SlotTargets extends StatelessWidget {
 }
 
 class _FramePainter extends CustomPainter {
-  _FramePainter(this.composition);
+  _FramePainter(this.composition, {this.animation}) : super(repaint: animation);
 
   final FrameComposition composition;
 
+  /// The shape on screen now. A new value repaints the frame, nothing more.
+  final Animation<double>? animation;
+
   @override
   void paint(Canvas canvas, Size size) {
+    final shape = animation;
+    if (shape != null) {
+      composition.paintAt(canvas, size, shape.value);
+      return;
+    }
     final scale = size.width / composition.size.width;
     canvas.save();
     canvas.scale(scale);
@@ -212,5 +239,6 @@ class _FramePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FramePainter oldDelegate) =>
-      oldDelegate.composition != composition;
+      oldDelegate.composition != composition ||
+      oldDelegate.animation != animation;
 }

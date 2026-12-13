@@ -16,7 +16,9 @@ import 'frame_preview.dart';
 ///
 /// The frame shape is tweened from the old ratio to the new ratio, so the
 /// photo and caption stay in one frame. A crossfade of two frames would show
-/// two captions and a hard size step, which this avoids.
+/// two captions and a hard size step, which this avoids. The frame is laid out
+/// once for the new shape: each tick of the tween only sizes and paints it, so
+/// no text is laid out again while the shape moves.
 class AnimatedFramePreview extends StatefulWidget {
   const AnimatedFramePreview({
     super.key,
@@ -69,8 +71,13 @@ class AnimatedFramePreview extends StatefulWidget {
 class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final Animation<double> _shape;
   late double _from;
   late double _to;
+
+  /// The shape on screen now, between the old shape and the new one.
+  double _currentShape() =>
+      _from + (_to - _from) * widget.curve.transform(_controller.value);
 
   /// The frame ratio the preview is heading to. A null [widget.aspect] means
   /// the template's own ratio, which the composer already knows.
@@ -93,6 +100,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration);
+    _shape = _ShapeAnimation(_controller, _currentShape);
     _from = _target;
     _to = _from;
     _controller.value = 1;
@@ -115,8 +123,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
     if (!aspectChanged && !layoutChanged) return;
 
     final target = _target;
-    final current =
-        _from + (_to - _from) * widget.curve.transform(_controller.value);
+    final current = _currentShape();
     if ((target - current).abs() < 0.0001) {
       _from = target;
       _to = target;
@@ -138,35 +145,63 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final t = widget.curve.transform(_controller.value);
-        // A new design fades in over the old one while the shape tween runs.
-        // The key is the design, so a caption or paper change still updates
-        // the same frame in place, with no flicker.
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          child: FramePreview(
-            key: ValueKey(widget.template.id),
-            photo: widget.photo,
-            extraPhotos: widget.extraPhotos,
-            blurPhoto: widget.blurPhoto,
-            caption: widget.caption,
-            template: widget.template,
-            alignment: widget.alignment,
-            paper: widget.paper,
-            palette: widget.palette,
-            aspect: _from + (_to - _from) * t,
-            look: widget.look,
-            shadow: widget.shadow,
-            cacheRaster: !_controller.isAnimating,
-            onSlotTap: widget.onSlotTap,
-          ),
-        );
-      },
+    // A new design fades in over the old one. The key is the design, so a
+    // caption or paper change still updates the same frame in place, with no
+    // flicker. The shape tween is painted, not laid out: the frame below is
+    // built once for the new shape and each tick only sizes and paints it.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: FramePreview(
+        key: ValueKey(widget.template.id),
+        photo: widget.photo,
+        extraPhotos: widget.extraPhotos,
+        blurPhoto: widget.blurPhoto,
+        caption: widget.caption,
+        template: widget.template,
+        alignment: widget.alignment,
+        paper: widget.paper,
+        palette: widget.palette,
+        aspect: widget.aspect,
+        shapeAnimation: _shape,
+        look: widget.look,
+        shadow: widget.shadow,
+        cacheRaster: !_controller.isAnimating,
+        onSlotTap: widget.onSlotTap,
+      ),
     );
   }
+}
+
+/// The shape of the frame during the tween, as one [Animation].
+///
+/// It forwards the controller, so a painter that repaints on it is asked for a
+/// new frame on every tick and the widgets above it are not rebuilt.
+class _ShapeAnimation extends Animation<double> {
+  _ShapeAnimation(this._parent, this._read);
+
+  final Animation<double> _parent;
+  final double Function() _read;
+
+  @override
+  double get value => _read();
+
+  @override
+  AnimationStatus get status => _parent.status;
+
+  @override
+  void addListener(VoidCallback listener) => _parent.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) =>
+      _parent.removeListener(listener);
+
+  @override
+  void addStatusListener(AnimationStatusListener listener) =>
+      _parent.addStatusListener(listener);
+
+  @override
+  void removeStatusListener(AnimationStatusListener listener) =>
+      _parent.removeStatusListener(listener);
 }

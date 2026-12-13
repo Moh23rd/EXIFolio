@@ -65,6 +65,10 @@ class FrameComposition {
 
   final double referenceWidth;
 
+  /// Counts frame layouts in a debug build, so a test can prove that an
+  /// animation does not lay the whole frame out on every tick.
+  static int debugLayouts = 0;
+
   /// The width / height of the frame these values paint, without keeping the
   /// composition. The editor uses it to give the preview exactly the space the
   /// art needs, so no blank band sits under the frame.
@@ -96,6 +100,10 @@ class FrameComposition {
   }
 
   late final ui.Size size;
+
+  /// The size of the laid out frame, before the chosen shape adds paper or
+  /// shrinks the print. Every shape paints this same layout.
+  late final ui.Size naturalSize;
   late final ui.Rect photoRect;
 
   /// The cell of each photo in a quad frame, in reading order.
@@ -225,6 +233,10 @@ class FrameComposition {
       CaptionPlacement.overlayBottom;
 
   void _layout() {
+    assert(() {
+      debugLayouts += 1;
+      return true;
+    }());
     if (template.captionStyle != CaptionStyle.classic) {
       _layoutMuseum();
       return;
@@ -1349,28 +1361,39 @@ class FrameComposition {
   /// visible: a taller frame gets paper above and below, and a shorter frame
   /// gets a smaller print with paper at the sides.
   void _fitToFrame(ui.Size natural) {
-    final target = aspect;
+    naturalSize = natural;
+    final fitted = fit(aspect);
+    size = fitted.size;
+    _contentScale = fitted.scale;
+    _contentOffset = fitted.offset;
+  }
+
+  /// The frame size and the content transform of one shape.
+  ///
+  /// The layout inside the frame does not change with the shape, so a preview
+  /// can tween the shape and only size, scale and move the painted frame. No
+  /// text is laid out again.
+  ({ui.Size size, double scale, ui.Offset offset}) fit(double? shape) {
+    final target = shape;
     if (target == null || !target.isFinite || target <= 0) {
-      size = natural;
-      _contentScale = 1;
-      _contentOffset = ui.Offset.zero;
-      return;
+      return (size: naturalSize, scale: 1.0, offset: ui.Offset.zero);
     }
 
     final targetHeight = referenceWidth / target;
-    if (targetHeight >= natural.height) {
-      size = ui.Size(referenceWidth, targetHeight);
-      _contentScale = 1;
-      _contentOffset = ui.Offset(0, (targetHeight - natural.height) / 2);
-    } else {
-      final scale = targetHeight / natural.height;
-      size = ui.Size(referenceWidth, targetHeight);
-      _contentScale = scale;
-      _contentOffset = ui.Offset(
-        (referenceWidth - referenceWidth * scale) / 2,
-        0,
+    if (targetHeight >= naturalSize.height) {
+      return (
+        size: ui.Size(referenceWidth, targetHeight),
+        scale: 1.0,
+        offset: ui.Offset(0, (targetHeight - naturalSize.height) / 2),
       );
     }
+
+    final scale = targetHeight / naturalSize.height;
+    return (
+      size: ui.Size(referenceWidth, targetHeight),
+      scale: scale,
+      offset: ui.Offset((referenceWidth - referenceWidth * scale) / 2, 0),
+    );
   }
 
   void _buildText(double maxWidth, double width) {
@@ -1645,8 +1668,38 @@ class FrameComposition {
     }
   }
 
-  void paint(ui.Canvas canvas) {
-    final page = ui.Offset.zero & size;
+  void paint(ui.Canvas canvas) => _paintFrame(
+    canvas,
+    pageSize: size,
+    scale: _contentScale,
+    offset: _contentOffset,
+  );
+
+  /// Paints the frame at [target] for one shape, from the layout the
+  /// composition already has.
+  ///
+  /// The Shape animation calls this on every tick, so the photo and the text
+  /// are only scaled and moved. Nothing is laid out again.
+  void paintAt(ui.Canvas canvas, ui.Size target, double? shape) {
+    final fitted = fit(shape);
+    canvas.save();
+    canvas.scale(target.width / referenceWidth);
+    _paintFrame(
+      canvas,
+      pageSize: fitted.size,
+      scale: fitted.scale,
+      offset: fitted.offset,
+    );
+    canvas.restore();
+  }
+
+  void _paintFrame(
+    ui.Canvas canvas, {
+    required ui.Size pageSize,
+    required double scale,
+    required ui.Offset offset,
+  }) {
+    final page = ui.Offset.zero & pageSize;
     canvas.drawRect(page, ui.Paint()..color = paperColor);
 
     if (useBlur) {
@@ -1662,8 +1715,8 @@ class FrameComposition {
     }
 
     canvas.save();
-    canvas.translate(_contentOffset.dx, _contentOffset.dy);
-    canvas.scale(_contentScale);
+    canvas.translate(offset.dx, offset.dy);
+    canvas.scale(scale);
 
     if (template.layout == FrameLayout.quad) {
       _paintQuad(canvas);
