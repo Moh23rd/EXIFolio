@@ -7,6 +7,10 @@ import 'package:material_ui/material_ui.dart';
 /// look tappable without a border. The shell is black and white only.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
+  /// The highlighter yellow of the wordmark rule. It is the one spot of colour
+  /// in the black and white shell, and it is the same in both themes.
+  static const marker = Color(0xFFF0E24C);
+
   const AppPalette({
     required this.paper,
     required this.surface,

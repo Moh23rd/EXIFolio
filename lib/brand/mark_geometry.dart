@@ -1,4 +1,4 @@
-/// The shape of the Frames mark, in fractions of the icon tile.
+/// The shape of the EXIFolio mark, in fractions of the icon tile.
 ///
 /// One set of numbers drives the launcher icon (`tool/make_icon.dart`), the
 /// themed icon vector and the splash screen (`lib/widgets/app_mark.dart`), so

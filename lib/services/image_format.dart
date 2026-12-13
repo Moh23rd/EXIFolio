@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-/// The image formats Frames can write. A saved frame keeps the format of the
+/// The image formats EXIFolio can write. A saved frame keeps the format of the
 /// photo it came from, so the file on the phone behaves as expected.
 enum ImageFormat {
   jpeg('JPEG', 'jpg', 'image/jpeg'),

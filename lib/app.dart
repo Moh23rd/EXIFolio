@@ -8,14 +8,14 @@ import 'services/device_corners.dart';
 import 'settings/settings_controller.dart';
 import 'theme/app_theme.dart';
 
-class ExifFrameApp extends StatefulWidget {
-  const ExifFrameApp({super.key});
+class ExifolioApp extends StatefulWidget {
+  const ExifolioApp({super.key});
 
   @override
-  State<ExifFrameApp> createState() => _ExifFrameAppState();
+  State<ExifolioApp> createState() => _ExifolioAppState();
 }
 
-class _ExifFrameAppState extends State<ExifFrameApp> {
+class _ExifolioAppState extends State<ExifolioApp> {
   final SettingsController _settings = SettingsController();
   final GuideController _guide = GuideController();
   double _screenRadius = DeviceCorners.fallback;
@@ -50,7 +50,7 @@ class _ExifFrameAppState extends State<ExifFrameApp> {
           listenable: _settings,
           builder: (context, _) {
             return MaterialApp(
-              title: 'Frames',
+              title: 'EXIFolio',
               debugShowCheckedModeBanner: false,
               theme: buildAppTheme(
                 Brightness.light,

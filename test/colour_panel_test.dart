@@ -29,9 +29,7 @@ class _Preloaded extends PhotoSessionLoader {
 }
 
 void main() {
-  testWidgets('blur closes the gap and grows the frame smoothly', (
-    tester,
-  ) async {
+  testWidgets('the panel keeps its height on every paper mode', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -68,41 +66,37 @@ void main() {
     expect(find.text('Lightness'), findsOneWidget);
 
     final preview = tester.getRect(find.byKey(const Key('editor-preview')));
-    final colour = tester.getRect(find.byKey(const Key('editor-colour')));
+    final panel = tester.getRect(find.byKey(const Key('editor-colour')));
+    final tabs = tester.getRect(find.text('Templates'));
 
-    await tester.tap(find.text('Blur'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 110));
-
-    // Mid-way: the panel is between the two heights, so it never jumps.
-    final mid = tester.getRect(find.byKey(const Key('editor-colour')));
-
+    // The blur page is shorter. The page keeps its frame, its tab row and its
+    // panel top: only the content inside the panel changes.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('editor-colour')),
+        matching: find.text('Blur'),
+      ),
+    );
     await tester.pumpAndSettle();
-    final blur = tester.getRect(find.byKey(const Key('editor-colour')));
+    expect(find.text('Intensity'), findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('editor-colour'))).top, panel.top);
+    expect(tester.getRect(find.byKey(const Key('editor-preview'))), preview);
+    expect(tester.getRect(find.text('Templates')), tabs);
 
-    // The blur page is shorter, and its words sit near the foot of the panel.
-    expect(mid.height, lessThan(colour.height));
-    expect(mid.height, greaterThan(colour.height - 60));
-    expect(blur.height, lessThan(colour.height - 20));
-    expect(blur.bottom, moreOrLessEquals(colour.bottom));
-    final note = tester.getRect(
-      find.textContaining('The border is a soft copy'),
+    // The adaptive paper has its own page, at the same height.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('editor-colour')),
+        matching: find.text('Adaptive'),
+      ),
     );
-    // The words end at the foot of the panel: no band of empty paper.
-    expect(blur.bottom - note.bottom, lessThan(18));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The page takes its colour'), findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('editor-colour'))).top, panel.top);
+    expect(tester.getRect(find.byKey(const Key('editor-preview'))), preview);
+    expect(tester.getRect(find.text('Templates')), tabs);
 
-    // The bar and the top of the preview keep their place; only the frame
-    // grows, and the top edge stays put.
-    expect(
-      tester.getRect(find.byKey(const Key('editor-preview'))).topLeft,
-      preview.topLeft,
-    );
-    expect(
-      tester.getRect(find.byKey(const Key('editor-preview'))).bottom,
-      greaterThan(preview.bottom),
-    );
-
-    // And back again.
+    // Back to a solid colour.
     await tester.tap(
       find.descendant(
         of: find.byKey(const Key('editor-colour')),
@@ -111,12 +105,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Lightness'), findsOneWidget);
-    final back = tester.getRect(find.byKey(const Key('editor-colour')));
-    expect(back.height, moreOrLessEquals(colour.height, epsilon: 1));
-    expect(back.bottom, moreOrLessEquals(colour.bottom));
-    expect(
-      tester.getRect(find.byKey(const Key('editor-preview'))).topLeft,
-      preview.topLeft,
-    );
+    expect(tester.getRect(find.byKey(const Key('editor-colour'))).top, panel.top);
+    expect(tester.getRect(find.byKey(const Key('editor-preview'))), preview);
+    expect(tester.getRect(find.text('Templates')), tabs);
   });
 }

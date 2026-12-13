@@ -24,7 +24,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
-    final palette = context.palette;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -44,9 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 22),
-                  Container(height: 1, color: palette.hairline),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 28),
                   Row(
                     children: [
                       const Expanded(child: _Caption('Guide')),
@@ -59,9 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Container(height: 1, color: palette.hairline),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 26),
                   _About(
                     open: _aboutOpen,
                     onToggle: () => setState(() => _aboutOpen = !_aboutOpen),
@@ -76,7 +71,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-/// A quiet line that names the control under it.
+/// A section name, at the same size as the About header. One scale for the
+/// three sections, so the page reads as one list, not three styles.
 class _Caption extends StatelessWidget {
   const _Caption(this.label);
 
@@ -86,10 +82,11 @@ class _Caption extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: AppText.weight(
-        AppText.value,
-        500,
-      ).copyWith(color: context.palette.inkSoft, fontSize: 12),
+      style: AppText.title.copyWith(
+        color: context.palette.ink,
+        fontSize: 20,
+        letterSpacing: -0.4,
+      ),
     );
   }
 }

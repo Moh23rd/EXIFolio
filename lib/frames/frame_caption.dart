@@ -135,4 +135,28 @@ class FrameCaption {
       (dateLine == null || dateLine!.trim().isEmpty) &&
       signature == null &&
       textBox == null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FrameCaption &&
+      other.headline == headline &&
+      other.details == details &&
+      other.dateLine == dateLine &&
+      other.monthDay == monthDay &&
+      other.weekday == weekday &&
+      other.year == year &&
+      other.signature == signature &&
+      other.textBox == textBox;
+
+  @override
+  int get hashCode => Object.hash(
+    headline,
+    details,
+    dateLine,
+    monthDay,
+    weekday,
+    year,
+    signature,
+    textBox,
+  );
 }

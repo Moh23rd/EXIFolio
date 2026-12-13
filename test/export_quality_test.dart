@@ -17,7 +17,46 @@ void main() {
   test('the exporter keeps every pixel and the top quality by default', () {
     const exporter = FrameExporter();
     expect(exporter.maxLongEdge, isNull);
+    expect(exporter.maxPhotoLongEdge, 5000);
+    expect(exporter.maxOutputPixels, 28000000);
     expect(exporter.jpegQuality, 100);
+  });
+
+  testWidgets('a very large photo is held under both caps', (tester) async {
+    await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('exifframe_cap_');
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+
+      // A 1600 x 1200 photo stands in for a 48 MP file: the caps scale it the
+      // same way, without a 192 MB decode in the test runner.
+      final image = img.Image(width: 1600, height: 1200);
+      img.fillRect(
+        image,
+        x1: 0,
+        y1: 0,
+        x2: 1599,
+        y2: 1199,
+        color: img.ColorRgb8(120, 100, 80),
+      );
+      final path = '${dir.path}/large.jpg';
+      await File(path).writeAsBytes(img.encodeJpg(image, quality: 90));
+
+      final result = await const FrameExporter(
+        maxPhotoLongEdge: 800,
+        maxOutputPixels: 500000,
+      ).export(
+        photoPath: path,
+        template: wallPlacardTemplate,
+        caption: _caption,
+      );
+
+      expect(result.width * result.height, lessThanOrEqualTo(500000 + result.width));
+      // The full-size frame would be about 2100 px wide; the caps keep it
+      // well under that.
+      expect(result.width, lessThan(1000));
+    });
   });
 
   testWidgets('a 12 MP photo exports at its own resolution, losslessly', (

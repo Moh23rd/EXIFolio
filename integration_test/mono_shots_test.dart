@@ -93,7 +93,7 @@ void main() {
   testWidgets('Mono screens on a device', (tester) async {
     await binding.convertFlutterSurfaceToImage();
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     // The cold start shows the splash over the home. Wait for it to leave, so
     // the tap below lands on the home screen and not on the splash.
     await _waitFor(tester, find.byTooltip('Settings'), 'the home screen');

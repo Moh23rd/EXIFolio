@@ -107,9 +107,12 @@ class EditorWorkbench extends StatelessWidget {
 
         return Column(
           children: [
-            SizedBox(
-              key: previewKey,
-              height: height,
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: height),
+              duration: const Duration(milliseconds: 460),
+              curve: Curves.easeInOutCubic,
+              builder: (context, value, child) =>
+                  SizedBox(key: previewKey, height: value, child: child),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   _portraitSide,

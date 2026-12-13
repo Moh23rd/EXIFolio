@@ -51,8 +51,10 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Local build output and the downloaded APK
+# Local build output, downloaded APKs, and generated design renders
 dist/
+/downloads/
+/preview/
 
 # Release signing. Keep the key and the passwords out of Git.
 /android/key.properties

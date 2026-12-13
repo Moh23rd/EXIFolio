@@ -49,7 +49,7 @@ const List<GuideStep> guideSteps = [
     target: 'home-choose',
     title: 'Start with a photo',
     body:
-        'Pick any photo on your phone. Frames reads its file and sets it in '
+        'Pick any photo on your phone. EXIFolio reads its file and sets it in '
         'a paper frame.',
     action: 'choose-photo',
   ),

@@ -4,7 +4,7 @@ import '../brand/mark_geometry.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 
-/// The Frames mark: a black tile with a white print card, a photo window and
+/// The EXIFolio mark: a black tile with a white print card, a photo window and
 /// one caption dash.
 ///
 /// The mark is the app icon, drawn from the same fractions as

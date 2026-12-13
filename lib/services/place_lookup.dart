@@ -3,7 +3,7 @@ import 'package:geocoding/geocoding.dart';
 
 /// Turns GPS coordinates into a place name with the on-device geocoder.
 ///
-/// There is no network call from ExifFrame itself: Android answers from its
+/// There is no network call from EXIFolio itself: Android answers from its
 /// own geocoder service, and the lookup can simply fail on a device without
 /// one.
 class PlaceLookup {
@@ -12,7 +12,8 @@ class PlaceLookup {
   Future<String?> resolve(double latitude, double longitude) async {
     try {
       final marks = await Geocoding(locale: const Locale('en'))
-          .placemarkFromCoordinates(latitude, longitude);
+          .placemarkFromCoordinates(latitude, longitude)
+          .timeout(const Duration(seconds: 3));
       if (marks.isEmpty) return null;
       final place = marks.first;
       final city = _first([

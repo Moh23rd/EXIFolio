@@ -3,7 +3,9 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
+import '../frames/frame_composition.dart';
 import '../frames/frame_look.dart';
+import '../frames/frame_palette.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../theme/app_corners.dart';
@@ -36,6 +38,7 @@ class AspectRatioScreen extends StatefulWidget {
     this.aspect,
     this.alignment,
     this.paper,
+    this.palette,
     this.look = FrameLook.none,
   });
 
@@ -50,6 +53,7 @@ class AspectRatioScreen extends StatefulWidget {
   final double? aspect;
   final CaptionAlignment? alignment;
   final FramePaper? paper;
+  final FramePalette? palette;
   final FrameLook look;
 
   @override
@@ -82,6 +86,21 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
     _aspect = widget.aspect;
   }
 
+  double get _previewAspect {
+    final aspect = _aspect;
+    if (aspect != null) return aspect;
+    return FrameComposition.aspectFor(
+      template: widget.template,
+      caption: widget.caption,
+      photo: widget.photo,
+      extraPhotos: widget.extraPhotos,
+      alignment: widget.alignment,
+      paper: widget.paper,
+      palette: widget.palette,
+      look: widget.look,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -102,6 +121,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
             Expanded(
               child: EditorWorkbench(
                 previewKey: const Key('aspect-preview'),
+                previewAspect: _previewAspect,
                 preview: AnimatedFramePreview(
                   photo: widget.photo,
                   extraPhotos: widget.extraPhotos,
@@ -110,6 +130,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                   template: widget.template,
                   alignment: widget.alignment,
                   paper: widget.paper,
+                  palette: widget.palette,
                   aspect: _aspect,
                   look: widget.look,
                 ),
@@ -121,6 +142,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                   template: widget.template,
                   alignment: widget.alignment,
                   paper: widget.paper,
+                  palette: widget.palette,
                   aspect: _aspect,
                   look: widget.look,
                 ),

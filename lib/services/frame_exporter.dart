@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -7,6 +8,7 @@ import 'package:image/image.dart' as img;
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_look.dart';
+import '../frames/frame_palette.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import 'blur_backdrop.dart';
@@ -46,12 +48,27 @@ class ExportResult {
 /// in the same format as the photo: JPEG stays JPEG, PNG stays PNG, WebP stays
 /// WebP, GIF stays GIF and HEIC stays HEIC when the phone can write one.
 class FrameExporter {
-  const FrameExporter({this.maxLongEdge, this.jpegQuality = 100});
+  const FrameExporter({
+    this.maxLongEdge,
+    this.maxPhotoLongEdge = 5000,
+    this.maxOutputPixels = 28000000,
+    this.jpegQuality = 100,
+  });
 
   /// An optional cap on the long edge of a saved frame. It is off by default,
-  /// so the photo keeps every pixel it has. A caller can pass a value to keep
-  /// the peak memory of a very large photo in check.
+  /// so a 12 MP photo keeps every pixel it has. A caller can pass a value to
+  /// keep the peak memory of a very large photo in check.
   final int? maxLongEdge;
+
+  /// The longest edge the photo is decoded at. A 12 MP photo (4000 px) keeps
+  /// all its pixels; a 48 MP photo (8000 px) is decoded at 5000 px, which
+  /// keeps the photo copy at about 19 MP instead of 48 MP.
+  final int maxPhotoLongEdge;
+
+  /// The most pixels a saved frame can hold. A 12 MP photo makes a frame of up
+  /// to about 27 MP with the widest museum mat, so it stays at full size; a
+  /// 48 MP photo is scaled down to this budget.
+  final int maxOutputPixels;
 
   /// The JPEG and HEIC quality. 100 keeps the photo as close to the source as
   /// the format allows.
@@ -70,13 +87,22 @@ class FrameExporter {
     // Read the format from the header and decode from the file. The source
     // file is never loaded into the Dart heap.
     final format = await ImageFormat.fromFile(photoPath);
-    ui.Image? photo = await decodeImageFile(
-      photoPath,
-      maxLongEdge: maxLongEdge,
-    );
+    final decodeCap = maxLongEdge == null
+        ? maxPhotoLongEdge
+        : math.min(maxPhotoLongEdge, maxLongEdge!);
+    ui.Image? photo = await decodeImageFile(photoPath, maxLongEdge: decodeCap);
 
     final paperValue = paper ?? template.defaultPaper;
     final usesBlur = paperValue?.blur ?? false;
+    FramePalette palette = FramePalette.fallback;
+    if ((paperValue?.adaptive ?? false) ||
+        template.captionStyle == CaptionStyle.adaptive) {
+      try {
+        palette = await FramePalette.fromImage(photo);
+      } on Object {
+        palette = FramePalette.fallback;
+      }
+    }
     final extras = <ui.Image>[];
     ui.Image? backdrop;
     FrameComposition? composition;
@@ -98,7 +124,7 @@ class FrameExporter {
 
       // The other photos of a multi-slot template, in reading order.
       for (final path in extraPhotoPaths.take(template.slotCount - 1)) {
-        extras.add(await decodeImageFile(path, maxLongEdge: maxLongEdge));
+        extras.add(await decodeImageFile(path, maxLongEdge: decodeCap));
       }
 
       composition = FrameComposition(
@@ -109,6 +135,7 @@ class FrameExporter {
         blurPhoto: backdrop,
         alignment: alignment,
         paper: paper,
+        palette: palette,
         aspect: aspect,
         look: look,
       );
@@ -121,6 +148,14 @@ class FrameExporter {
       final cap = maxLongEdge;
       if (cap != null && longEdge * scale > cap) {
         scale = cap / longEdge;
+      }
+      // A very large photo keeps the 12 MP path at one pixel per pixel, but
+      // the frame itself must fit a memory budget: two RGBA copies of a 48 MP
+      // frame would not fit on a low-RAM phone.
+      final pixelBudget =
+          composition.size.width * composition.size.height * scale * scale;
+      if (maxOutputPixels > 0 && pixelBudget > maxOutputPixels) {
+        scale *= math.sqrt(maxOutputPixels / pixelBudget);
       }
       if (!scale.isFinite || scale <= 0) scale = 1;
 
@@ -176,15 +211,6 @@ class FrameExporter {
       rendered.dispose();
       rendered = null;
 
-      final raster = img.Image.fromBytes(
-        width: width,
-        height: height,
-        bytes: pixels.buffer,
-        bytesOffset: pixels.offsetInBytes,
-        numChannels: 4,
-        order: img.ChannelOrder.rgba,
-      );
-
       if (format == ImageFormat.heic) {
         final heic = await const HeicEncoder().encode(
           pixels,
@@ -202,7 +228,7 @@ class FrameExporter {
         }
         // This phone cannot write HEIF. Save a JPEG and name it as one.
         return ExportResult(
-          bytes: _encodeRaster(raster, ImageFormat.jpeg),
+          bytes: await _encodeRaster(pixels, width, height, ImageFormat.jpeg),
           width: width,
           height: height,
           format: ImageFormat.jpeg,
@@ -210,7 +236,7 @@ class FrameExporter {
       }
 
       return ExportResult(
-        bytes: _encodeRaster(raster, format),
+        bytes: await _encodeRaster(pixels, width, height, format),
         width: width,
         height: height,
         format: format,
@@ -257,23 +283,41 @@ class FrameExporter {
     }
   }
 
-  Uint8List _encodeRaster(img.Image raster, ImageFormat format) {
-    return switch (format) {
-      ImageFormat.png => img.encodePng(raster, level: 6), // Lossless.
-      // 4:4:4 keeps every colour sample: no chroma subsampling, no soft red
-      // edges. Quality 100 leaves the photo as close to the source as JPEG can
-      // hold.
-      ImageFormat.jpeg => img.encodeJpg(
-        raster,
-        quality: jpegQuality,
-        chroma: img.JpegChroma.yuv444,
-      ),
-      // Lossless keeps every pixel exactly as it was drawn.
-      ImageFormat.webp => img.encodeWebP(raster, lossless: true),
-      ImageFormat.gif => img.encodeGif(raster, singleFrame: true),
-      ImageFormat.heic => throw StateError(
-        'HEIC needs the phone encoder; it is handled before this call.',
-      ),
-    };
+  /// Encodes the frame away from the UI isolate, so a large save does not
+  /// freeze the preview or the buttons.
+  Future<Uint8List> _encodeRaster(
+    Uint8List rgba,
+    int width,
+    int height,
+    ImageFormat format,
+  ) {
+    final quality = jpegQuality;
+    return Isolate.run(() {
+      final raster = img.Image.fromBytes(
+        width: width,
+        height: height,
+        bytes: rgba.buffer,
+        bytesOffset: rgba.offsetInBytes,
+        numChannels: 4,
+        order: img.ChannelOrder.rgba,
+      );
+      return switch (format) {
+        ImageFormat.png => img.encodePng(raster, level: 6), // Lossless.
+        // 4:4:4 keeps every colour sample: no chroma subsampling, no soft red
+        // edges. Quality 100 leaves the photo as close to the source as JPEG
+        // can hold.
+        ImageFormat.jpeg => img.encodeJpg(
+          raster,
+          quality: quality,
+          chroma: img.JpegChroma.yuv444,
+        ),
+        // Lossless keeps every pixel exactly as it was drawn.
+        ImageFormat.webp => img.encodeWebP(raster, lossless: true),
+        ImageFormat.gif => img.encodeGif(raster, singleFrame: true),
+        ImageFormat.heic => throw StateError(
+          'HEIC needs the phone encoder; it is handled before this call.',
+        ),
+      };
+    });
   }
 }

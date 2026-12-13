@@ -158,30 +158,38 @@ class _GuideOverlayState extends State<GuideOverlay>
         top: 0,
         width: screen.width,
         height: litTop,
-        color: scrim,
+        color: Colors.transparent,
       ),
       _ScrimBlock(
         left: 0,
         top: litBottom,
         width: screen.width,
         height: math.max(0, screen.height - litBottom),
-        color: scrim,
+        color: Colors.transparent,
       ),
       _ScrimBlock(
         left: 0,
         top: litTop,
         width: litLeft,
         height: math.max(0, litBottom - litTop),
-        color: scrim,
+        color: Colors.transparent,
       ),
       _ScrimBlock(
         left: litRight,
         top: litTop,
         width: math.max(0, screen.width - litRight),
         height: math.max(0, litBottom - litTop),
-        color: scrim,
+        color: Colors.transparent,
       ),
     ];
+
+    // One dim with a rounded window, not four square blocks: the light around
+    // a control follows the same curve as the rest of the app, and no sharp
+    // corner is left at the cut edge.
+    final lit = RRect.fromRectAndRadius(
+      Rect.fromLTRB(litLeft, litTop, litRight, litBottom),
+      const Radius.circular(20),
+    );
 
     // The card goes under the light when the page has room, and above it when
     // it does not. The delegate measures the card, so the words never cover the
@@ -192,6 +200,13 @@ class _GuideOverlayState extends State<GuideOverlay>
       key: _overlay,
       children: [
         ...blocks,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: _HoleScrim(hole: lit, color: scrim),
+            ),
+          ),
+        ),
         _ScrimBlock(
           key: const Key('guide-hole'),
           left: hole.left - ring,
@@ -221,6 +236,28 @@ class _GuideOverlayState extends State<GuideOverlay>
       ],
     );
   }
+}
+
+/// The dim over the page, with a rounded window for the lit control.
+class _HoleScrim extends CustomPainter {
+  const _HoleScrim({required this.hole, required this.color});
+
+  final RRect hole;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final page = Path()..addRect(Offset.zero & size);
+    final lit = Path()..addRRect(hole);
+    canvas.drawPath(
+      Path.combine(PathOperation.difference, page, lit),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HoleScrim oldDelegate) =>
+      oldDelegate.hole != hole || oldDelegate.color != color;
 }
 
 /// A plain touch-blocking fill.

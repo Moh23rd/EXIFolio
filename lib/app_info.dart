@@ -1,12 +1,12 @@
 /// Facts about the app for the About section. Keep [appVersion] in step with
 /// `version` in `pubspec.yaml`.
 abstract final class AppInfo {
-  static const name = 'Frames';
-  static const version = '0.4.0';
-  static const build = 4;
+  static const name = 'EXIFolio';
+  static const version = '0.5.0';
+  static const build = 5;
 
   static const summary =
-      'Frames reads the camera, lens, settings, date and place from a photo, '
+      'EXIFolio reads the camera, lens, settings, date and place from a photo, '
       'then sets them in a paper frame you can save and post.';
 
   static const privacy =

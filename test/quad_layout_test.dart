@@ -74,7 +74,7 @@ void main() {
 
     // Sample the middle of each box. The page is white, so a wrong source
     // rect leaves white (or part of another photo) in the box.
-    final cells = composition.cellRectsInFrame;
+    final cells = composition.cellRectsForShape(null);
     final expected = [
       (red: 0, green: 170, blue: 0),
       (red: 255, green: 0, blue: 0),

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_look.dart';
+import '../frames/frame_palette.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import 'frame_preview.dart';
@@ -15,7 +16,9 @@ import 'frame_preview.dart';
 ///
 /// The frame shape is tweened from the old ratio to the new ratio, so the
 /// photo and caption stay in one frame. A crossfade of two frames would show
-/// two captions and a hard size step, which this avoids.
+/// two captions and a hard size step, which this avoids. The frame is laid out
+/// once for the new shape: each tick of the tween only sizes and paints it, so
+/// no text is laid out again while the shape moves.
 class AnimatedFramePreview extends StatefulWidget {
   const AnimatedFramePreview({
     super.key,
@@ -26,6 +29,7 @@ class AnimatedFramePreview extends StatefulWidget {
     this.blurPhoto,
     this.alignment,
     this.paper,
+    this.palette,
     this.aspect,
     this.look = FrameLook.none,
     this.shadow = true,
@@ -44,6 +48,7 @@ class AnimatedFramePreview extends StatefulWidget {
   final FrameTemplate template;
   final CaptionAlignment? alignment;
   final FramePaper? paper;
+  final FramePalette? palette;
 
   /// Shape of the frame. Null keeps the template shape.
   final double? aspect;
@@ -66,8 +71,15 @@ class AnimatedFramePreview extends StatefulWidget {
 class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late double _from;
-  late double _to;
+  late final CurvedAnimation _curve;
+
+  /// The shape on screen now. A painter that repaints on it gets a new frame
+  /// on every tick, so no widget above it is rebuilt.
+  late final Animation<double> _shape;
+
+  /// The start and the end of the shape tween. The values change in place, so
+  /// a new shape starts from the one on screen.
+  final Tween<double> _shapeTween = Tween<double>(begin: 1, end: 1);
 
   /// The frame ratio the preview is heading to. A null [widget.aspect] means
   /// the template's own ratio, which the composer already knows.
@@ -81,6 +93,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
       extraPhotos: widget.extraPhotos,
       alignment: widget.alignment,
       paper: widget.paper,
+      palette: widget.palette,
       look: widget.look,
     );
   }
@@ -88,16 +101,24 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration);
-    _from = _target;
-    _to = _from;
-    _controller.value = 1;
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+      value: 1,
+    );
+    _curve = CurvedAnimation(parent: _controller, curve: widget.curve);
+    _shape = _shapeTween.animate(_curve);
+    final shape = _target;
+    _shapeTween
+      ..begin = shape
+      ..end = shape;
   }
 
   @override
   void didUpdateWidget(covariant AnimatedFramePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     _controller.duration = widget.duration;
+    _curve.curve = widget.curve;
 
     final aspectChanged = oldWidget.aspect != widget.aspect;
     final layoutChanged =
@@ -106,52 +127,60 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
         !listEquals(oldWidget.extraPhotos, widget.extraPhotos) ||
         oldWidget.caption != widget.caption ||
         oldWidget.paper != widget.paper ||
+        oldWidget.palette != widget.palette ||
         oldWidget.look != widget.look;
     if (!aspectChanged && !layoutChanged) return;
 
     final target = _target;
-    final current =
-        _from + (_to - _from) * widget.curve.transform(_controller.value);
+    final current = _shape.value;
     if ((target - current).abs() < 0.0001) {
-      _from = target;
-      _to = target;
+      _shapeTween
+        ..begin = target
+        ..end = target;
       _controller.value = 1;
       return;
     }
 
     // Start from the ratio on screen now, so a quick second tap stays smooth.
-    _from = current;
-    _to = target;
+    _shapeTween
+      ..begin = current
+      ..end = target;
     _controller.forward(from: 0);
   }
 
   @override
   void dispose() {
+    _curve.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final t = widget.curve.transform(_controller.value);
-        return FramePreview(
-          photo: widget.photo,
-          extraPhotos: widget.extraPhotos,
-          blurPhoto: widget.blurPhoto,
-          caption: widget.caption,
-          template: widget.template,
-          alignment: widget.alignment,
-          paper: widget.paper,
-          aspect: _from + (_to - _from) * t,
-          look: widget.look,
-          shadow: widget.shadow,
-          cacheRaster: !_controller.isAnimating,
-          onSlotTap: widget.onSlotTap,
-        );
-      },
+    // A new design fades in over the old one. The key is the design, so a
+    // caption or paper change still updates the same frame in place, with no
+    // flicker. The shape tween is painted, not laid out: the frame below is
+    // built once for the new shape and each tick only sizes and paints it.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: FramePreview(
+        key: ValueKey(widget.template.id),
+        photo: widget.photo,
+        extraPhotos: widget.extraPhotos,
+        blurPhoto: widget.blurPhoto,
+        caption: widget.caption,
+        template: widget.template,
+        alignment: widget.alignment,
+        paper: widget.paper,
+        palette: widget.palette,
+        aspect: widget.aspect,
+        shapeAnimation: _shape,
+        look: widget.look,
+        shadow: widget.shadow,
+        onSlotTap: widget.onSlotTap,
+      ),
     );
   }
 }

@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:exifframe/app.dart';
 import 'package:exifframe/frames/frame_caption.dart';
+import 'package:exifframe/frames/frame_palette.dart';
 import 'package:exifframe/frames/frame_paper.dart';
 import 'package:exifframe/frames/templates.dart';
 import 'package:exifframe/screens/aspect_ratio_screen.dart';
@@ -104,6 +105,7 @@ Future<PhotoSession> _session() async {
     exif: enriched,
     caption: FrameCaption.fromExif(enriched),
     format: ImageFormat.fromBytes(bytes),
+    palette: await FramePalette.fromImage(preview),
   );
 }
 
@@ -113,7 +115,10 @@ Future<PhotoSession> _session() async {
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 120));
-  await tester.pump(const Duration(milliseconds: 1400));
+  // The cold start can wait for the 2.5 s fallback clock and then run its one
+  // second animation, so the home page is not up before that.
+  await tester.pump(const Duration(milliseconds: 2600));
+  await tester.pump(const Duration(milliseconds: 1100));
   await tester.pump(const Duration(milliseconds: 400));
 }
 
@@ -130,8 +135,13 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
+    if (find.text('Skip').evaluate().isNotEmpty) {
+      await tester.runAsync(() => _capture(tester, '01e-home-guide'));
+      await tester.tap(find.text('Skip'));
+      await _settle(tester);
+    }
     await tester.runAsync(() => _capture(tester, '01-home-light'));
 
     final homeSettings = SettingsScope.of(
@@ -192,7 +202,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -222,6 +232,31 @@ void main() {
     await tester.runAsync(() => _capture(tester, '09b-editor-blur'));
     await tester.tap(find.text('Templates'));
     await _settle(tester);
+
+    // The Adaptive design: full bleed, palette strip, signature and note.
+    final grid = find.byKey(const Key('editor-templates'));
+    await tester.drag(grid, const Offset(0, -900));
+    await _settle(tester);
+    await tester.tap(find.text('Adaptive').last);
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '10-adaptive'));
+
+    await tester.tap(find.text('Content'));
+    await _settle(tester);
+    await tester.tap(find.text('Add a signature'));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField), 'Mira Holm');
+    await tester.tap(find.text('SAVE'));
+    await _settle(tester);
+    await tester.tap(find.text('Add a text box'));
+    await _settle(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      'Light on the floor, morning.',
+    );
+    await tester.tap(find.text('SAVE'));
+    await _settle(tester);
+    await tester.runAsync(() => _capture(tester, '10b-adaptive-content'));
 
     await tester.tap(find.byKey(const Key('editor-full-preview')));
     await _settle(tester);
@@ -281,12 +316,74 @@ void main() {
     debugDisableShadows = true;
   });
 
+  testWidgets('splash frame', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExifolioApp());
+    await tester.pump();
+    // Hold the splash at 0.72 of its clock: the mark and the word are full.
+    await tester.pump(const Duration(milliseconds: 2500));
+    await tester.pump(const Duration(milliseconds: 720));
+    await tester.runAsync(() => _capture(tester, '15-splash'));
+    debugDisableShadows = true;
+  });
+
+  testWidgets('motion frames', (tester) async {
+    debugDisableShadows = false;
+    _size(tester, 360, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExifolioApp());
+    await _settle(tester);
+
+    late PhotoSession session;
+    await tester.runAsync(() async => session = await _session());
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            EditorScreen(photoPath: _photo, loader: _Preloaded(session)),
+      ),
+    );
+    await _settle(tester);
+
+    await tester.tap(find.text('Content'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.runAsync(() => _capture(tester, '16-title-half'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text('Colour'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.runAsync(() => _capture(tester, '17-colour-half'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text('Templates'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Polaroid'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.runAsync(() => _capture(tester, '18b-title-swap'));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.runAsync(() => _capture(tester, '18-template-half'));
+
+    navigator.pop();
+    await _settle(tester);
+    debugDisableShadows = true;
+  });
+
   testWidgets('editor scrolled', (tester) async {
     debugDisableShadows = false;
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -321,7 +418,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -355,7 +452,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -438,7 +535,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -501,7 +598,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;

@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 
 import 'frame_caption.dart';
 import 'frame_look.dart';
+import 'frame_palette.dart';
 import 'frame_paper.dart';
 import 'frame_template.dart';
 
@@ -23,6 +24,7 @@ class FrameComposition {
     this.blurPhoto,
     this.alignment,
     this.paper,
+    this.palette,
     this.aspect,
     this.look = FrameLook.none,
     this.referenceWidth = 1000,
@@ -46,9 +48,13 @@ class FrameComposition {
 
   final CaptionAlignment? alignment;
 
-  /// The frame paper: the template colour, a chosen colour, or a blurred copy
-  /// of the photo.
+  /// The frame paper: the template colour, a chosen colour, a blurred copy of
+  /// the photo, or a colour taken from the photo.
   final FramePaper? paper;
+
+  /// The colours of the photo, used by the adaptive paper and the Adaptive
+  /// template. A null falls back to the template colour.
+  final FramePalette? palette;
 
   /// Shape of the frame (width / height). Null keeps the template shape. The
   /// whole photo stays visible; the extra space uses the paper.
@@ -58,6 +64,10 @@ class FrameComposition {
   final FrameLook look;
 
   final double referenceWidth;
+
+  /// Counts frame layouts in a debug build, so a test can prove that an
+  /// animation does not lay the whole frame out on every tick.
+  static int debugLayouts = 0;
 
   /// The width / height of the frame these values paint, without keeping the
   /// composition. The editor uses it to give the preview exactly the space the
@@ -69,6 +79,7 @@ class FrameComposition {
     List<ui.Image?> extraPhotos = const [],
     CaptionAlignment? alignment,
     FramePaper? paper,
+    FramePalette? palette,
     double? aspect,
     FrameLook look = FrameLook.none,
   }) {
@@ -79,6 +90,7 @@ class FrameComposition {
       extraPhotos: extraPhotos,
       alignment: alignment,
       paper: paper,
+      palette: palette,
       aspect: aspect,
       look: look,
     );
@@ -88,26 +100,29 @@ class FrameComposition {
   }
 
   late final ui.Size size;
+
+  /// The size of the laid out frame, before the chosen shape adds paper or
+  /// shrinks the print. Every shape paints this same layout.
+  late final ui.Size naturalSize;
   late final ui.Rect photoRect;
 
   /// The cell of each photo in a quad frame, in reading order.
   late final List<ui.Rect> cellRects;
 
-  /// The cells of a quad frame in unit coordinates of the frame, so a preview
-  /// can place a tap target over each photo. Empty for other layouts.
-  List<ui.Rect> get cellRectsInFrame {
-    if (template.layout != FrameLayout.quad ||
-        size.width <= 0 ||
-        size.height <= 0) {
-      return const [];
-    }
+  /// The cells of a quad frame in unit coordinates of the frame at [shape],
+  /// so a preview can place a tap target over each photo while the shape
+  /// moves. Empty for other layouts.
+  List<ui.Rect> cellRectsForShape(double? shape) {
+    if (template.layout != FrameLayout.quad) return const [];
+    final fitted = fit(shape);
+    if (fitted.size.width <= 0 || fitted.size.height <= 0) return const [];
     return [
       for (final cell in cellRects)
         ui.Rect.fromLTWH(
-          (_contentOffset.dx + cell.left * _contentScale) / size.width,
-          (_contentOffset.dy + cell.top * _contentScale) / size.height,
-          cell.width * _contentScale / size.width,
-          cell.height * _contentScale / size.height,
+          (fitted.offset.dx + cell.left * fitted.scale) / fitted.size.width,
+          (fitted.offset.dy + cell.top * fitted.scale) / fitted.size.height,
+          cell.width * fitted.scale / fitted.size.width,
+          cell.height * fitted.scale / fitted.size.height,
         ),
     ];
   }
@@ -126,8 +141,8 @@ class FrameComposition {
   /// The dot of the caption mark, when the user asks for one.
   ui.Rect? captionDot;
 
-  /// The free text box at the foot of the caption, when it has a border.
-  ui.Rect? textBoxRect;
+  /// The five colour cells of the Adaptive template, in the foot strip.
+  List<ui.Rect> paletteCells = const [];
 
   TextPainter? _headline;
   TextPainter? _detail;
@@ -154,12 +169,17 @@ class FrameComposition {
 
   bool get useBlur => _paper?.blur ?? false;
 
-  Color get paperColor => _paper?.color ?? template.paper;
+  /// True when the page colour comes from the photo.
+  bool get useAdaptive => _paper?.adaptive ?? false;
+
+  Color get paperColor => useAdaptive
+      ? (palette?.paper ?? template.paper)
+      : (_paper?.color ?? template.paper);
 
   /// True when the paper is the template's own colour, including a reset that
   /// stores that colour explicitly.
   bool get _isTemplateColour {
-    if (useBlur) return false;
+    if (useBlur || useAdaptive) return false;
     final chosen = _paper?.color;
     return chosen == null || chosen.toARGB32() == template.paper.toARGB32();
   }
@@ -168,18 +188,21 @@ class FrameComposition {
   /// blurred template can set its own ink; the default over a blur is light.
   Color get inkColor {
     if (useBlur) return template.blurInk ?? const Color(0xFFF7F2E8);
+    if (useAdaptive) return _readableInk(paperColor);
     if (_isTemplateColour) return template.ink;
     return _readableInk(_paper!.color!);
   }
 
   Color get inkMutedColor {
     if (useBlur) return template.blurInkMuted ?? const Color(0xFFD8D0C2);
+    if (useAdaptive) return _readableMuted(paperColor);
     if (_isTemplateColour) return template.inkMuted;
     return _readableMuted(_paper!.color!);
   }
 
   Color get accentColor {
     if (useBlur) return template.blurAccent ?? const Color(0xCCF7F2E8);
+    if (useAdaptive) return inkMutedColor;
     if (_isTemplateColour) return template.accent;
     return inkMutedColor;
   }
@@ -209,6 +232,10 @@ class FrameComposition {
       CaptionPlacement.overlayBottom;
 
   void _layout() {
+    assert(() {
+      debugLayouts += 1;
+      return true;
+    }());
     if (template.captionStyle != CaptionStyle.classic) {
       _layoutMuseum();
       return;
@@ -252,6 +279,7 @@ class FrameComposition {
     // quad can share one preview image with the rest of the app.
     photoRect = cellRects.first;
     matRect = cellRects.first;
+    _buildMuseumNotes(width, gridWidth);
 
     final camera = caption.details.split(' · ').first.trim();
     final lens = caption.details.split(' · ').skip(1).join(' · ').trim();
@@ -291,7 +319,13 @@ class FrameComposition {
     final ruleY = blockBottom + width * 0.026;
     captionRule = ui.Rect.fromLTWH(margin, ruleY, gridWidth, width * 0.0016);
 
-    _fitToFrame(ui.Size(width, ruleY + width * 0.052));
+    var pageBottom = ruleY + width * 0.052;
+    if (_signature != null || _textBox != null) {
+      pageBottom =
+          _museumNotes(width, margin, gridWidth, ruleY + width * 0.052) +
+          width * 0.026;
+    }
+    _fitToFrame(ui.Size(width, pageBottom));
   }
 
   void _layoutStandard() {
@@ -358,7 +392,10 @@ class FrameComposition {
     late final ui.Size naturalSize;
     if (isOverlay) {
       naturalSize = ui.Size(width, printBottom + margin);
-      final overlayTop = printBottom - innerPad - blockHeight;
+      final overlayTop = math.max(
+        innerPad,
+        printBottom - innerPad - blockHeight,
+      );
       captionPanel = ui.Rect.fromLTRB(
         margin,
         overlayTop - innerPad * 0.7,
@@ -418,6 +455,8 @@ class FrameComposition {
     final matTop = photoRect.bottom;
     final textWidth = photoWidth;
     final parts = _museumParts();
+    _museumBottom = 0;
+    _buildMuseumNotes(width, textWidth);
 
     switch (template.captionStyle) {
       case CaptionStyle.mat:
@@ -432,16 +471,108 @@ class FrameComposition {
         _museumStrip(width, left, textWidth, matTop, parts);
       case CaptionStyle.glass:
         _museumGlass(width, left, textWidth, matTop, parts);
+      case CaptionStyle.adaptive:
+        _layoutAdaptive(width, left, textWidth, matTop, bottom, parts);
       case CaptionStyle.classic:
         break;
     }
 
-    _fitToFrame(ui.Size(width, matTop + bottom));
+    // A signature or text box can need more room than the template's own
+    // margin, so the page grows under the label instead of clipping it.
+    final natural = math.max(matTop + bottom, _museumBottom + width * 0.03);
+    _fitToFrame(ui.Size(width, natural));
+  }
+
+  /// The bottom of the museum label and its notes, in frame units. Zero when
+  /// the notes fit in the template margin.
+  double _museumBottom = 0;
+
+  ui.TextAlign get _museumAlign => switch (captionAlignment) {
+    CaptionAlignment.center => ui.TextAlign.center,
+    CaptionAlignment.right => ui.TextAlign.right,
+    CaptionAlignment.left => ui.TextAlign.left,
+  };
+
+  /// The signature and the text box of the museum presets. The signature keeps
+  /// the app's italic serif; the text box uses the template's detail font.
+  void _buildMuseumNotes(double width, double textWidth) {
+    final signature = caption.signature?.trim() ?? '';
+    if (signature.isNotEmpty) {
+      _signature = _painter(
+        signature,
+        TextStyle(
+          fontFamily: 'InstrumentSerif',
+          fontStyle: ui.FontStyle.italic,
+          fontSize: width * 0.021,
+          height: 1.15,
+          color: inkMutedColor,
+        ),
+        textWidth,
+        maxLines: 1,
+        textAlign: _museumAlign,
+      );
+    }
+
+    final note = caption.textBox?.trim() ?? '';
+    if (note.isNotEmpty) {
+      _textBox = _painter(
+        note,
+        _museumStyle(
+          width,
+          inkColor,
+          family: template.detailFont,
+          size: 0.0134,
+          weight: 450,
+          tracking: 0.01,
+        ),
+        textWidth - width * 0.024,
+        maxLines: 4,
+        textAlign: _museumAlign,
+      );
+    }
+  }
+
+  /// The height the signature and the text box need, including their gaps.
+  double _museumNotesSpace(double width) {
+    var space = 0.0;
+    if (_signature != null) space += width * 0.016 + _signature!.height;
+    if (_textBox != null) {
+      space += width * 0.014 + _textBox!.height + width * 0.016;
+    }
+    return space;
+  }
+
+  /// Places the signature and the text box under the caption and returns the
+  /// new bottom edge.
+  double _museumNotes(double width, double left, double textWidth, double y) {
+    final signature = _signature;
+    if (signature != null) {
+      y += width * 0.016;
+      _signatureOffset = ui.Offset(
+        _alignedX(left, textWidth, signature.width),
+        y,
+      );
+      y += signature.height;
+    }
+
+    final box = _textBox;
+    if (box != null) {
+      y += width * 0.014;
+      _textBoxOffset = ui.Offset(_alignedX(left, textWidth, box.width), y);
+      y += box.height + width * 0.016;
+    }
+    return y;
   }
 
   /// The caption items of the museum presets: the camera and focal length, the
   /// exposure, and a date or a place.
-  ({String camera, String exposure, String date, String all, List<String> items})
+  ({
+    String camera,
+    String exposure,
+    String date,
+    String all,
+    List<String> items,
+  })
   _museumParts() {
     final details = caption.details.trim();
     final items = details.isEmpty
@@ -454,9 +585,10 @@ class FrameComposition {
     final camera = items.isEmpty ? '' : items.first;
     final focal = items.length > 1 ? items[1] : '';
     final exposure = items.length > 2 ? items.sublist(2).join(' · ') : '';
-    final cameraLine = [camera, focal]
-        .where((part) => part.isNotEmpty)
-        .join(' · ');
+    final cameraLine = [
+      camera,
+      focal,
+    ].where((part) => part.isNotEmpty).join(' · ');
     final date = (caption.dateLine ?? '').trim().isNotEmpty
         ? caption.dateLine!.trim()
         : [caption.year, caption.monthDay]
@@ -527,7 +659,13 @@ class FrameComposition {
     double textWidth,
     double matTop,
     double bottom,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final title = (caption.headline ?? '').trim();
@@ -544,7 +682,7 @@ class FrameComposition {
         ),
         textWidth,
         maxLines: 2,
-        textAlign: ui.TextAlign.center,
+        textAlign: _museumAlign,
       );
     }
     if (parts.all.isNotEmpty) {
@@ -560,24 +698,29 @@ class FrameComposition {
         ),
         textWidth,
         maxLines: 1,
-        textAlign: ui.TextAlign.center,
+        textAlign: _museumAlign,
       );
     }
 
     final headlineHeight = _headline?.height ?? 0;
     final detailHeight = _detail?.height ?? 0;
     final gap = headlineHeight > 0 && detailHeight > 0 ? width * 0.012 : 0.0;
-    final block = headlineHeight + gap + detailHeight;
-    var y = matTop + (bottom - block) / 2;
+    final block =
+        headlineHeight + gap + detailHeight + _museumNotesSpace(width);
+    var y = matTop + math.max(width * 0.02, (bottom - block) / 2);
     if (_headline != null) {
       _headlineOffset = ui.Offset(
-        left + (textWidth - _headline!.width) / 2,
+        _alignedX(left, textWidth, _headline!.width),
         y,
       );
       y += headlineHeight + gap;
     }
     if (_detail != null) {
-      _detailOffset = ui.Offset(left + (textWidth - _detail!.width) / 2, y);
+      _detailOffset = ui.Offset(_alignedX(left, textWidth, _detail!.width), y);
+      y += detailHeight;
+    }
+    if (_signature != null || _textBox != null) {
+      _museumBottom = _museumNotes(width, left, textWidth, y);
     }
   }
 
@@ -587,7 +730,13 @@ class FrameComposition {
     double left,
     double textWidth,
     double matTop,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final primary = _museumStyle(
@@ -615,9 +764,12 @@ class FrameComposition {
         primary,
         textWidth,
         maxLines: 1,
-        textAlign: ui.TextAlign.left,
+        textAlign: _museumAlign,
       );
-      _headlineOffset = ui.Offset(left, y);
+      _headlineOffset = ui.Offset(
+        _alignedX(left, textWidth, _headline!.width),
+        y,
+      );
       y += _headline!.height + gap;
     }
     if (parts.exposure.isNotEmpty) {
@@ -626,9 +778,9 @@ class FrameComposition {
         secondary,
         textWidth,
         maxLines: 1,
-        textAlign: ui.TextAlign.left,
+        textAlign: _museumAlign,
       );
-      _detailOffset = ui.Offset(left, y);
+      _detailOffset = ui.Offset(_alignedX(left, textWidth, _detail!.width), y);
       y += _detail!.height + gap;
     }
     if (parts.date.isNotEmpty) {
@@ -637,60 +789,111 @@ class FrameComposition {
         secondary,
         textWidth,
         maxLines: 1,
-        textAlign: ui.TextAlign.left,
+        textAlign: _museumAlign,
       );
-      _dateOffset = ui.Offset(left, y);
+      _dateOffset = ui.Offset(_alignedX(left, textWidth, _date!.width), y);
+      y += _date!.height;
+    }
+    if (_signature != null || _textBox != null) {
+      _museumBottom = _museumNotes(width, left, textWidth, y);
     }
   }
 
   /// A split row: the camera and lens on the left, the exposure on the right.
+  /// A centre or right alignment puts the row in one line at that edge.
   void _museumMonograph(
     double width,
     double left,
     double textWidth,
     double matTop,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final y = matTop + width * 0.045;
+    final primary = _museumStyle(
+      width,
+      inkColor,
+      family: template.headlineFont,
+      size: template.headlineSize,
+      weight: template.headlineWeight,
+      tracking: template.headlineTracking,
+    );
+    final secondary = _museumStyle(
+      width,
+      inkMutedColor,
+      family: template.detailFont,
+      size: template.detailSize,
+      weight: template.detailWeight,
+      tracking: 0.02,
+    );
+
+    if (captionAlignment == CaptionAlignment.left) {
+      if (parts.camera.isNotEmpty) {
+        _headline = _painter(
+          parts.camera.toUpperCase(),
+          primary,
+          textWidth * 0.62,
+          maxLines: 1,
+          textAlign: ui.TextAlign.left,
+        );
+        _headlineOffset = ui.Offset(left, y);
+      }
+      if (parts.exposure.isNotEmpty) {
+        _detail = _painter(
+          parts.exposure,
+          secondary,
+          textWidth * 0.36,
+          maxLines: 1,
+          textAlign: ui.TextAlign.right,
+        );
+        final baseline = _headline == null
+            ? y + _baselineOf(_detail!)
+            : y + _baselineOf(_headline!);
+        _detailOffset = ui.Offset(
+          left + textWidth - _detail!.width,
+          baseline - _baselineOf(_detail!),
+        );
+      }
+      final block = math.max(_headline?.height ?? 0, _detail?.height ?? 0);
+      if (_signature != null || _textBox != null) {
+        _museumBottom = _museumNotes(width, left, textWidth, y + block);
+      }
+      return;
+    }
+
+    final spans = <TextSpan>[];
     if (parts.camera.isNotEmpty) {
-      _headline = _painter(
-        parts.camera.toUpperCase(),
-        _museumStyle(
-          width,
-          inkColor,
-          family: template.headlineFont,
-          size: template.headlineSize,
-          weight: template.headlineWeight,
-          tracking: template.headlineTracking,
-        ),
-        textWidth * 0.62,
-        maxLines: 1,
-        textAlign: ui.TextAlign.left,
-      );
-      _headlineOffset = ui.Offset(left, y);
+      spans.add(TextSpan(text: parts.camera.toUpperCase(), style: primary));
     }
     if (parts.exposure.isNotEmpty) {
-      _detail = _painter(
-        parts.exposure,
-        _museumStyle(
-          width,
-          inkMutedColor,
-          family: template.detailFont,
-          size: template.detailSize,
-          weight: template.detailWeight,
-          tracking: 0.02,
-        ),
-        textWidth * 0.36,
-        maxLines: 1,
-        textAlign: ui.TextAlign.right,
-      );
-      final baseline = _headline == null
-          ? y + _baselineOf(_detail!)
-          : y + _baselineOf(_headline!);
-      _detailOffset = ui.Offset(
-        left + textWidth - _detail!.width,
-        baseline - _baselineOf(_detail!),
+      if (spans.isNotEmpty) {
+        spans.add(TextSpan(text: '  ·  ', style: secondary));
+      }
+      spans.add(TextSpan(text: parts.exposure, style: secondary));
+    }
+    if (spans.isEmpty) {
+      if (_signature != null || _textBox != null) {
+        _museumBottom = _museumNotes(width, left, textWidth, y);
+      }
+      return;
+    }
+    _headline = _museumRich(spans, textWidth, align: _museumAlign);
+    _headlineOffset = ui.Offset(
+      _alignedX(left, textWidth, _headline!.width),
+      y,
+    );
+    if (_signature != null || _textBox != null) {
+      _museumBottom = _museumNotes(
+        width,
+        left,
+        textWidth,
+        y + _headline!.height,
       );
     }
   }
@@ -702,7 +905,13 @@ class FrameComposition {
     double textWidth,
     double matTop,
     double bottom,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final bold = _museumStyle(
@@ -733,11 +942,17 @@ class FrameComposition {
     }
     if (spans.isEmpty) return;
 
-    _headline = _museumRich(spans, textWidth, align: ui.TextAlign.center);
+    _headline = _museumRich(spans, textWidth, align: _museumAlign);
+    final block = _headline!.height + _museumNotesSpace(width);
+    var y = matTop + math.max(width * 0.02, (bottom - block) / 2);
     _headlineOffset = ui.Offset(
-      left + (textWidth - _headline!.width) / 2,
-      matTop + (bottom - _headline!.height) / 2,
+      _alignedX(left, textWidth, _headline!.width),
+      y,
     );
+    y += _headline!.height;
+    if (_signature != null || _textBox != null) {
+      _museumBottom = _museumNotes(width, left, textWidth, y);
+    }
   }
 
   /// One tabular row with pipes between the items, under a hairline rule.
@@ -746,7 +961,13 @@ class FrameComposition {
     double left,
     double textWidth,
     double matTop,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     if (parts.items.isEmpty) return;
@@ -782,8 +1003,20 @@ class FrameComposition {
       textWidth,
       width * template.stripRuleWidth,
     );
-    _headline = _museumRich(spans, textWidth);
-    _headlineOffset = ui.Offset(left, ruleY + width * 0.016);
+    _headline = _museumRich(spans, textWidth, align: _museumAlign);
+    final y = ruleY + width * 0.016;
+    _headlineOffset = ui.Offset(
+      _alignedX(left, textWidth, _headline!.width),
+      y,
+    );
+    if (_signature != null || _textBox != null) {
+      _museumBottom = _museumNotes(
+        width,
+        left,
+        textWidth,
+        y + _headline!.height,
+      );
+    }
   }
 
   /// A split row over the blurred photo: camera left, exposure right.
@@ -792,13 +1025,123 @@ class FrameComposition {
     double left,
     double textWidth,
     double matTop,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final y = matTop + width * 0.045;
+    final primary = _museumStyle(
+      width,
+      inkColor,
+      family: template.headlineFont,
+      size: template.headlineSize,
+      weight: template.headlineWeight,
+      tracking: template.headlineTracking,
+    );
+    final secondary = _museumStyle(
+      width,
+      inkMutedColor,
+      family: template.detailFont,
+      size: template.detailSize,
+      weight: template.detailWeight,
+      tracking: 0.02,
+    );
+
+    if (captionAlignment == CaptionAlignment.left) {
+      if (parts.camera.isNotEmpty) {
+        _headline = _painter(
+          parts.camera,
+          primary,
+          textWidth * 0.55,
+          maxLines: 1,
+          textAlign: ui.TextAlign.left,
+        );
+        _headlineOffset = ui.Offset(left, y);
+      }
+      if (parts.exposure.isNotEmpty) {
+        _detail = _painter(
+          parts.exposure,
+          secondary,
+          textWidth * 0.42,
+          maxLines: 1,
+          textAlign: ui.TextAlign.right,
+        );
+        final baseline = _headline == null
+            ? y + _baselineOf(_detail!)
+            : y + _baselineOf(_headline!);
+        _detailOffset = ui.Offset(
+          left + textWidth - _detail!.width,
+          baseline - _baselineOf(_detail!),
+        );
+      }
+      final block = math.max(_headline?.height ?? 0, _detail?.height ?? 0);
+      if (_signature != null || _textBox != null) {
+        _museumBottom = _museumNotes(width, left, textWidth, y + block);
+      }
+      return;
+    }
+
+    final spans = <TextSpan>[];
     if (parts.camera.isNotEmpty) {
+      spans.add(TextSpan(text: parts.camera, style: primary));
+    }
+    if (parts.exposure.isNotEmpty) {
+      if (spans.isNotEmpty) {
+        spans.add(TextSpan(text: '  ·  ', style: secondary));
+      }
+      spans.add(TextSpan(text: parts.exposure, style: secondary));
+    }
+    if (spans.isEmpty) {
+      if (_signature != null || _textBox != null) {
+        _museumBottom = _museumNotes(width, left, textWidth, y);
+      }
+      return;
+    }
+    _headline = _museumRich(spans, textWidth, align: _museumAlign);
+    _headlineOffset = ui.Offset(
+      _alignedX(left, textWidth, _headline!.width),
+      y,
+    );
+    if (_signature != null || _textBox != null) {
+      _museumBottom = _museumNotes(
+        width,
+        left,
+        textWidth,
+        y + _headline!.height,
+      );
+    }
+  }
+
+  /// A full-bleed photo with one line and five photo colours at the foot.
+  void _layoutAdaptive(
+    double width,
+    double left,
+    double textWidth,
+    double photoBottom,
+    double band,
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
+    parts,
+  ) {
+    final pad = width * 0.035;
+    final cell = width * 0.026;
+    final gap = width * 0.004;
+    final swatches = cell * 5 + gap * 4;
+    final maxText = math.max(width * 0.2, width - pad * 2 - swatches - gap);
+    final line = parts.all.trim();
+    if (line.isNotEmpty) {
       _headline = _painter(
-        parts.camera,
+        line.replaceAll(' · ', '   '),
         _museumStyle(
           width,
           inkColor,
@@ -807,34 +1150,31 @@ class FrameComposition {
           weight: template.headlineWeight,
           tracking: template.headlineTracking,
         ),
-        textWidth * 0.55,
+        maxText,
         maxLines: 1,
-        textAlign: ui.TextAlign.left,
+        textAlign: _museumAlign,
       );
-      _headlineOffset = ui.Offset(left, y);
+      _headlineOffset = ui.Offset(
+        _alignedX(pad, maxText, _headline!.width),
+        photoBottom + (band - _headline!.height) / 2,
+      );
     }
-    if (parts.exposure.isNotEmpty) {
-      _detail = _painter(
-        parts.exposure,
-        _museumStyle(
-          width,
-          inkMutedColor,
-          family: template.detailFont,
-          size: template.detailSize,
-          weight: template.detailWeight,
-          tracking: 0.02,
-        ),
-        textWidth * 0.42,
-        maxLines: 1,
-        textAlign: ui.TextAlign.right,
+
+    final x = width - pad - swatches;
+    final y = photoBottom + (band - cell) / 2;
+    paletteCells = [
+      for (var index = 0; index < 5; index++)
+        ui.Rect.fromLTWH(x + index * (cell + gap), y, cell, cell),
+    ];
+
+    if (_signature != null || _textBox != null) {
+      final after = _museumNotes(
+        width,
+        pad,
+        width - pad * 2,
+        photoBottom + band,
       );
-      final baseline = _headline == null
-          ? y + _baselineOf(_detail!)
-          : y + _baselineOf(_headline!);
-      _detailOffset = ui.Offset(
-        left + textWidth - _detail!.width,
-        baseline - _baselineOf(_detail!),
-      );
+      _museumBottom = math.max(photoBottom + band, after);
     }
   }
 
@@ -1002,35 +1342,57 @@ class FrameComposition {
       footerY,
     );
 
-    _fitToFrame(page);
+    _buildMuseumNotes(width, photoWidth);
+    var frameHeight = page.height;
+    if (_signature != null || _textBox != null) {
+      final after = _museumNotes(
+        width,
+        side,
+        photoWidth,
+        footerY + (_footerLeft?.height ?? 0) + width * 0.02,
+      );
+      frameHeight = math.max(frameHeight, after + side);
+    }
+    _fitToFrame(ui.Size(width, frameHeight));
   }
 
   /// Fits the template into the chosen frame shape. The whole photo stays
   /// visible: a taller frame gets paper above and below, and a shorter frame
   /// gets a smaller print with paper at the sides.
   void _fitToFrame(ui.Size natural) {
-    final target = aspect;
+    naturalSize = natural;
+    final fitted = fit(aspect);
+    size = fitted.size;
+    _contentScale = fitted.scale;
+    _contentOffset = fitted.offset;
+  }
+
+  /// The frame size and the content transform of one shape.
+  ///
+  /// The layout inside the frame does not change with the shape, so a preview
+  /// can tween the shape and only size, scale and move the painted frame. No
+  /// text is laid out again.
+  ({ui.Size size, double scale, ui.Offset offset}) fit(double? shape) {
+    final target = shape;
     if (target == null || !target.isFinite || target <= 0) {
-      size = natural;
-      _contentScale = 1;
-      _contentOffset = ui.Offset.zero;
-      return;
+      return (size: naturalSize, scale: 1.0, offset: ui.Offset.zero);
     }
 
     final targetHeight = referenceWidth / target;
-    if (targetHeight >= natural.height) {
-      size = ui.Size(referenceWidth, targetHeight);
-      _contentScale = 1;
-      _contentOffset = ui.Offset(0, (targetHeight - natural.height) / 2);
-    } else {
-      final scale = targetHeight / natural.height;
-      size = ui.Size(referenceWidth, targetHeight);
-      _contentScale = scale;
-      _contentOffset = ui.Offset(
-        (referenceWidth - referenceWidth * scale) / 2,
-        0,
+    if (targetHeight >= naturalSize.height) {
+      return (
+        size: ui.Size(referenceWidth, targetHeight),
+        scale: 1.0,
+        offset: ui.Offset(0, (targetHeight - naturalSize.height) / 2),
       );
     }
+
+    final scale = targetHeight / naturalSize.height;
+    return (
+      size: ui.Size(referenceWidth, targetHeight),
+      scale: scale,
+      offset: ui.Offset((referenceWidth - referenceWidth * scale) / 2, 0),
+    );
   }
 
   void _buildText(double maxWidth, double width) {
@@ -1116,9 +1478,13 @@ class FrameComposition {
           color: inkColor,
           fontVariations: const [ui.FontVariation('wght', 450)],
         ),
-        maxWidth - width * 0.028,
+        maxWidth,
         maxLines: 4,
-        textAlign: ui.TextAlign.left,
+        textAlign: switch (captionAlignment) {
+          CaptionAlignment.center => ui.TextAlign.center,
+          CaptionAlignment.right => ui.TextAlign.right,
+          CaptionAlignment.left => ui.TextAlign.left,
+        },
       );
     }
   }
@@ -1154,9 +1520,7 @@ class FrameComposition {
     final box = _textBox;
     if (box != null) {
       y += width * 0.022;
-      final pad = width * 0.014;
-      textBoxRect = ui.Rect.fromLTWH(left, y, textWidth, box.height + pad * 2);
-      _textBoxOffset = ui.Offset(left + pad, y + pad);
+      _textBoxOffset = ui.Offset(_alignedX(left, textWidth, box.width), y);
     }
   }
 
@@ -1303,8 +1667,38 @@ class FrameComposition {
     }
   }
 
-  void paint(ui.Canvas canvas) {
-    final page = ui.Offset.zero & size;
+  void paint(ui.Canvas canvas) => _paintFrame(
+    canvas,
+    pageSize: size,
+    scale: _contentScale,
+    offset: _contentOffset,
+  );
+
+  /// Paints the frame at [target] for one shape, from the layout the
+  /// composition already has.
+  ///
+  /// The Shape animation calls this on every tick, so the photo and the text
+  /// are only scaled and moved. Nothing is laid out again.
+  void paintAt(ui.Canvas canvas, ui.Size target, double shape) {
+    final fitted = fit(shape);
+    canvas.save();
+    canvas.scale(target.width / referenceWidth);
+    _paintFrame(
+      canvas,
+      pageSize: fitted.size,
+      scale: fitted.scale,
+      offset: fitted.offset,
+    );
+    canvas.restore();
+  }
+
+  void _paintFrame(
+    ui.Canvas canvas, {
+    required ui.Size pageSize,
+    required double scale,
+    required ui.Offset offset,
+  }) {
+    final page = ui.Offset.zero & pageSize;
     canvas.drawRect(page, ui.Paint()..color = paperColor);
 
     if (useBlur) {
@@ -1320,8 +1714,8 @@ class FrameComposition {
     }
 
     canvas.save();
-    canvas.translate(_contentOffset.dx, _contentOffset.dy);
-    canvas.scale(_contentScale);
+    canvas.translate(offset.dx, offset.dy);
+    canvas.scale(scale);
 
     if (template.layout == FrameLayout.quad) {
       _paintQuad(canvas);
@@ -1343,17 +1737,6 @@ class FrameComposition {
       canvas.drawOval(dot, ui.Paint()..color = accentColor);
     }
 
-    final box = textBoxRect;
-    if (box != null) {
-      canvas.drawRect(
-        box,
-        ui.Paint()
-          ..style = ui.PaintingStyle.stroke
-          ..strokeWidth = referenceWidth * 0.0016
-          ..color = inkColor.withValues(alpha: 0.28),
-      );
-    }
-
     final panel = captionPanel;
     if (panel != null) {
       canvas.drawRect(
@@ -1370,6 +1753,28 @@ class FrameComposition {
     _date?.paint(canvas, _dateOffset);
     _signature?.paint(canvas, _signatureOffset);
     _textBox?.paint(canvas, _textBoxOffset);
+
+    if (paletteCells.isNotEmpty) {
+      final colours = palette?.swatches ?? FramePalette.fallback.swatches;
+      for (var index = 0; index < paletteCells.length; index++) {
+        final cell = paletteCells[index];
+        final rounded = ui.RRect.fromRectAndRadius(
+          cell,
+          ui.Radius.circular(referenceWidth * 0.0072),
+        );
+        canvas.drawRRect(
+          rounded,
+          ui.Paint()..color = colours[index % colours.length],
+        );
+        canvas.drawRRect(
+          rounded.deflate(referenceWidth * 0.0008),
+          ui.Paint()
+            ..style = ui.PaintingStyle.stroke
+            ..strokeWidth = referenceWidth * 0.0009
+            ..color = inkColor.withValues(alpha: 0.10),
+        );
+      }
+    }
 
     canvas.restore();
   }

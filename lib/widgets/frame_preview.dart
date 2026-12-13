@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_look.dart';
+import '../frames/frame_palette.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../theme/app_palette.dart';
@@ -22,7 +23,9 @@ class FramePreview extends StatefulWidget {
     this.blurPhoto,
     this.alignment,
     this.paper,
+    this.palette,
     this.aspect,
+    this.shapeAnimation,
     this.look = FrameLook.none,
     this.shadow = true,
     this.cacheRaster = true,
@@ -41,9 +44,15 @@ class FramePreview extends StatefulWidget {
   final FrameTemplate template;
   final CaptionAlignment? alignment;
   final FramePaper? paper;
+  final FramePalette? palette;
 
   /// Shape of the frame. Null keeps the template shape.
   final double? aspect;
+
+  /// The shape to show now, tick by tick, when it moves from one value to
+  /// another. The frame is laid out once for [aspect]; every tick only sizes
+  /// and paints it again, so an animation costs no text layout.
+  final Animation<double>? shapeAnimation;
 
   /// The user's caption placement and mark.
   final FrameLook look;
@@ -81,6 +90,7 @@ class _FramePreviewState extends State<FramePreview> {
         oldWidget.caption != widget.caption ||
         oldWidget.alignment != widget.alignment ||
         oldWidget.paper != widget.paper ||
+        oldWidget.palette != widget.palette ||
         oldWidget.aspect != widget.aspect ||
         oldWidget.look != widget.look) {
       final previous = _composition;
@@ -97,6 +107,7 @@ class _FramePreviewState extends State<FramePreview> {
     blurPhoto: widget.blurPhoto,
     alignment: widget.alignment,
     paper: widget.paper,
+    palette: widget.palette,
     aspect: widget.aspect,
     look: widget.look,
   );
@@ -111,6 +122,35 @@ class _FramePreviewState extends State<FramePreview> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final size = _composition.size;
+    final shapeAnimation = widget.shapeAnimation;
+    final onSlotTap = widget.onSlotTap;
+    final fallback = size.width / size.height;
+
+    // The frame at [shape]. A tick rebuilds this small stack, and the painter
+    // is the same object, so the frame is still laid out only once.
+    Widget content(double? shape) {
+      final ratio = shape == null || !shape.isFinite || shape <= 0
+          ? fallback
+          : shape;
+      return AspectRatio(
+        aspectRatio: ratio,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              painter: _FramePainter(_composition, animation: shapeAnimation),
+              isComplex: widget.cacheRaster,
+            ),
+            if (onSlotTap != null)
+              _SlotTargets(
+                cells: _composition.cellRectsForShape(shape),
+                onTap: onSlotTap,
+              ),
+          ],
+        ),
+      );
+    }
+
     return DecoratedBox(
       decoration: BoxDecoration(
         boxShadow: widget.shadow
@@ -132,24 +172,12 @@ class _FramePreviewState extends State<FramePreview> {
               ]
             : const [],
       ),
-      child: AspectRatio(
-        aspectRatio: size.width / size.height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CustomPaint(
-              painter: _FramePainter(_composition),
-              isComplex: widget.cacheRaster,
+      child: shapeAnimation == null
+          ? content(widget.aspect)
+          : AnimatedBuilder(
+              animation: shapeAnimation,
+              builder: (context, _) => content(shapeAnimation.value),
             ),
-            if (widget.onSlotTap != null &&
-                _composition.cellRectsInFrame.isNotEmpty)
-              _SlotTargets(
-                cells: _composition.cellRectsInFrame,
-                onTap: widget.onSlotTap!,
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -192,12 +220,20 @@ class _SlotTargets extends StatelessWidget {
 }
 
 class _FramePainter extends CustomPainter {
-  _FramePainter(this.composition);
+  _FramePainter(this.composition, {this.animation}) : super(repaint: animation);
 
   final FrameComposition composition;
 
+  /// The shape on screen now. A new value repaints the frame, nothing more.
+  final Animation<double>? animation;
+
   @override
   void paint(Canvas canvas, Size size) {
+    final shape = animation;
+    if (shape != null) {
+      composition.paintAt(canvas, size, shape.value);
+      return;
+    }
     final scale = size.width / composition.size.width;
     canvas.save();
     canvas.scale(scale);
@@ -207,5 +243,6 @@ class _FramePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FramePainter oldDelegate) =>
-      oldDelegate.composition != composition;
+      oldDelegate.composition != composition ||
+      oldDelegate.animation != animation;
 }
