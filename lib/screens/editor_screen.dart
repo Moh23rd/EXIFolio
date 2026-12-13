@@ -44,6 +44,7 @@ class EditorScreen extends StatefulWidget {
     required this.photoPath,
     this.loader = const PhotoSessionLoader(),
     this.importer = const PhotoImporter(),
+    this.favouritesLoader,
   });
 
   final String photoPath;
@@ -54,6 +55,11 @@ class EditorScreen extends StatefulWidget {
   /// Opens the photo picker. Replaced in tests with a picker that returns a
   /// fixed path.
   final PhotoImporter importer;
+
+  /// Reads the saved template pins. A null result means the read failed.
+  /// Tests can hold the read open to check a quick pin made before the saved
+  /// pins arrive.
+  final Future<Set<String>?> Function()? favouritesLoader;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -134,6 +140,18 @@ class _EditorScreenState extends State<EditorScreen> {
   /// Template ids the user pinned. They sit at the top of the grid.
   Set<String> _favourites = {};
 
+  /// True when the saved pins have arrived. A pin made before then is kept in
+  /// [_favouriteChanges] and merged with the saved set.
+  bool _favouritesLoaded = false;
+
+  /// False after a failed read. The user's pins still show, but no write can
+  /// wipe the saved pins that could not be read.
+  bool _favouritesCanSave = false;
+  final Map<String, bool> _favouriteChanges = {};
+
+  /// Writes run in order, so a load merge cannot land after a newer pin.
+  Future<void> _favouriteWrites = Future<void>.value();
+
   /// The tour lights up these places, one step at a time.
   final GlobalKey _guidePreview = GlobalKey();
   final GlobalKey _guideTabs = GlobalKey();
@@ -142,18 +160,70 @@ class _EditorScreenState extends State<EditorScreen> {
   GuideController? _guide;
 
   Future<void> _loadFavourites() async {
-    final ids = await TemplateFavourites.load();
-    if (!mounted) return;
-    setState(() => _favourites = ids);
+    Set<String>? saved;
+    try {
+      saved = await (widget.favouritesLoader ?? TemplateFavourites.load)();
+    } on Object {
+      saved = null;
+    }
+
+    if (saved == null) {
+      // Keep the quick pins on screen, but never write over a set that could
+      // not be read. A later toggle also stays session-only.
+      if (!mounted) return;
+      setState(() {
+        _favouritesLoaded = true;
+        _favouriteChanges.clear();
+      });
+      return;
+    }
+
+    // A quick pin or unpin made before the read finished wins over the saved
+    // value. The other saved pins stay.
+    final merged = {...saved};
+    final hadChanges = _favouriteChanges.isNotEmpty;
+    for (final entry in _favouriteChanges.entries) {
+      if (entry.value) {
+        merged.add(entry.key);
+      } else {
+        merged.remove(entry.key);
+      }
+    }
+    _favourites = merged;
+    _favouritesCanSave = true;
+    _favouriteChanges.clear();
+
+    if (!mounted) {
+      // The editor closed while the read was open. The merge still keeps the
+      // quick pin and the saved pins.
+      if (hadChanges) _saveFavourites();
+      return;
+    }
+    setState(() => _favouritesLoaded = true);
+    if (hadChanges) _saveFavourites();
   }
 
   void _toggleFavourite(FrameTemplate template) {
-    setState(() {
-      final next = {..._favourites};
-      if (!next.remove(template.id)) next.add(template.id);
-      _favourites = next;
-    });
-    unawaited(TemplateFavourites.save(_favourites));
+    final next = {..._favourites};
+    final pin = !next.remove(template.id);
+    if (pin) next.add(template.id);
+    setState(() => _favourites = next);
+
+    if (!_favouritesLoaded) {
+      // The saved pins are still on their way. Keep this choice for the merge,
+      // so the load cannot overwrite it and a save cannot wipe the saved set.
+      _favouriteChanges[template.id] = pin;
+      return;
+    }
+    _saveFavourites();
+  }
+
+  void _saveFavourites() {
+    if (!_favouritesCanSave) return;
+    final snapshot = {..._favourites};
+    _favouriteWrites = _favouriteWrites.then(
+      (_) => TemplateFavourites.save(snapshot),
+    );
   }
 
   @override

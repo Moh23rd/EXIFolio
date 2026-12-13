@@ -7,14 +7,14 @@ class TemplateFavourites {
 
   static const _key = 'favourite_templates';
 
-  /// Reads the pinned ids. A missing plugin or a broken value starts empty,
-  /// so the editor always opens.
-  static Future<Set<String>> load() async {
+  /// Reads the pinned ids. A failed read returns null: the editor keeps the
+  /// pins on screen, but does not save over a set it could not read.
+  static Future<Set<String>?> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       return (prefs.getStringList(_key) ?? const []).toSet();
     } on Object {
-      return {};
+      return null;
     }
   }
 
