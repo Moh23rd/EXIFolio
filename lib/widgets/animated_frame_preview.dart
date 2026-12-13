@@ -71,13 +71,15 @@ class AnimatedFramePreview extends StatefulWidget {
 class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _shape;
-  late double _from;
-  late double _to;
+  late final CurvedAnimation _curve;
 
-  /// The shape on screen now, between the old shape and the new one.
-  double _currentShape() =>
-      _from + (_to - _from) * widget.curve.transform(_controller.value);
+  /// The shape on screen now. A painter that repaints on it gets a new frame
+  /// on every tick, so no widget above it is rebuilt.
+  late final Animation<double> _shape;
+
+  /// The start and the end of the shape tween. The values change in place, so
+  /// a new shape starts from the one on screen.
+  final Tween<double> _shapeTween = Tween<double>(begin: 1, end: 1);
 
   /// The frame ratio the preview is heading to. A null [widget.aspect] means
   /// the template's own ratio, which the composer already knows.
@@ -99,17 +101,24 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration);
-    _shape = _ShapeAnimation(_controller, _currentShape);
-    _from = _target;
-    _to = _from;
-    _controller.value = 1;
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+      value: 1,
+    );
+    _curve = CurvedAnimation(parent: _controller, curve: widget.curve);
+    _shape = _shapeTween.animate(_curve);
+    final shape = _target;
+    _shapeTween
+      ..begin = shape
+      ..end = shape;
   }
 
   @override
   void didUpdateWidget(covariant AnimatedFramePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     _controller.duration = widget.duration;
+    _curve.curve = widget.curve;
 
     final aspectChanged = oldWidget.aspect != widget.aspect;
     final layoutChanged =
@@ -123,22 +132,25 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
     if (!aspectChanged && !layoutChanged) return;
 
     final target = _target;
-    final current = _currentShape();
+    final current = _shape.value;
     if ((target - current).abs() < 0.0001) {
-      _from = target;
-      _to = target;
+      _shapeTween
+        ..begin = target
+        ..end = target;
       _controller.value = 1;
       return;
     }
 
     // Start from the ratio on screen now, so a quick second tap stays smooth.
-    _from = current;
-    _to = target;
+    _shapeTween
+      ..begin = current
+      ..end = target;
     _controller.forward(from: 0);
   }
 
   @override
   void dispose() {
+    _curve.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -167,41 +179,8 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
         shapeAnimation: _shape,
         look: widget.look,
         shadow: widget.shadow,
-        cacheRaster: !_controller.isAnimating,
         onSlotTap: widget.onSlotTap,
       ),
     );
   }
-}
-
-/// The shape of the frame during the tween, as one [Animation].
-///
-/// It forwards the controller, so a painter that repaints on it is asked for a
-/// new frame on every tick and the widgets above it are not rebuilt.
-class _ShapeAnimation extends Animation<double> {
-  _ShapeAnimation(this._parent, this._read);
-
-  final Animation<double> _parent;
-  final double Function() _read;
-
-  @override
-  double get value => _read();
-
-  @override
-  AnimationStatus get status => _parent.status;
-
-  @override
-  void addListener(VoidCallback listener) => _parent.addListener(listener);
-
-  @override
-  void removeListener(VoidCallback listener) =>
-      _parent.removeListener(listener);
-
-  @override
-  void addStatusListener(AnimationStatusListener listener) =>
-      _parent.addStatusListener(listener);
-
-  @override
-  void removeStatusListener(AnimationStatusListener listener) =>
-      _parent.removeStatusListener(listener);
 }

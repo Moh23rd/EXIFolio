@@ -1680,7 +1680,7 @@ class FrameComposition {
   ///
   /// The Shape animation calls this on every tick, so the photo and the text
   /// are only scaled and moved. Nothing is laid out again.
-  void paintAt(ui.Canvas canvas, ui.Size target, double? shape) {
+  void paintAt(ui.Canvas canvas, ui.Size target, double shape) {
     final fitted = fit(shape);
     canvas.save();
     canvas.scale(target.width / referenceWidth);

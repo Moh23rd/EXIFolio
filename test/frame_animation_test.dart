@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:exifframe/frames/frame_caption.dart';
@@ -16,6 +17,17 @@ Future<ui.Image> _photo() {
     ui.Paint()..color = const ui.Color(0xFF6E7F64),
   );
   return recorder.endRecording().toImage(400, 300);
+}
+
+Future<Uint8List> _render(ui.Size box, void Function(ui.Canvas) draw) async {
+  final recorder = ui.PictureRecorder();
+  draw(ui.Canvas(recorder));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(box.width.ceil(), box.height.ceil());
+  picture.dispose();
+  final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  image.dispose();
+  return data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
 }
 
 void main() {
@@ -79,5 +91,60 @@ void main() {
     expect(end.width / end.height, closeTo(1.5, 0.01));
     expect(FrameComposition.debugLayouts, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a painted tween step matches a full layout of that shape', (
+    tester,
+  ) async {
+    final photo = (await tester.runAsync(_photo))!;
+    await tester.runAsync(() async {
+      const caption = FrameCaption(
+        headline: 'Lake Bled',
+        details: 'Nikon D850 · 50 mm · f/1.8',
+      );
+      // The preview lays the frame out once, for the new shape.
+      final shared = FrameComposition(
+        template: paperTemplate,
+        caption: caption,
+        photo: photo,
+        aspect: 3 / 2,
+      );
+      final natural = shared.naturalSize;
+      final naturalShape = natural.width / natural.height;
+
+      // Sample the tween from a tall frame, through the template shape, to a
+      // wide one, so both fit branches are checked.
+      for (var step = 0; step <= 6; step++) {
+        final shape = naturalShape * (0.7 + step * 0.1);
+        final box = ui.Size(300, 300 / shape);
+
+        final laidOut = FrameComposition(
+          template: paperTemplate,
+          caption: caption,
+          photo: photo,
+          aspect: shape,
+        );
+        expect(laidOut.naturalSize, natural);
+
+        // The old path: a layout for this shape, painted at the box width.
+        final expected = await _render(box, (canvas) {
+          canvas.scale(box.width / laidOut.size.width);
+          laidOut.paint(canvas);
+        });
+        // The new path: the one layout, painted at the tweened shape.
+        final painted = await _render(
+          box,
+          (canvas) => shared.paintAt(canvas, box, shape),
+        );
+
+        var different = 0;
+        for (var index = 0; index < expected.length; index++) {
+          if (expected[index] != painted[index]) different += 1;
+        }
+        expect(different, 0, reason: 'shape ${shape.toStringAsFixed(3)}');
+        laidOut.dispose();
+      }
+      shared.dispose();
+    });
   });
 }
