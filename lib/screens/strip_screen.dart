@@ -24,10 +24,19 @@ class StripScreen extends StatefulWidget {
     super.key,
     this.importer = const PhotoImporter(),
     this.cleaner = const MetadataCleaner(),
+    this.releaseFile,
+    this.readExif,
   });
 
   final PhotoImporter importer;
   final MetadataCleaner cleaner;
+
+  /// Reads the tags of the picked file. A test can answer without a file.
+  final Future<PhotoExif> Function(String path)? readExif;
+
+  /// Deletes the picked cache copy. The app uses
+  /// [TempStorage.releasePickedFile]; a test passes its own cache folder.
+  final Future<void> Function(String path)? releaseFile;
 
   @override
   State<StripScreen> createState() => _StripScreenState();
@@ -40,10 +49,13 @@ class _StripScreenState extends State<StripScreen> {
   bool _saving = false;
   bool _saved = false;
 
+  Future<void> _release(String path) =>
+      (widget.releaseFile ?? TempStorage.releasePickedFile)(path);
+
   @override
   void dispose() {
     final path = _path;
-    if (path != null) unawaited(TempStorage.releasePickedFile(path));
+    if (path != null) unawaited(_release(path));
     super.dispose();
   }
 
@@ -53,9 +65,11 @@ class _StripScreenState extends State<StripScreen> {
     try {
       final path = await widget.importer.pickFromGallery();
       if (path == null) return;
-      final exif = await const ExifService().readFile(path);
+      final exif = await (widget.readExif ?? const ExifService().readFile)(
+        path,
+      );
       if (!mounted) {
-        unawaited(TempStorage.releasePickedFile(path));
+        unawaited(_release(path));
         return;
       }
       final old = _path;
@@ -65,7 +79,7 @@ class _StripScreenState extends State<StripScreen> {
         _saved = false;
       });
       if (old != null && old != path) {
-        unawaited(TempStorage.releasePickedFile(old));
+        unawaited(_release(old));
       }
     } on PhotoImportException catch (error) {
       _message(error.message);
@@ -85,7 +99,7 @@ class _StripScreenState extends State<StripScreen> {
         name: 'EXIFolio_clean_${DateTime.now().millisecondsSinceEpoch}',
       );
       // The picked file is a cache copy; the gallery has the original.
-      unawaited(TempStorage.releasePickedFile(path));
+      unawaited(_release(path));
       if (!mounted) return;
       setState(() {
         _path = null;
