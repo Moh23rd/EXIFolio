@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The themed icon layer: the white print card with the photo window cut out,
-     and the caption dash. Drawn by tool/make_icon.dart. -->
+<!-- The themed icon layer: the white print card with the photo window and
+     the caption dash cut out. Drawn by tool/make_icon.dart. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -9,8 +9,5 @@
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M37.83,30.43 H70.17 A5.43,5.43 0 0 1 75.60,35.86 V72.14 A5.43,5.43 0 0 1 70.17,77.57 H37.83 A5.43,5.43 0 0 1 32.40,72.14 V35.86 A5.43,5.43 0 0 1 37.83,30.43 Z M38.08,34.00 H69.92 A1.85,1.85 0 0 1 71.77,35.86 V57.39 A1.85,1.85 0 0 1 69.92,59.25 H38.08 A1.85,1.85 0 0 1 36.23,57.39 V35.86 A1.85,1.85 0 0 1 38.08,34.00 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M43.91,62.33 H64.09 A1.14,1.14 0 0 1 65.23,63.47 V63.47 A1.14,1.14 0 0 1 64.09,64.61 H43.91 A1.14,1.14 0 0 1 42.77,63.47 V63.47 A1.14,1.14 0 0 1 43.91,62.33 Z" />
+        android:pathData="M37.83,30.43 H70.17 A5.43,5.43 0 0 1 75.60,35.86 V72.14 A5.43,5.43 0 0 1 70.17,77.57 H37.83 A5.43,5.43 0 0 1 32.40,72.14 V35.86 A5.43,5.43 0 0 1 37.83,30.43 Z M38.08,34.00 H69.92 A1.85,1.85 0 0 1 71.77,35.86 V57.39 A1.85,1.85 0 0 1 69.92,59.25 H38.08 A1.85,1.85 0 0 1 36.23,57.39 V35.86 A1.85,1.85 0 0 1 38.08,34.00 Z M43.91,62.33 H64.09 A1.14,1.14 0 0 1 65.23,63.47 V63.47 A1.14,1.14 0 0 1 64.09,64.61 H43.91 A1.14,1.14 0 0 1 42.77,63.47 V63.47 A1.14,1.14 0 0 1 43.91,62.33 Z" />
 </vector>

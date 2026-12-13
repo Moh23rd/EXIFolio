@@ -20,6 +20,7 @@ import '../services/frame_exporter.dart';
 import '../services/photo_importer.dart';
 import '../services/photo_session.dart';
 import '../services/temp_storage.dart';
+import '../settings/template_favourites.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
@@ -130,12 +131,30 @@ class _EditorScreenState extends State<EditorScreen> {
 
   EditorTab _tab = EditorTab.templates;
 
+  /// Template ids the user pinned. They sit at the top of the grid.
+  Set<String> _favourites = {};
+
   /// The tour lights up these places, one step at a time.
   final GlobalKey _guidePreview = GlobalKey();
   final GlobalKey _guideTabs = GlobalKey();
   final GlobalKey _guidePanel = GlobalKey();
   final GlobalKey _guideActions = GlobalKey();
   GuideController? _guide;
+
+  Future<void> _loadFavourites() async {
+    final ids = await TemplateFavourites.load();
+    if (!mounted) return;
+    setState(() => _favourites = ids);
+  }
+
+  void _toggleFavourite(FrameTemplate template) {
+    setState(() {
+      final next = {..._favourites};
+      if (!next.remove(template.id)) next.add(template.id);
+      _favourites = next;
+    });
+    unawaited(TemplateFavourites.save(_favourites));
+  }
 
   @override
   void didChangeDependencies() {
@@ -270,6 +289,7 @@ class _EditorScreenState extends State<EditorScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadFavourites();
   }
 
   Future<void> _load() async {
@@ -1009,6 +1029,8 @@ class _EditorScreenState extends State<EditorScreen> {
         aspect: _aspect,
         selectedId: _template.id,
         onSelect: _selectTemplate,
+        favouriteIds: _favourites,
+        onFavourite: _toggleFavourite,
       ),
       EditorTab.layout => EditorLayoutPanel(
         placement: _placement,
@@ -1045,11 +1067,16 @@ class _EditorScreenState extends State<EditorScreen> {
       duration: const Duration(milliseconds: 240),
       // A fade-through: the old panel leaves before the new one shows, so two
       // sets of controls never sit on top of each other. The tab bar and the
-      // frame stay still.
+      // frame stay still. The stack is top-aligned, so the new panel never
+      // sits lower than the old one while it fades in.
       switchInCurve: const Interval(0.5, 1, curve: Curves.easeOutCubic),
       switchOutCurve: const Interval(0.5, 1, curve: Curves.easeInCubic),
       transitionBuilder: (child, animation) =>
           FadeTransition(opacity: animation, child: child),
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
       child: KeyedSubtree(key: ValueKey(_tab), child: panel),
     );
   }

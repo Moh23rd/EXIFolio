@@ -24,6 +24,8 @@ class Wordmark extends StatelessWidget {
               color: context.palette.ink,
               fontSize: fontSize,
               letterSpacing: -0.4,
+              // The two rules are drawn below. Never inherit a text underline.
+              decoration: TextDecoration.none,
             ),
           ),
           SizedBox(height: fontSize * 0.15),

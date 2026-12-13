@@ -43,16 +43,20 @@ void main() {
       final path = '${dir.path}/large.jpg';
       await File(path).writeAsBytes(img.encodeJpg(image, quality: 90));
 
-      final result = await const FrameExporter(
-        maxPhotoLongEdge: 800,
-        maxOutputPixels: 500000,
-      ).export(
-        photoPath: path,
-        template: wallPlacardTemplate,
-        caption: _caption,
-      );
+      final result =
+          await const FrameExporter(
+            maxPhotoLongEdge: 800,
+            maxOutputPixels: 500000,
+          ).export(
+            photoPath: path,
+            template: wallPlacardTemplate,
+            caption: _caption,
+          );
 
-      expect(result.width * result.height, lessThanOrEqualTo(500000 + result.width));
+      expect(
+        result.width * result.height,
+        lessThanOrEqualTo(500000 + result.width),
+      );
       // The full-size frame would be about 2100 px wide; the caps keep it
       // well under that.
       expect(result.width, lessThan(1000));

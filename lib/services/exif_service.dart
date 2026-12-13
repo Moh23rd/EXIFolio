@@ -235,7 +235,7 @@ class ExifMapper {
     final minutes = numbers.length > 1 ? numbers[1] : 0;
     final seconds = numbers.length > 2 ? numbers[2] : 0;
     final value = degrees + minutes / 60 + seconds / 3600;
-    if (value == 0) return null;
+    if (!value.isFinite || value == 0) return null;
     final ref = (refTag?.printable ?? '').trim().toUpperCase();
     return (ref == 'S' || ref == 'W') ? -value : value;
   }

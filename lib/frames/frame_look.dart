@@ -55,9 +55,7 @@ class FrameLook {
 
   @override
   bool operator ==(Object other) =>
-      other is FrameLook &&
-      other.placement == placement &&
-      other.mark == mark;
+      other is FrameLook && other.placement == placement && other.mark == mark;
 
   @override
   int get hashCode => Object.hash(placement, mark);

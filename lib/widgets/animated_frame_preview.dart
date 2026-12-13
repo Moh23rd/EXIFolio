@@ -157,16 +157,15 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
 
   @override
   Widget build(BuildContext context) {
-    // A new design fades in over the old one. The key is the design, so a
-    // caption or paper change still updates the same frame in place, with no
-    // flicker. The shape tween is painted, not laid out: the frame below is
-    // built once for the new shape and each tick only sizes and paints it.
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
+    // One frame updates in place when the design changes. A crossfade of two
+    // frames can show the page through both layers, which reads as a flash.
+    // The shape tween is painted, not laid out: the frame is built once for
+    // the new shape and each tick only sizes and paints it.
+    // Center gives the frame loose constraints, so it keeps its own shape
+    // inside the tight box the caller provides. The old crossfade did this
+    // through its Stack; the frame needs it here too.
+    return Center(
       child: FramePreview(
-        key: ValueKey(widget.template.id),
         photo: widget.photo,
         extraPhotos: widget.extraPhotos,
         blurPhoto: widget.blurPhoto,

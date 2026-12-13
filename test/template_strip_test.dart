@@ -4,10 +4,12 @@ import 'package:exifframe/frames/frame_caption.dart';
 import 'package:exifframe/models/photo_exif.dart';
 import 'package:exifframe/screens/editor_screen.dart';
 import 'package:exifframe/services/image_format.dart';
+import 'package:exifframe/settings/template_favourites.dart';
 import 'package:exifframe/services/photo_session.dart';
 import 'package:exifframe/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// A plain green photo, so the frame has pixels to draw.
 Future<ui.Image> _photo() {
@@ -48,6 +50,18 @@ void _expectSelected(
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('pinned templates are stored on the phone', () async {
+    SharedPreferences.setMockInitialValues({
+      'favourite_templates': ['gallery'],
+    });
+    expect(await TemplateFavourites.load(), {'gallery'});
+
+    await TemplateFavourites.save({'paper', 'gallery'});
+    expect(await TemplateFavourites.load(), {'paper', 'gallery'});
+  });
+
   testWidgets('a card picks the template, and the undo button takes it back', (
     tester,
   ) async {
@@ -106,6 +120,77 @@ void main() {
     expect(find.text('Outside Photo'), findsNothing);
     expect(find.text('Inside Photo'), findsNothing);
     _expectSelected(tester, 'Paper', selected: true);
+    semantics.dispose();
+  });
+
+  testWidgets('a long press pins templates to the top, and unpinning works', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final semantics = tester.ensureSemantics();
+    SharedPreferences.setMockInitialValues({});
+
+    final image = await tester.runAsync(_photo);
+    const exif = PhotoExif(
+      make: 'Nikon',
+      model: 'COOLPIX P6000',
+      focalLength: '24mm',
+      aperture: 'f/2.7',
+      shutterSpeed: '1/60',
+      iso: '100',
+      dateTaken: null,
+      tagCount: 12,
+    );
+    final session = PhotoSession(
+      path: 'test.jpg',
+      preview: image!,
+      exif: exif,
+      caption: FrameCaption.fromExif(exif),
+      format: ImageFormat.jpeg,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        home: EditorScreen(photoPath: 'test.jpg', loader: _Preloaded(session)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final paper = find.bySemanticsLabel(RegExp('^Paper template'));
+    final gallery = find.bySemanticsLabel(RegExp('^Gallery template'));
+    final instax = find.bySemanticsLabel(RegExp('^Instax template'));
+    final paperTop = tester.getTopLeft(paper).dy;
+    // Instax starts on the second row.
+    expect(tester.getTopLeft(instax).dy, greaterThan(paperTop));
+    expect(find.byIcon(Icons.star_rounded), findsNothing);
+
+    // Pin a design from the second row: it takes the first place.
+    await tester.longPress(instax);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(tester.getTopLeft(instax).dy, closeTo(paperTop, 0.5));
+    expect(tester.getTopLeft(instax).dx, lessThan(tester.getTopLeft(paper).dx));
+
+    // A second pin joins it at the top, before the first favourite.
+    await tester.longPress(gallery);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.star_rounded), findsNWidgets(2));
+    final galleryTop = tester.getTopLeft(gallery);
+    final instaxTop = tester.getTopLeft(instax);
+    expect(galleryTop.dy, closeTo(instaxTop.dy, 0.5));
+    expect(galleryTop.dx, lessThan(instaxTop.dx));
+
+    // A second long press unpins, and the choice is saved.
+    await tester.longPress(gallery);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 20));
+    final saved = await tester.runAsync(TemplateFavourites.load);
+    expect(saved, contains('instax'));
+    expect(saved, isNot(contains('gallery')));
     semantics.dispose();
   });
 }

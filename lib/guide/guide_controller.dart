@@ -80,6 +80,16 @@ const List<GuideStep> guideSteps = [
     tab: 0,
   ),
   GuideStep(
+    id: 'editor-favourite',
+    screen: GuideScreen.editor,
+    target: 'editor-panel',
+    title: 'Pin a favourite',
+    body:
+        'Press and hold a design to pin it to the top. You can pin more '
+        'than one.',
+    tab: 0,
+  ),
+  GuideStep(
     id: 'editor-layout',
     screen: GuideScreen.editor,
     target: 'editor-panel',
@@ -105,8 +115,8 @@ const List<GuideStep> guideSteps = [
     target: 'editor-panel',
     title: 'Set the paper',
     body:
-        'Pick a colour for the border. Tap Blur to make the border a soft '
-        'copy of the photo.',
+        'Pick a colour for the border, or make it a soft blur. Adaptive '
+        'takes the photo colours; tap one, or type a hex code of your own.',
     tab: 3,
   ),
   GuideStep(
