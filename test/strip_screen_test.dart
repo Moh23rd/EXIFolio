@@ -26,7 +26,7 @@ class _FakeCleaner extends MetadataCleaner {
 
   @override
   Future<CleanPhoto> cleanFile(String path) async => CleanPhoto(
-    bytes: Uint8List.fromList(img.encodeJpg(img.Image(width: 8, height: 4))),
+    bytes: Uint8List.fromList([1, 2, 3]),
     width: 8,
     height: 4,
     format: ImageFormat.jpeg,
@@ -39,6 +39,7 @@ void main() {
   late Directory cache;
   late Directory pickedFolder;
   late File photo;
+  String? releasedPath;
 
   setUp(() async {
     cache = await Directory.systemTemp.createTemp('exifframe_strip_test_');
@@ -78,7 +79,10 @@ void main() {
         home: StripScreen(
           importer: _FakeImporter(photo.path),
           cleaner: const _FakeCleaner(),
-          releaseFile: (path) => TempStorage.releasePickedFileIn(cache, path),
+          releaseFile: (path) {
+            releasedPath = path;
+            return TempStorage.releasePickedFileIn(cache, path);
+          },
           readExif: (_) async => PhotoExif.empty,
         ),
       ),
@@ -102,6 +106,7 @@ void main() {
       gone = (await tester.runAsync(() => pickedFolder.exists())) == false;
     }
     expect(gone, isTrue);
+    expect(releasedPath, photo.path);
     expect(find.textContaining('Clean copy saved'), findsOneWidget);
 
     // Let the snackbar timer expire before the test ends.
