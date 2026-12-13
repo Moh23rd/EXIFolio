@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -89,10 +90,7 @@ class FrameExporter {
     final decodeCap = maxLongEdge == null
         ? maxPhotoLongEdge
         : math.min(maxPhotoLongEdge, maxLongEdge!);
-    ui.Image? photo = await decodeImageFile(
-      photoPath,
-      maxLongEdge: decodeCap,
-    );
+    ui.Image? photo = await decodeImageFile(photoPath, maxLongEdge: decodeCap);
 
     final paperValue = paper ?? template.defaultPaper;
     final usesBlur = paperValue?.blur ?? false;
@@ -213,15 +211,6 @@ class FrameExporter {
       rendered.dispose();
       rendered = null;
 
-      final raster = img.Image.fromBytes(
-        width: width,
-        height: height,
-        bytes: pixels.buffer,
-        bytesOffset: pixels.offsetInBytes,
-        numChannels: 4,
-        order: img.ChannelOrder.rgba,
-      );
-
       if (format == ImageFormat.heic) {
         final heic = await const HeicEncoder().encode(
           pixels,
@@ -239,7 +228,7 @@ class FrameExporter {
         }
         // This phone cannot write HEIF. Save a JPEG and name it as one.
         return ExportResult(
-          bytes: _encodeRaster(raster, ImageFormat.jpeg),
+          bytes: await _encodeRaster(pixels, width, height, ImageFormat.jpeg),
           width: width,
           height: height,
           format: ImageFormat.jpeg,
@@ -247,7 +236,7 @@ class FrameExporter {
       }
 
       return ExportResult(
-        bytes: _encodeRaster(raster, format),
+        bytes: await _encodeRaster(pixels, width, height, format),
         width: width,
         height: height,
         format: format,
@@ -294,23 +283,41 @@ class FrameExporter {
     }
   }
 
-  Uint8List _encodeRaster(img.Image raster, ImageFormat format) {
-    return switch (format) {
-      ImageFormat.png => img.encodePng(raster, level: 6), // Lossless.
-      // 4:4:4 keeps every colour sample: no chroma subsampling, no soft red
-      // edges. Quality 100 leaves the photo as close to the source as JPEG can
-      // hold.
-      ImageFormat.jpeg => img.encodeJpg(
-        raster,
-        quality: jpegQuality,
-        chroma: img.JpegChroma.yuv444,
-      ),
-      // Lossless keeps every pixel exactly as it was drawn.
-      ImageFormat.webp => img.encodeWebP(raster, lossless: true),
-      ImageFormat.gif => img.encodeGif(raster, singleFrame: true),
-      ImageFormat.heic => throw StateError(
-        'HEIC needs the phone encoder; it is handled before this call.',
-      ),
-    };
+  /// Encodes the frame away from the UI isolate, so a large save does not
+  /// freeze the preview or the buttons.
+  Future<Uint8List> _encodeRaster(
+    Uint8List rgba,
+    int width,
+    int height,
+    ImageFormat format,
+  ) {
+    final quality = jpegQuality;
+    return Isolate.run(() {
+      final raster = img.Image.fromBytes(
+        width: width,
+        height: height,
+        bytes: rgba.buffer,
+        bytesOffset: rgba.offsetInBytes,
+        numChannels: 4,
+        order: img.ChannelOrder.rgba,
+      );
+      return switch (format) {
+        ImageFormat.png => img.encodePng(raster, level: 6), // Lossless.
+        // 4:4:4 keeps every colour sample: no chroma subsampling, no soft red
+        // edges. Quality 100 leaves the photo as close to the source as JPEG
+        // can hold.
+        ImageFormat.jpeg => img.encodeJpg(
+          raster,
+          quality: quality,
+          chroma: img.JpegChroma.yuv444,
+        ),
+        // Lossless keeps every pixel exactly as it was drawn.
+        ImageFormat.webp => img.encodeWebP(raster, lossless: true),
+        ImageFormat.gif => img.encodeGif(raster, singleFrame: true),
+        ImageFormat.heic => throw StateError(
+          'HEIC needs the phone encoder; it is handled before this call.',
+        ),
+      };
+    });
   }
 }

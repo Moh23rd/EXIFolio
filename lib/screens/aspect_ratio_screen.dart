@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
+import '../frames/frame_composition.dart';
 import '../frames/frame_look.dart';
 import '../frames/frame_palette.dart';
 import '../frames/frame_paper.dart';
@@ -85,6 +86,21 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
     _aspect = widget.aspect;
   }
 
+  double get _previewAspect {
+    final aspect = _aspect;
+    if (aspect != null) return aspect;
+    return FrameComposition.aspectFor(
+      template: widget.template,
+      caption: widget.caption,
+      photo: widget.photo,
+      extraPhotos: widget.extraPhotos,
+      alignment: widget.alignment,
+      paper: widget.paper,
+      palette: widget.palette,
+      look: widget.look,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -105,6 +121,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
             Expanded(
               child: EditorWorkbench(
                 previewKey: const Key('aspect-preview'),
+                previewAspect: _previewAspect,
                 preview: AnimatedFramePreview(
                   photo: widget.photo,
                   extraPhotos: widget.extraPhotos,

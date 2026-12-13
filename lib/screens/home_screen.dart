@@ -79,11 +79,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _choosePhoto() async {
     if (_picking) return;
-    _guide?.tapped('choose-photo');
     setState(() => _picking = true);
     try {
       final path = await const PhotoImporter().pickFromGallery();
       if (!mounted || path == null) return;
+      _guide?.tapped('choose-photo');
       await Navigator.of(context)
           .push(appRoute((context) => EditorScreen(photoPath: path)));
     } on PhotoImportException catch (error) {
@@ -409,9 +409,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  String get _formats => _canDecodeHeif
-      ? 'JPG · PNG · HEIC · WEBP'
-      : 'JPG · PNG · WEBP';
+  String get _formats =>
+      _canDecodeHeif ? 'JPG · PNG · HEIC · WEBP' : 'JPG · PNG · WEBP';
 
   /// The formats and the privacy line. One row under the action, on the same
   /// gutter, so it reads as the foot of the page.

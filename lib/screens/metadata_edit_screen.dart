@@ -87,12 +87,17 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
   }
 
   Future<void> _pickDate() async {
+    final first = DateTime(1900);
+    final last = DateTime(2100);
     final current = _date ?? DateTime.now();
+    final initial = current.isBefore(first)
+        ? first
+        : (current.isAfter(last) ? last : current);
     final picked = await showDatePicker(
       context: context,
-      initialDate: current,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2100),
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
     );
     if (picked == null || !mounted) return;
     final time = await showTimePicker(
@@ -320,8 +325,8 @@ class _Field extends StatelessWidget {
               style: AppText.micro.copyWith(color: palette.inkSoft),
             ),
           ),
-          SizedBox(
-            height: 50,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 50),
             child: TextField(
               controller: controller,
               keyboardType: keyboardType,
@@ -386,7 +391,7 @@ class _DateField extends StatelessWidget {
             ),
           ),
           Container(
-            height: 50,
+            constraints: const BoxConstraints(minHeight: 50),
             padding: const EdgeInsets.only(left: 14, right: 6),
             decoration: ShapeDecoration(
               color: palette.soft,

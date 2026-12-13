@@ -69,8 +69,10 @@ class _Snapshot {
     required this.paper,
     required this.aspect,
     required this.alignment,
+    required this.exif,
   });
 
+  final Map<String, PhotoExif> exif;
   final FrameTemplate template;
   final FrameText text;
   final String? signature;
@@ -205,7 +207,16 @@ class _EditorScreenState extends State<EditorScreen> {
       _textBox != null ||
       _paper != null ||
       _aspect != null ||
-      _alignment != null;
+      _alignment != null ||
+      _metadataEdited;
+
+  bool get _metadataEdited {
+    if (_exif.length != _originalExif.length) return true;
+    for (final entry in _exif.entries) {
+      if (!identical(entry.value, _originalExif[entry.key])) return true;
+    }
+    return false;
+  }
 
   String get _aspectLabel => switch (_aspect) {
     null => 'Auto',
@@ -306,6 +317,7 @@ class _EditorScreenState extends State<EditorScreen> {
     paper: _paper,
     aspect: _aspect,
     alignment: _alignment,
+    exif: Map<String, PhotoExif>.of(_exif),
   );
 
   /// Puts a copy of the state on the undo stack, then changes it.
@@ -329,6 +341,9 @@ class _EditorScreenState extends State<EditorScreen> {
       _paper = snapshot.paper;
       _aspect = snapshot.aspect;
       _alignment = snapshot.alignment;
+      _exif
+        ..clear()
+        ..addAll(snapshot.exif);
     });
     unawaited(_refreshBlur());
   }
@@ -343,6 +358,9 @@ class _EditorScreenState extends State<EditorScreen> {
       _paper = null;
       _aspect = null;
       _alignment = null;
+      _exif
+        ..clear()
+        ..addAll(_originalExif);
     });
     unawaited(_refreshBlur());
   }
@@ -414,7 +432,7 @@ class _EditorScreenState extends State<EditorScreen> {
       appRoute((context) => MetadataEditScreen(exif: exif, original: original)),
     );
     if (result != null && mounted) {
-      setState(() => _exif[session.path] = result);
+      _commit(() => _exif[session.path] = result);
     }
   }
 
@@ -467,7 +485,6 @@ class _EditorScreenState extends State<EditorScreen> {
       if ((_blurCopyStrength[session.path] ?? defaultStrength) == strength) {
         continue;
       }
-      _blurCopyStrength[session.path] = strength;
       final ui.Image image;
       try {
         image = await makeBlurBackdrop(session.preview, strength: strength);
@@ -479,6 +496,7 @@ class _EditorScreenState extends State<EditorScreen> {
         image.dispose();
         return;
       }
+      _blurCopyStrength[session.path] = strength;
       final old = _blurCopies[session.path];
       setState(() => _blurCopies[session.path] = image);
       if (old != null) {
@@ -559,7 +577,10 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Future<ExportResult> _render(_FrameJob job) {
-    return const FrameExporter().export(
+    final exporter = job.extras.isEmpty
+        ? const FrameExporter()
+        : const FrameExporter(maxPhotoLongEdge: 3000);
+    return exporter.export(
       photoPath: job.photo.path,
       extraPhotoPaths: [for (final session in job.extras) session.path],
       template: _template,
@@ -667,33 +688,39 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final landscape =
-                    constraints.maxWidth > constraints.maxHeight &&
-                    constraints.maxWidth >= 560;
-                return landscape
-                    ? _landscape(constraints)
-                    : _portrait(constraints);
-              },
-            ),
+    return PopScope(
+      canPop: !_exporting,
+      child: Scaffold(
+        body: AbsorbPointer(
+          absorbing: _exporting,
+          child: Stack(
+            children: [
+              SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final landscape =
+                        constraints.maxWidth > constraints.maxHeight &&
+                        constraints.maxWidth >= 560;
+                    return landscape
+                        ? _landscape(constraints)
+                        : _portrait(constraints);
+                  },
+                ),
+              ),
+              if (_guide != null)
+                GuideOverlay(
+                  guide: _guide!,
+                  screen: GuideScreen.editor,
+                  targets: {
+                    'editor-preview': _guidePreview,
+                    'editor-tabs': _guideTabs,
+                    'editor-panel': _guidePanel,
+                    'editor-actions': _guideActions,
+                  },
+                ),
+            ],
           ),
-          if (_guide != null)
-            GuideOverlay(
-              guide: _guide!,
-              screen: GuideScreen.editor,
-              targets: {
-                'editor-preview': _guidePreview,
-                'editor-tabs': _guideTabs,
-                'editor-panel': _guidePanel,
-                'editor-actions': _guideActions,
-              },
-            ),
-        ],
+        ),
       ),
     );
   }

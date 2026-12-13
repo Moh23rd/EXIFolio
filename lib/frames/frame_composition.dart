@@ -381,7 +381,10 @@ class FrameComposition {
     late final ui.Size naturalSize;
     if (isOverlay) {
       naturalSize = ui.Size(width, printBottom + margin);
-      final overlayTop = printBottom - innerPad - blockHeight;
+      final overlayTop = math.max(
+        innerPad,
+        printBottom - innerPad - blockHeight,
+      );
       captionPanel = ui.Rect.fromLTRB(
         margin,
         overlayTop - innerPad * 0.7,
@@ -530,12 +533,7 @@ class FrameComposition {
 
   /// Places the signature and the text box under the caption and returns the
   /// new bottom edge.
-  double _museumNotes(
-    double width,
-    double left,
-    double textWidth,
-    double y,
-  ) {
+  double _museumNotes(double width, double left, double textWidth, double y) {
     final signature = _signature;
     if (signature != null) {
       y += width * 0.016;
@@ -557,7 +555,13 @@ class FrameComposition {
 
   /// The caption items of the museum presets: the camera and focal length, the
   /// exposure, and a date or a place.
-  ({String camera, String exposure, String date, String all, List<String> items})
+  ({
+    String camera,
+    String exposure,
+    String date,
+    String all,
+    List<String> items,
+  })
   _museumParts() {
     final details = caption.details.trim();
     final items = details.isEmpty
@@ -570,9 +574,10 @@ class FrameComposition {
     final camera = items.isEmpty ? '' : items.first;
     final focal = items.length > 1 ? items[1] : '';
     final exposure = items.length > 2 ? items.sublist(2).join(' · ') : '';
-    final cameraLine = [camera, focal]
-        .where((part) => part.isNotEmpty)
-        .join(' · ');
+    final cameraLine = [
+      camera,
+      focal,
+    ].where((part) => part.isNotEmpty).join(' · ');
     final date = (caption.dateLine ?? '').trim().isNotEmpty
         ? caption.dateLine!.trim()
         : [caption.year, caption.monthDay]
@@ -643,7 +648,13 @@ class FrameComposition {
     double textWidth,
     double matTop,
     double bottom,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final title = (caption.headline ?? '').trim();
@@ -684,10 +695,7 @@ class FrameComposition {
     final detailHeight = _detail?.height ?? 0;
     final gap = headlineHeight > 0 && detailHeight > 0 ? width * 0.012 : 0.0;
     final block =
-        headlineHeight +
-        gap +
-        detailHeight +
-        _museumNotesSpace(width);
+        headlineHeight + gap + detailHeight + _museumNotesSpace(width);
     var y = matTop + math.max(width * 0.02, (bottom - block) / 2);
     if (_headline != null) {
       _headlineOffset = ui.Offset(
@@ -697,10 +705,7 @@ class FrameComposition {
       y += headlineHeight + gap;
     }
     if (_detail != null) {
-      _detailOffset = ui.Offset(
-        _alignedX(left, textWidth, _detail!.width),
-        y,
-      );
+      _detailOffset = ui.Offset(_alignedX(left, textWidth, _detail!.width), y);
       y += detailHeight;
     }
     if (_signature != null || _textBox != null) {
@@ -714,7 +719,13 @@ class FrameComposition {
     double left,
     double textWidth,
     double matTop,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final primary = _museumStyle(
@@ -758,10 +769,7 @@ class FrameComposition {
         maxLines: 1,
         textAlign: _museumAlign,
       );
-      _detailOffset = ui.Offset(
-        _alignedX(left, textWidth, _detail!.width),
-        y,
-      );
+      _detailOffset = ui.Offset(_alignedX(left, textWidth, _detail!.width), y);
       y += _detail!.height + gap;
     }
     if (parts.date.isNotEmpty) {
@@ -787,7 +795,13 @@ class FrameComposition {
     double left,
     double textWidth,
     double matTop,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final y = matTop + width * 0.045;
@@ -880,7 +894,13 @@ class FrameComposition {
     double textWidth,
     double matTop,
     double bottom,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final bold = _museumStyle(
@@ -930,7 +950,13 @@ class FrameComposition {
     double left,
     double textWidth,
     double matTop,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     if (parts.items.isEmpty) return;
@@ -988,7 +1014,13 @@ class FrameComposition {
     double left,
     double textWidth,
     double matTop,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final y = matTop + width * 0.045;
@@ -1081,7 +1113,13 @@ class FrameComposition {
     double textWidth,
     double photoBottom,
     double band,
-    ({String camera, String exposure, String date, String all, List<String> items})
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
     parts,
   ) {
     final pad = width * 0.035;
