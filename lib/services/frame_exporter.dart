@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_look.dart';
+import '../frames/frame_palette.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import 'blur_backdrop.dart';
@@ -46,12 +47,27 @@ class ExportResult {
 /// in the same format as the photo: JPEG stays JPEG, PNG stays PNG, WebP stays
 /// WebP, GIF stays GIF and HEIC stays HEIC when the phone can write one.
 class FrameExporter {
-  const FrameExporter({this.maxLongEdge, this.jpegQuality = 100});
+  const FrameExporter({
+    this.maxLongEdge,
+    this.maxPhotoLongEdge = 5000,
+    this.maxOutputPixels = 28000000,
+    this.jpegQuality = 100,
+  });
 
   /// An optional cap on the long edge of a saved frame. It is off by default,
-  /// so the photo keeps every pixel it has. A caller can pass a value to keep
-  /// the peak memory of a very large photo in check.
+  /// so a 12 MP photo keeps every pixel it has. A caller can pass a value to
+  /// keep the peak memory of a very large photo in check.
   final int? maxLongEdge;
+
+  /// The longest edge the photo is decoded at. A 12 MP photo (4000 px) keeps
+  /// all its pixels; a 48 MP photo (8000 px) is decoded at 5000 px, which
+  /// keeps the photo copy at about 19 MP instead of 48 MP.
+  final int maxPhotoLongEdge;
+
+  /// The most pixels a saved frame can hold. A 12 MP photo makes a frame of up
+  /// to about 27 MP with the widest museum mat, so it stays at full size; a
+  /// 48 MP photo is scaled down to this budget.
+  final int maxOutputPixels;
 
   /// The JPEG and HEIC quality. 100 keeps the photo as close to the source as
   /// the format allows.
@@ -70,13 +86,25 @@ class FrameExporter {
     // Read the format from the header and decode from the file. The source
     // file is never loaded into the Dart heap.
     final format = await ImageFormat.fromFile(photoPath);
+    final decodeCap = maxLongEdge == null
+        ? maxPhotoLongEdge
+        : math.min(maxPhotoLongEdge, maxLongEdge!);
     ui.Image? photo = await decodeImageFile(
       photoPath,
-      maxLongEdge: maxLongEdge,
+      maxLongEdge: decodeCap,
     );
 
     final paperValue = paper ?? template.defaultPaper;
     final usesBlur = paperValue?.blur ?? false;
+    FramePalette palette = FramePalette.fallback;
+    if ((paperValue?.adaptive ?? false) ||
+        template.captionStyle == CaptionStyle.adaptive) {
+      try {
+        palette = await FramePalette.fromImage(photo);
+      } on Object {
+        palette = FramePalette.fallback;
+      }
+    }
     final extras = <ui.Image>[];
     ui.Image? backdrop;
     FrameComposition? composition;
@@ -98,7 +126,7 @@ class FrameExporter {
 
       // The other photos of a multi-slot template, in reading order.
       for (final path in extraPhotoPaths.take(template.slotCount - 1)) {
-        extras.add(await decodeImageFile(path, maxLongEdge: maxLongEdge));
+        extras.add(await decodeImageFile(path, maxLongEdge: decodeCap));
       }
 
       composition = FrameComposition(
@@ -109,6 +137,7 @@ class FrameExporter {
         blurPhoto: backdrop,
         alignment: alignment,
         paper: paper,
+        palette: palette,
         aspect: aspect,
         look: look,
       );
@@ -121,6 +150,14 @@ class FrameExporter {
       final cap = maxLongEdge;
       if (cap != null && longEdge * scale > cap) {
         scale = cap / longEdge;
+      }
+      // A very large photo keeps the 12 MP path at one pixel per pixel, but
+      // the frame itself must fit a memory budget: two RGBA copies of a 48 MP
+      // frame would not fit on a low-RAM phone.
+      final pixelBudget =
+          composition.size.width * composition.size.height * scale * scale;
+      if (maxOutputPixels > 0 && pixelBudget > maxOutputPixels) {
+        scale *= math.sqrt(maxOutputPixels / pixelBudget);
       }
       if (!scale.isFinite || scale <= 0) scale = 1;
 

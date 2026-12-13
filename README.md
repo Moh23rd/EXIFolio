@@ -1,4 +1,4 @@
-# Frames
+# EXIFolio
 
 An Android photo-frame app. Pick a photo, read its EXIF data, and put it in a
 paper frame with the camera, lens, settings, date and place set in type.

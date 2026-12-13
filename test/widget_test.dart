@@ -11,7 +11,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 3700));
     await tester.pumpAndSettle();
 
-    expect(find.text('Frames'), findsOneWidget);
+    expect(find.text('EXIFolio'), findsOneWidget);
     expect(find.text('CHOOSE A PHOTO'), findsOneWidget);
   });
 }

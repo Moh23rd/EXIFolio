@@ -8,7 +8,7 @@ class ExifField {
   final String? value;
 }
 
-/// The EXIF values ExifFrame reads from a photo.
+/// The EXIF values EXIFolio reads from a photo.
 ///
 /// Every field is nullable: a photo may have no EXIF block, or only a part of
 /// it. The UI shows a dash for a field that is not there.

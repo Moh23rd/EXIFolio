@@ -49,6 +49,9 @@ enum CaptionStyle {
 
   /// A split row over a blurred photo: camera left, exposure right.
   glass,
+
+  /// A full-bleed photo and one row in a colour strip at the foot.
+  adaptive,
 }
 
 /// The layout family of a template.

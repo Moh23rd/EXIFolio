@@ -395,6 +395,7 @@ class _EditorScreenState extends State<EditorScreen> {
           aspect: _aspect,
           alignment: _alignment,
           paper: _paper,
+          palette: session.palette,
           look: _look,
         ),
       ),
@@ -613,7 +614,7 @@ class _EditorScreenState extends State<EditorScreen> {
     } on GalException catch (error) {
       _showMessage(
         error.type == GalExceptionType.permissionDenied
-            ? 'Frames needs permission to add photos. Allow it in Settings, '
+            ? 'EXIFolio needs permission to add photos. Allow it in Settings, '
                   'then try again.'
             : 'The photo could not be saved. ${error.type.name}',
       );
@@ -648,7 +649,7 @@ class _EditorScreenState extends State<EditorScreen> {
       }
       if (!mounted) return;
       await SharePlus.instance.share(
-        ShareParams(files: files, text: 'Made with Frames'),
+        ShareParams(files: files, text: 'Made with EXIFolio'),
       );
     } on Object catch (error) {
       _showMessage('The frame could not be shared. $error');
@@ -708,19 +709,38 @@ class _EditorScreenState extends State<EditorScreen> {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                switchInCurve: Curves.easeOut,
-                switchOutCurve: Curves.easeIn,
-                child: Text(
-                  _template.name,
-                  key: ValueKey(_template.id),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.title.copyWith(
-                    color: palette.ink,
-                    fontSize: 20,
-                    letterSpacing: -0.4,
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.centerLeft,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [...previous, ?current],
+                  ),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.16),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: Text(
+                    _template.name,
+                    key: ValueKey(_template.id),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.title.copyWith(
+                      color: palette.ink,
+                      fontSize: 20,
+                      letterSpacing: -0.4,
+                    ),
                   ),
                 ),
               ),
@@ -758,23 +778,15 @@ class _EditorScreenState extends State<EditorScreen> {
                     _tabRow(),
                     KeyedSubtree(
                       key: _guidePanel,
-                      // The body takes the height it needs, up to the usual
-                      // limit, so a short page leaves no band of empty paper
-                      // under it. The size change runs with the cross-fade, so
-                      // the frame grows instead of jumping.
-                      child: AnimatedSize(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.bottomCenter,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: (constraints.maxHeight * 0.31).clamp(
-                              206.0,
-                              286.0,
-                            ),
-                          ),
-                          child: ScrollFade(child: panel),
+                      // One fixed height for every tab: the frame and the tab
+                      // row never shift when the panel changes. A short page
+                      // keeps its white space, which is calmer than a jump.
+                      child: SizedBox(
+                        height: (constraints.maxHeight * 0.31).clamp(
+                          206.0,
+                          286.0,
                         ),
+                        child: ScrollFade(child: panel),
                       ),
                     ),
                     KeyedSubtree(
@@ -928,6 +940,7 @@ class _EditorScreenState extends State<EditorScreen> {
         template: _template,
         alignment: _alignment,
         paper: _paper,
+        palette: session.palette,
         aspect: _aspect,
         look: _look,
         onSlotTap: _template.layout == FrameLayout.quad ? _pickSlot : null,
@@ -948,6 +961,7 @@ class _EditorScreenState extends State<EditorScreen> {
           template: _template,
           alignment: _alignment,
           paper: _paper,
+          palette: session.palette,
           aspect: _aspect,
           look: _look,
         ),
@@ -964,6 +978,7 @@ class _EditorScreenState extends State<EditorScreen> {
         caption: _captionFor(session),
         look: _look,
         paper: _paper,
+        palette: session.palette,
         aspect: _aspect,
         selectedId: _template.id,
         onSelect: _selectTemplate,
@@ -993,6 +1008,7 @@ class _EditorScreenState extends State<EditorScreen> {
         paper: _paper,
         templatePaper: _template.defaultPaper,
         templateColour: _template.paper,
+        photoPalette: session.palette,
         onStart: _beginPaperEdit,
         onChanged: _previewPaper,
         onEnd: _endPaperEdit,
@@ -1000,18 +1016,13 @@ class _EditorScreenState extends State<EditorScreen> {
     };
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 240),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) {
-        final slide = Tween<Offset>(
-          begin: const Offset(0, 0.035),
-          end: Offset.zero,
-        ).animate(animation);
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(position: slide, child: child),
-        );
-      },
+      // A fade-through: the old panel leaves before the new one shows, so two
+      // sets of controls never sit on top of each other. The tab bar and the
+      // frame stay still.
+      switchInCurve: const Interval(0.5, 1, curve: Curves.easeOutCubic),
+      switchOutCurve: const Interval(0.5, 1, curve: Curves.easeInCubic),
+      transitionBuilder: (child, animation) =>
+          FadeTransition(opacity: animation, child: child),
       child: KeyedSubtree(key: ValueKey(_tab), child: panel),
     );
   }

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../frames/frame_caption.dart';
 import '../frames/frame_composition.dart';
 import '../frames/frame_look.dart';
+import '../frames/frame_palette.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import 'frame_preview.dart';
@@ -26,6 +27,7 @@ class AnimatedFramePreview extends StatefulWidget {
     this.blurPhoto,
     this.alignment,
     this.paper,
+    this.palette,
     this.aspect,
     this.look = FrameLook.none,
     this.shadow = true,
@@ -44,6 +46,7 @@ class AnimatedFramePreview extends StatefulWidget {
   final FrameTemplate template;
   final CaptionAlignment? alignment;
   final FramePaper? paper;
+  final FramePalette? palette;
 
   /// Shape of the frame. Null keeps the template shape.
   final double? aspect;
@@ -81,6 +84,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
       extraPhotos: widget.extraPhotos,
       alignment: widget.alignment,
       paper: widget.paper,
+      palette: widget.palette,
       look: widget.look,
     );
   }
@@ -106,6 +110,7 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
         !listEquals(oldWidget.extraPhotos, widget.extraPhotos) ||
         oldWidget.caption != widget.caption ||
         oldWidget.paper != widget.paper ||
+        oldWidget.palette != widget.palette ||
         oldWidget.look != widget.look;
     if (!aspectChanged && !layoutChanged) return;
 
@@ -137,19 +142,29 @@ class _AnimatedFramePreviewState extends State<AnimatedFramePreview>
       animation: _controller,
       builder: (context, _) {
         final t = widget.curve.transform(_controller.value);
-        return FramePreview(
-          photo: widget.photo,
-          extraPhotos: widget.extraPhotos,
-          blurPhoto: widget.blurPhoto,
-          caption: widget.caption,
-          template: widget.template,
-          alignment: widget.alignment,
-          paper: widget.paper,
-          aspect: _from + (_to - _from) * t,
-          look: widget.look,
-          shadow: widget.shadow,
-          cacheRaster: !_controller.isAnimating,
-          onSlotTap: widget.onSlotTap,
+        // A new design fades in over the old one while the shape tween runs.
+        // The key is the design, so a caption or paper change still updates
+        // the same frame in place, with no flicker.
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: FramePreview(
+            key: ValueKey(widget.template.id),
+            photo: widget.photo,
+            extraPhotos: widget.extraPhotos,
+            blurPhoto: widget.blurPhoto,
+            caption: widget.caption,
+            template: widget.template,
+            alignment: widget.alignment,
+            paper: widget.paper,
+            palette: widget.palette,
+            aspect: _from + (_to - _from) * t,
+            look: widget.look,
+            shadow: widget.shadow,
+            cacheRaster: !_controller.isAnimating,
+            onSlotTap: widget.onSlotTap,
+          ),
         );
       },
     );

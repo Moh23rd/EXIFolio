@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
 import '../frames/frame_look.dart';
+import '../frames/frame_palette.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../theme/app_theme.dart';
@@ -26,6 +27,7 @@ class FullFrameScreen extends StatefulWidget {
     this.blurPhoto,
     this.alignment,
     this.paper,
+    this.palette,
     this.aspect,
     this.look = FrameLook.none,
   });
@@ -53,6 +55,7 @@ class FullFrameScreen extends StatefulWidget {
   final FrameTemplate template;
   final CaptionAlignment? alignment;
   final FramePaper? paper;
+  final FramePalette? palette;
   final double? aspect;
   final FrameLook look;
 
@@ -110,6 +113,7 @@ class _FullFrameScreenState extends State<FullFrameScreen> {
                               template: widget.template,
                               alignment: widget.alignment,
                               paper: widget.paper,
+                              palette: widget.palette,
                               aspect: widget.aspect,
                               look: widget.look,
                               shadow: false,

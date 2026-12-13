@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_palette.dart';
-import '../theme/app_theme.dart';
 import '../widgets/app_mark.dart';
+import '../widgets/wordmark.dart';
 
 /// The first page after a cold start.
 ///
@@ -113,14 +113,7 @@ class _SplashScreenState extends State<SplashScreen>
                     offset: Offset(0, 8 * (1 - _word.value)),
                     child: Opacity(
                       opacity: _word.value,
-                      child: Text(
-                        'Frames',
-                        style: AppText.wordmark.copyWith(
-                          color: palette.ink,
-                          fontSize: 23,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
+                      child: const Wordmark(fontSize: 23),
                     ),
                   ),
                 ],

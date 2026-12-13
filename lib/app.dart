@@ -50,7 +50,7 @@ class _ExifFrameAppState extends State<ExifFrameApp> {
           listenable: _settings,
           builder: (context, _) {
             return MaterialApp(
-              title: 'Frames',
+              title: 'EXIFolio',
               debugShowCheckedModeBanner: false,
               theme: buildAppTheme(
                 Brightness.light,

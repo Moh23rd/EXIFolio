@@ -485,6 +485,43 @@ const ambientGlassTemplate = FrameTemplate(
   photoBorderWidth: 0.00093,
 );
 
+/// A full-bleed print: the photo runs to the top and side edges, and one line
+/// of camera data shares a strip at the foot with five colours taken from the
+/// photo. The strip takes the photo's own page colour.
+const adaptiveTemplate = FrameTemplate(
+  id: 'adaptive',
+  name: 'Adaptive',
+  description: 'Full-bleed photo, adaptive colour strip, palette.',
+  paper: Color(0xFFF1ECE3),
+  ink: Color(0xFF221F1B),
+  inkMuted: Color(0xFF6E6A63),
+  accent: Color(0xFFD9D2C7),
+  pageMargin: 0,
+  marginTop: 0,
+  marginLeft: 0,
+  marginRight: 0,
+  marginBottom: 0.085,
+  captionGap: 0,
+  captionTrailing: 1,
+  captionPlacement: CaptionPlacement.belowPhoto,
+  captionAlignment: CaptionAlignment.left,
+  headlineSize: 0.0155,
+  detailSize: 0.0155,
+  dateSize: 0.013,
+  detailTracking: 0.02,
+  dateTracking: 0.02,
+  lineGap: 0.012,
+  photoRadius: 0,
+  headlineItalic: false,
+  captionStyle: CaptionStyle.adaptive,
+  headlineFont: 'Archivo',
+  detailFont: 'Archivo',
+  headlineWeight: 500,
+  detailWeight: 500,
+  headlineTracking: 0.01,
+  defaultPaper: FramePaper.adaptive(),
+);
+
 /// Every template the editor can show.
 const frameTemplates = <FrameTemplate>[
   paperTemplate,
@@ -502,6 +539,7 @@ const frameTemplates = <FrameTemplate>[
   obsidianLoupeTemplate,
   proofSheetTemplate,
   ambientGlassTemplate,
+  adaptiveTemplate,
 ];
 
 /// A short line about a saved colour for the frame picker.

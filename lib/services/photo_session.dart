@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import '../frames/frame_caption.dart';
+import '../frames/frame_palette.dart';
 import '../models/photo_exif.dart';
 import 'blur_backdrop.dart';
 import 'exif_service.dart';
@@ -18,6 +19,7 @@ class PhotoSession {
     required this.caption,
     required this.format,
     this.blurPhoto,
+    this.palette = FramePalette.fallback,
   });
 
   final String path;
@@ -28,6 +30,9 @@ class PhotoSession {
   /// A small, softly blurred copy of the photo for the blur paper. Every frame
   /// on the editor and every template card shares this one image.
   final ui.Image? blurPhoto;
+
+  /// The colours of the photo, for the adaptive paper and template.
+  final FramePalette palette;
 
   final PhotoExif exif;
   final FrameCaption caption;
@@ -61,6 +66,15 @@ class PhotoSessionLoader {
     final exif = await const ExifService().readFile(path);
     final preview = await decodeImageFile(path, maxLongEdge: previewLongEdge);
 
+    // The photo's colours are read once here, from a 32 by 32 copy. A failure
+    // keeps the neutral fallback, so the editor always opens.
+    FramePalette palette;
+    try {
+      palette = await FramePalette.fromImage(preview);
+    } on Object {
+      palette = FramePalette.fallback;
+    }
+
     // The blur paper is built once here, not once per screen. If it fails the
     // editor still opens, and the frame falls back to a soft filter.
     ui.Image? blurPhoto;
@@ -85,6 +99,7 @@ class PhotoSessionLoader {
       exif: enriched,
       caption: FrameCaption.fromExif(enriched),
       format: format,
+      palette: palette,
     );
   }
 }

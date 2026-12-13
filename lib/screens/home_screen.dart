@@ -9,6 +9,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_route.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/wordmark.dart';
 import 'editor_screen.dart';
 import 'settings_screen.dart';
 
@@ -241,12 +242,11 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _header() {
-    final palette = context.palette;
     return FadeTransition(
       opacity: _type,
       child: Row(
         children: [
-          Text('Frames', style: AppText.wordmark.copyWith(color: palette.ink)),
+          const Wordmark(),
           const Spacer(),
           IconAction(
             icon: Icons.settings_rounded,
@@ -305,8 +305,8 @@ class _HomeScreenState extends State<HomeScreen>
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxWidth),
               child: Text(
-                'Choose a photo. Frames reads the file and sets it in a paper '
-                'margin, ready to post.',
+                'Choose a photo. EXIFolio sets it in a paper margin, ready to '
+                'post.',
                 style: AppText.body.copyWith(
                   color: palette.inkSoft,
                   fontSize: textSize,

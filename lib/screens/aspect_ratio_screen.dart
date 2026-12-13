@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../frames/frame_caption.dart';
 import '../frames/frame_look.dart';
+import '../frames/frame_palette.dart';
 import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../theme/app_corners.dart';
@@ -36,6 +37,7 @@ class AspectRatioScreen extends StatefulWidget {
     this.aspect,
     this.alignment,
     this.paper,
+    this.palette,
     this.look = FrameLook.none,
   });
 
@@ -50,6 +52,7 @@ class AspectRatioScreen extends StatefulWidget {
   final double? aspect;
   final CaptionAlignment? alignment;
   final FramePaper? paper;
+  final FramePalette? palette;
   final FrameLook look;
 
   @override
@@ -110,6 +113,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                   template: widget.template,
                   alignment: widget.alignment,
                   paper: widget.paper,
+                  palette: widget.palette,
                   aspect: _aspect,
                   look: widget.look,
                 ),
@@ -121,6 +125,7 @@ class _AspectRatioScreenState extends State<AspectRatioScreen> {
                   template: widget.template,
                   alignment: widget.alignment,
                   paper: widget.paper,
+                  palette: widget.palette,
                   aspect: _aspect,
                   look: widget.look,
                 ),

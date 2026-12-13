@@ -1,5 +1,5 @@
 name: exifframe
-description: "Frames - a paper photo frame for Android, set with the photo's EXIF details."
+description: "EXIFolio - a paper photo frame for Android, set with the photo's EXIF details."
 publish_to: 'none'
 version: 0.4.0+4
 
