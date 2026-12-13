@@ -1,11 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 /// Removes the copies the Android photo picker leaves in the app cache.
 ///
 /// The picker copies each chosen photo into a cache folder named with a UUID.
 /// This app reads that copy and never needs it again, so the folder is removed
-/// when the editor closes. A start-up sweep also removes copies left behind by
-/// a crash or a force stop, and old share folders. Only picker and share
+/// when the editor closes. A start-up sweep also removes every copy left behind
+/// by a crash or a force stop, and old share folders. Only picker and share
 /// folders are touched: the rest of the cache belongs to Flutter and the phone.
 abstract final class TempStorage {
   /// Picker cache folders use the name of a random UUID.
@@ -14,21 +16,41 @@ abstract final class TempStorage {
     r'[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
 
-  /// Deletes picker folders older than [age] at app start.
+  /// Deletes picker folders older than [age].
   ///
-  /// The age check keeps a copy that another part of the app may still be
-  /// reading safe. A failed clean is silent: it must never stop the app.
+  /// The app calls this at cold start with no [age], because no editor is open
+  /// then. That removes every copy from the last run, even a copy made a minute
+  /// before the app closed. A failed clean is silent: it must never stop the
+  /// app.
   static Future<void> cleanPickerCache({
-    Duration age = const Duration(hours: 1),
+    Duration age = Duration.zero,
+    Set<String> keep = const {},
   }) async {
     if (!Platform.isAndroid) return;
+    await cleanPickerCacheIn(Directory.systemTemp, age: age, keep: keep);
+  }
+
+  /// The testable form of [cleanPickerCache]. [keep] holds source files that
+  /// an open editor still needs; their folders are left alone.
+  @visibleForTesting
+  static Future<void> cleanPickerCacheIn(
+    Directory cache, {
+    Duration age = Duration.zero,
+    Set<String> keep = const {},
+  }) async {
     try {
-      final cache = Directory.systemTemp;
       if (!cache.existsSync()) return;
       final cutoff = DateTime.now().subtract(age);
+      final protected = <String>{
+        for (final path in keep) ...[
+          File(path).absolute.parent.path,
+          Directory(path).absolute.path,
+        ],
+      };
       await for (final entry in cache.list(followLinks: false)) {
         if (entry is! Directory) continue;
         if (!_isPickerFolder(entry)) continue;
+        if (protected.contains(entry.absolute.path)) continue;
         final modified = (await entry.stat()).modified;
         if (modified.isAfter(cutoff)) continue;
         await entry.delete(recursive: true);
@@ -38,13 +60,20 @@ abstract final class TempStorage {
     }
   }
 
-  /// Deletes share folders older than [age] at app start.
-  static Future<void> cleanShareCache({
-    Duration age = const Duration(hours: 1),
-  }) async {
+  /// Deletes share folders older than [age]. The app start uses zero, so no
+  /// share copy from a past run stays behind.
+  static Future<void> cleanShareCache({Duration age = Duration.zero}) async {
     if (!Platform.isAndroid) return;
+    await cleanShareCacheIn(Directory.systemTemp, age: age);
+  }
+
+  /// The testable form of [cleanShareCache].
+  @visibleForTesting
+  static Future<void> cleanShareCacheIn(
+    Directory cache, {
+    Duration age = Duration.zero,
+  }) async {
     try {
-      final cache = Directory.systemTemp;
       if (!cache.existsSync()) return;
       final cutoff = DateTime.now().subtract(age);
       await for (final entry in cache.list(followLinks: false)) {
@@ -64,12 +93,20 @@ abstract final class TempStorage {
   /// closes. A path outside the app cache is left alone.
   static Future<void> releasePickedFile(String path) async {
     if (!Platform.isAndroid) return;
+    await releasePickedFileIn(Directory.systemTemp, path);
+  }
+
+  /// The testable form of [releasePickedFile].
+  @visibleForTesting
+  static Future<void> releasePickedFileIn(Directory cache, String path) async {
     try {
       final file = File(path);
       final folder = file.parent;
       if (!_isPickerFolder(folder)) return;
-      final cache = Directory.systemTemp.absolute.path;
-      if (!folder.absolute.path.startsWith(cache)) return;
+      final root = cache.absolute.path.endsWith(Platform.pathSeparator)
+          ? cache.absolute.path
+          : '${cache.absolute.path}${Platform.pathSeparator}';
+      if (!folder.absolute.path.startsWith(root)) return;
       if (await folder.exists()) await folder.delete(recursive: true);
     } on Object {
       // A cache clean is best effort.

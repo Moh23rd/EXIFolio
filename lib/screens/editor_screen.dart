@@ -367,6 +367,7 @@ class _EditorScreenState extends State<EditorScreen> {
       final session = await widget.loader.load(widget.photoPath);
       if (!mounted) {
         session.dispose();
+        unawaited(TempStorage.releasePickedFile(widget.photoPath));
         return;
       }
       setState(() {
@@ -377,6 +378,9 @@ class _EditorScreenState extends State<EditorScreen> {
         _originalExif[session.path] = session.exif;
       });
     } on Object catch (error) {
+      // The picker copy is not in `_picked` if the load failed. Remove it now,
+      // so a broken photo does not stay in the cache.
+      unawaited(TempStorage.releasePickedFile(widget.photoPath));
       if (mounted) {
         setState(() => _error = 'This photo could not be opened.\n$error');
       }
@@ -604,7 +608,16 @@ class _EditorScreenState extends State<EditorScreen> {
     try {
       final path = await widget.importer.pickFromGallery();
       if (path == null) return;
-      final session = await widget.loader.load(path);
+      _picked.add(path);
+      final PhotoSession session;
+      try {
+        session = await widget.loader.load(path);
+      } on Object catch (error) {
+        _picked.remove(path);
+        unawaited(TempStorage.releasePickedFile(path));
+        _showMessage('That photo could not be added. $error');
+        return;
+      }
       if (!mounted) {
         session.dispose();
         unawaited(TempStorage.releasePickedFile(path));
@@ -628,7 +641,6 @@ class _EditorScreenState extends State<EditorScreen> {
         } else {
           _slots.add(session);
         }
-        _picked.add(path);
         _picked.add(session.path);
         _exif[session.path] = session.exif;
         _originalExif[session.path] = session.exif;
@@ -722,6 +734,9 @@ class _EditorScreenState extends State<EditorScreen> {
             action: SnackBarAction(label: 'OPEN', onPressed: () => Gal.open()),
           ),
         );
+      // The open editor still needs its own source files. Remove every other
+      // picker copy now, so a finished session leaves no cache behind.
+      unawaited(TempStorage.cleanPickerCache(keep: _picked));
     } on GalException catch (error) {
       _showMessage(
         error.type == GalExceptionType.permissionDenied

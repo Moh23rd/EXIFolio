@@ -11,8 +11,9 @@ void main() {
   // Draw under the status and navigation bars. Each screen keeps its content
   // clear of them with SafeArea.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  // Remove photo copies that an earlier run left in the app cache. This runs
-  // off the first frame, so a cold start stays fast.
+  // No editor is open at cold start, so every picker and share copy from the
+  // last run is stale. Remove all of them, even a copy from a minute ago. This
+  // runs off the first frame, so a cold start stays fast.
   unawaited(TempStorage.cleanPickerCache());
   unawaited(TempStorage.cleanShareCache());
   runApp(const ExifolioApp());

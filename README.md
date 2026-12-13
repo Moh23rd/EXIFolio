@@ -167,9 +167,10 @@ pixels, with the caps above.
 - The export keeps a 12 MP photo at full size. A larger photo is decoded at
   most at 5000 px on the long edge, and the saved frame is kept under 28
   million pixels, so a 48 MP photo does not fill the memory of a small phone.
-- The photo picker copies a chosen photo into the app cache. The editor deletes
-  that copy when it closes, and a start-up sweep removes older copies left by a
-  crash.
+- The photo picker copies a chosen photo into the app cache. The editor keeps
+  that copy only while it is open, because another save needs it. It deletes
+  the copy when it closes, and a start-up sweep removes every leftover copy,
+  even one from a recent crash.
 - The release build makes one small APK per processor type, not one large APK
   for all of them.
 
