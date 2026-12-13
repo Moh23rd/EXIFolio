@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'services/app_updater.dart';
 import 'services/temp_storage.dart';
 
 void main() {
@@ -16,5 +17,8 @@ void main() {
   // runs off the first frame, so a cold start stays fast.
   unawaited(TempStorage.cleanPickerCache());
   unawaited(TempStorage.cleanShareCache());
+  // An update APK from the last run is stale, whether Android installed it or
+  // the user cancelled.
+  unawaited(AppUpdater.cleanDownloads());
   runApp(const ExifolioApp());
 }

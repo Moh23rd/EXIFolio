@@ -127,6 +127,23 @@ debug-signed APK needs one uninstall before the first release-key install.
 Your saved photos stay in the gallery. The brightness setting and the guide
 flag are app data; an uninstall removes them.
 
+## Update it in the app
+
+The app checks the newest public GitHub release when it starts. If the
+release is newer, a small popup offers the update. **Settings → Updates → Check
+now** does the same check by hand.
+
+Tap **Update**. The app downloads the release APK and gives it to the Android
+installer. Android asks once to allow installs from EXIFolio (**Settings →
+Apps → EXIFolio → Install unknown apps**). After that, each update needs only
+the **Install** tap. Android does not let a sideloaded app install a file in
+silence: that needs Google Play or a phone managed by an organisation.
+
+A new release needs a version bump in `pubspec.yaml` and `lib/app_info.dart`.
+The workflow then publishes `EXIFolio.apk` as the latest release. The
+repository must stay public: the app reads the release feed without a token.
+That is why the update feature only works while the repo is public.
+
 ## Run it from source
 
 ```sh

@@ -1,16 +1,19 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../guide/guide_controller.dart';
 import '../guide/guide_overlay.dart';
+import '../services/app_updater.dart';
 import '../services/heif_support.dart';
 import '../services/photo_importer.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_route.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/update_prompt.dart';
 import '../widgets/wordmark.dart';
 import 'editor_screen.dart';
 import 'settings_screen.dart';
@@ -39,6 +42,23 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     unawaited(_checkHeif());
+    unawaited(_checkForUpdate());
+  }
+
+  /// Checks for a release once per run, a moment after the first screen shows.
+  /// A failed check stays quiet: the user did not ask for it.
+  Future<void> _checkForUpdate() async {
+    if (!Platform.isAndroid || AppUpdater.prompted) return;
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    if (!mounted) return;
+    try {
+      final update = await const AppUpdater().check();
+      if (!mounted || update == null) return;
+      AppUpdater.prompted = true;
+      await showUpdatePrompt(context, update);
+    } on Object {
+      // No network, or no release yet: say nothing on this screen.
+    }
   }
 
   Future<void> _checkHeif() async {
