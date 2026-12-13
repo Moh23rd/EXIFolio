@@ -123,21 +123,34 @@ class _FramePreviewState extends State<FramePreview> {
     final palette = context.palette;
     final size = _composition.size;
     final shapeAnimation = widget.shapeAnimation;
-    final content = Stack(
-      fit: StackFit.expand,
-      children: [
-        CustomPaint(
-          painter: _FramePainter(_composition, animation: shapeAnimation),
-          isComplex: widget.cacheRaster,
+    final onSlotTap = widget.onSlotTap;
+    final fallback = size.width / size.height;
+
+    // The frame at [shape]. A tick rebuilds this small stack, and the painter
+    // is the same object, so the frame is still laid out only once.
+    Widget content(double? shape) {
+      final ratio = shape == null || !shape.isFinite || shape <= 0
+          ? fallback
+          : shape;
+      return AspectRatio(
+        aspectRatio: ratio,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              painter: _FramePainter(_composition, animation: shapeAnimation),
+              isComplex: widget.cacheRaster,
+            ),
+            if (onSlotTap != null)
+              _SlotTargets(
+                cells: _composition.cellRectsForShape(shape),
+                onTap: onSlotTap,
+              ),
+          ],
         ),
-        if (widget.onSlotTap != null &&
-            _composition.cellRectsInFrame.isNotEmpty)
-          _SlotTargets(
-            cells: _composition.cellRectsInFrame,
-            onTap: widget.onSlotTap!,
-          ),
-      ],
-    );
+      );
+    }
+
     return DecoratedBox(
       decoration: BoxDecoration(
         boxShadow: widget.shadow
@@ -160,19 +173,10 @@ class _FramePreviewState extends State<FramePreview> {
             : const [],
       ),
       child: shapeAnimation == null
-          ? AspectRatio(aspectRatio: size.width / size.height, child: content)
+          ? content(widget.aspect)
           : AnimatedBuilder(
               animation: shapeAnimation,
-              builder: (context, child) {
-                final shape = shapeAnimation.value;
-                return AspectRatio(
-                  aspectRatio: shape.isFinite && shape > 0
-                      ? shape
-                      : size.width / size.height,
-                  child: child,
-                );
-              },
-              child: content,
+              builder: (context, _) => content(shapeAnimation.value),
             ),
     );
   }

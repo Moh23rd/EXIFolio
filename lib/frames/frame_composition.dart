@@ -109,21 +109,20 @@ class FrameComposition {
   /// The cell of each photo in a quad frame, in reading order.
   late final List<ui.Rect> cellRects;
 
-  /// The cells of a quad frame in unit coordinates of the frame, so a preview
-  /// can place a tap target over each photo. Empty for other layouts.
-  List<ui.Rect> get cellRectsInFrame {
-    if (template.layout != FrameLayout.quad ||
-        size.width <= 0 ||
-        size.height <= 0) {
-      return const [];
-    }
+  /// The cells of a quad frame in unit coordinates of the frame at [shape],
+  /// so a preview can place a tap target over each photo while the shape
+  /// moves. Empty for other layouts.
+  List<ui.Rect> cellRectsForShape(double? shape) {
+    if (template.layout != FrameLayout.quad) return const [];
+    final fitted = fit(shape);
+    if (fitted.size.width <= 0 || fitted.size.height <= 0) return const [];
     return [
       for (final cell in cellRects)
         ui.Rect.fromLTWH(
-          (_contentOffset.dx + cell.left * _contentScale) / size.width,
-          (_contentOffset.dy + cell.top * _contentScale) / size.height,
-          cell.width * _contentScale / size.width,
-          cell.height * _contentScale / size.height,
+          (fitted.offset.dx + cell.left * fitted.scale) / fitted.size.width,
+          (fitted.offset.dy + cell.top * fitted.scale) / fitted.size.height,
+          cell.width * fitted.scale / fitted.size.width,
+          cell.height * fitted.scale / fitted.size.height,
         ),
     ];
   }
