@@ -14,5 +14,5 @@ void main() {
   // Remove photo copies that an earlier run left in the app cache. This runs
   // off the first frame, so a cold start stays fast.
   unawaited(TempStorage.cleanPickerCache());
-  runApp(const ExifFrameApp());
+  runApp(const ExifolioApp());
 }

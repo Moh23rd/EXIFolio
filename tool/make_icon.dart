@@ -1,4 +1,4 @@
-// Draws the Frames launcher icon and writes every Android mipmap and preview.
+// Draws the EXIFolio launcher icon and writes every Android mipmap and preview.
 //
 //   /tmp/dl/sdk/flutter/bin/dart run tool/make_icon.dart
 //
@@ -467,7 +467,7 @@ void _writeMonochrome() {
 
 void main() {
   final t0 = DateTime.now();
-  stdout.writeln('Drawing the Frames icon at $_master px');
+  stdout.writeln('Drawing the EXIFolio icon at $_master px');
 
   final s = _master.toDouble();
 

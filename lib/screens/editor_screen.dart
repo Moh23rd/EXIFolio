@@ -591,7 +591,7 @@ class _EditorScreenState extends State<EditorScreen> {
         // land in the gallery as `name.jpg.jpg`.
         await Gal.putImageBytes(
           result.bytes,
-          name: 'frames_${DateTime.now().millisecondsSinceEpoch}_$saved',
+          name: 'EXIFolio_${DateTime.now().millisecondsSinceEpoch}_$saved',
         );
         last = result;
         saved++;
@@ -637,12 +637,12 @@ class _EditorScreenState extends State<EditorScreen> {
     }
     setState(() => _exporting = true);
     try {
-      final folder = await Directory.systemTemp.createTemp('frames_share');
+      final folder = await Directory.systemTemp.createTemp('exifolio_share');
       final files = <XFile>[];
       for (var index = 0; index < jobs.length; index++) {
         final result = await _render(jobs[index]);
         final file = File(
-          '${folder.path}/frames_${index + 1}.${result.format.extension}',
+          '${folder.path}/EXIFolio_${index + 1}.${result.format.extension}',
         );
         await file.writeAsBytes(result.bytes, flush: true);
         files.add(XFile(file.path));

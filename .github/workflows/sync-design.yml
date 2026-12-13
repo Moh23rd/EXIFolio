@@ -19,7 +19,7 @@ jobs:
           tar -xJf /tmp/design.tar.xz -C .
           rm -rf .design
           rm -f assets/fonts/INTER-LICENSE.txt
-          git config user.name "Frames"
+          git config user.name "EXIFolio"
           git config user.email "mohrd9685@gmail.com"
           git add -A
           git commit -m "Polish every screen: type scale, gutters, preview sizing"

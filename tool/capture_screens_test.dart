@@ -135,7 +135,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
     if (find.text('Skip').evaluate().isNotEmpty) {
       await tester.runAsync(() => _capture(tester, '01e-home-guide'));
@@ -202,7 +202,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -321,7 +321,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await tester.pump();
     // Hold the splash at 0.72 of its clock: the mark and the word are full.
     await tester.pump(const Duration(milliseconds: 2500));
@@ -335,7 +335,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -383,7 +383,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -418,7 +418,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -452,7 +452,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -535,7 +535,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
@@ -598,7 +598,7 @@ void main() {
     _size(tester, 360, 800);
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ExifFrameApp());
+    await tester.pumpWidget(const ExifolioApp());
     await _settle(tester);
 
     late PhotoSession session;
