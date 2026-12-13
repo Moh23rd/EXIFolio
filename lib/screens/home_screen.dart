@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../guide/guide_controller.dart';
 import '../guide/guide_overlay.dart';
+import '../services/heif_support.dart';
 import '../services/photo_importer.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
@@ -26,9 +28,24 @@ class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   bool _picking = false;
 
+  /// True when the phone can open HEIC. The footer shows HEIC only then.
+  bool _canDecodeHeif = false;
+
   /// The tour reads this key to light up the action button.
   final GlobalKey _chooseKey = GlobalKey();
   GuideController? _guide;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_checkHeif());
+  }
+
+  Future<void> _checkHeif() async {
+    final supported = await const HeifSupport().canDecode();
+    if (!mounted) return;
+    setState(() => _canDecodeHeif = supported);
+  }
 
   @override
   void didChangeDependencies() {
@@ -392,6 +409,10 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  String get _formats => _canDecodeHeif
+      ? 'JPG · PNG · HEIC · WEBP'
+      : 'JPG · PNG · WEBP';
+
   /// The formats and the privacy line. One row under the action, on the same
   /// gutter, so it reads as the foot of the page.
   Widget _footer() {
@@ -403,7 +424,7 @@ class _HomeScreenState extends State<HomeScreen>
         children: [
           Expanded(
             child: Text(
-              'JPG · PNG · HEIC · WEBP',
+              _formats,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: style,
