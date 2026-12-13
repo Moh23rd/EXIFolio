@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 /// Removes the copies the Android photo picker leaves in the app cache.
 ///
@@ -16,6 +17,29 @@ abstract final class TempStorage {
     r'[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
 
+  /// The app cache folder, read from the Android app.
+  ///
+  /// [Directory.systemTemp] is not the app cache on Android, so the app asks
+  /// the platform once and keeps the answer.
+  static const MethodChannel _storage = MethodChannel('app.exifframe/storage');
+  static String? _androidCache;
+
+  static Future<Directory> _cacheDirectory() async {
+    if (!Platform.isAndroid) return Directory.systemTemp;
+    final known = _androidCache;
+    if (known != null) return Directory(known);
+    try {
+      final path = await _storage.invokeMethod<String>('cacheDir');
+      if (path != null && path.isNotEmpty) {
+        _androidCache = path;
+        return Directory(path);
+      }
+    } on Object {
+      // Fall back to the system temp folder.
+    }
+    return Directory.systemTemp;
+  }
+
   /// Deletes picker folders older than [age].
   ///
   /// The app calls this at cold start with no [age], because no editor is open
@@ -27,7 +51,7 @@ abstract final class TempStorage {
     Set<String> keep = const {},
   }) async {
     if (!Platform.isAndroid) return;
-    await cleanPickerCacheIn(Directory.systemTemp, age: age, keep: keep);
+    await cleanPickerCacheIn(await _cacheDirectory(), age: age, keep: keep);
   }
 
   /// The testable form of [cleanPickerCache]. [keep] holds source files that
@@ -64,7 +88,7 @@ abstract final class TempStorage {
   /// share copy from a past run stays behind.
   static Future<void> cleanShareCache({Duration age = Duration.zero}) async {
     if (!Platform.isAndroid) return;
-    await cleanShareCacheIn(Directory.systemTemp, age: age);
+    await cleanShareCacheIn(await _cacheDirectory(), age: age);
   }
 
   /// The testable form of [cleanShareCache].
@@ -93,7 +117,7 @@ abstract final class TempStorage {
   /// closes. A path outside the app cache is left alone.
   static Future<void> releasePickedFile(String path) async {
     if (!Platform.isAndroid) return;
-    await releasePickedFileIn(Directory.systemTemp, path);
+    await releasePickedFileIn(await _cacheDirectory(), path);
   }
 
   /// The testable form of [releasePickedFile].

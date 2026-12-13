@@ -39,6 +39,14 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, STORAGE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "cacheDir") {
+                    result.success(cacheDir.absolutePath)
+                    return@setMethodCallHandler
+                }
+                result.notImplemented()
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 if (call.method == "displayCornerRadius") {
@@ -210,5 +218,6 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val CHANNEL = "app.exifframe/heif"
         const val UPDATE_CHANNEL = "app.exifframe/updater"
+        const val STORAGE_CHANNEL = "app.exifframe/storage"
     }
 }
