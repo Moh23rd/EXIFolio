@@ -26,6 +26,13 @@ void main() {
     // Orientation 6 fills the frame sideways: the copy must be upright with
     // no orientation tag left to say so.
     picture.exif.imageIfd.orientation = 6;
+    picture.exif.gpsIfd.setGpsLocation(latitude: 51.5, longitude: -0.12);
+    // A colour profile travels in its own JPEG segment and PNG chunk.
+    picture.iccProfile = img.IccProfile(
+      'test',
+      img.IccProfileCompression.none,
+      Uint8List.fromList(List.filled(64, 7)),
+    );
   });
 
   tearDown(() async {
@@ -54,6 +61,7 @@ void main() {
     final text = String.fromCharCodes(clean.bytes);
     expect(text.contains('Exif'), isFalse);
     expect(text.contains('Canon'), isFalse);
+    expect(text.contains('ICC_PROFILE'), isFalse);
   });
 
   test('a PNG copy stays PNG and drops text and EXIF', () async {
@@ -70,9 +78,29 @@ void main() {
     expect(clean.format, ImageFormat.png);
     expect(clean.width, 8);
     expect(clean.height, 4);
-    expect(String.fromCharCodes(clean.bytes).contains('made at home'), isFalse);
+    final text = String.fromCharCodes(clean.bytes);
+    expect(text.contains('made at home'), isFalse);
+    expect(text.contains('iCCP'), isFalse);
     final after = await readExifFromBytes(clean.bytes);
     expect(after.tags, isEmpty);
+  });
+
+  test('a photo over the limit keeps its shape at the limit', () async {
+    final wide = img.Image(width: 7000, height: 8);
+    for (var y = 0; y < wide.height; y++) {
+      for (var x = 0; x < wide.width; x++) {
+        wide.setPixelRgb(x, y, x % 255, y * 20, 90);
+      }
+    }
+    final source = File('${dir.path}/wide.jpg');
+    await source.writeAsBytes(img.encodeJpg(wide, quality: 80));
+
+    final clean = await const MetadataCleaner().cleanFile(source.path);
+
+    expect(clean.width, MetadataCleaner.maxLongEdgePx);
+    // The engine rounds the short edge, so it can land one pixel off.
+    expect(clean.height, inInclusiveRange(6, 7));
+    expect(await readExifFromBytes(clean.bytes).then((e) => e.tags), isEmpty);
   });
 }
 

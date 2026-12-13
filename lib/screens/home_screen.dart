@@ -55,6 +55,9 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final update = await const AppUpdater().check();
       if (!mounted || update == null) return;
+      // The user may have opened Settings while the check ran. The popup
+      // belongs to the home page only.
+      if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
       AppUpdater.prompted = true;
       await showUpdatePrompt(context, update);
     } on Object {
@@ -198,10 +201,10 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// Two columns that fill the width. The type sits on the left and the file
-  /// list on the right; the action and the info line take the foot of the
-  /// right column, so the page needs no scroll on a phone held sideways. The
-  /// type shrinks with the height so it never clips.
+  /// Two columns that fill the width. The type and the second tool sit on the
+  /// left; the file list, the action and the info line take the right column,
+  /// so the page needs no scroll on a phone held sideways. The type shrinks
+  /// with the height so it never clips.
   Widget _landscape(BoxConstraints constraints) {
     final stacked = constraints.maxWidth < 760 || constraints.maxHeight < 300;
     // A short window keeps the two columns but sets the type smaller, so the
@@ -448,7 +451,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// The second tool: a quiet action under the frame button.
+  /// The second tool: a quiet action under the frame button, or under the
+  /// headline when the landscape columns leave no room on the right.
   Widget _removeData() {
     return FadeTransition(
       opacity: _action,

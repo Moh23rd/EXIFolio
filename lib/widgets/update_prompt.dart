@@ -55,9 +55,8 @@ Future<void> showUpdatePrompt(
       builder: (_) => _AllowInstallsDialog(updater: updater),
     );
     if (allowed != true || !context.mounted) return;
-  } else if (!context.mounted) {
-    return;
   }
+  if (!context.mounted) return;
   await _downloadAndInstall(context, update, updater);
 }
 
@@ -77,6 +76,7 @@ class _AllowInstallsDialogState extends State<_AllowInstallsDialog>
     with WidgetsBindingObserver {
   bool _waiting = false;
   bool _tried = false;
+  bool _checking = false;
 
   @override
   void initState() {
@@ -104,17 +104,24 @@ class _AllowInstallsDialogState extends State<_AllowInstallsDialog>
   }
 
   Future<void> _check() async {
-    // The phone writes the setting as the app comes back. Give it a moment,
-    // then read the permission again.
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (!mounted) return;
-    final allowed = await widget.updater.canInstall();
-    if (!mounted) return;
-    if (allowed) {
-      Navigator.of(context).pop(true);
-      return;
+    // One check at a time. Two quick resumes must not pop twice.
+    if (_checking) return;
+    _checking = true;
+    try {
+      // The phone writes the setting as the app comes back. Give it a moment,
+      // then read the permission again.
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+      final allowed = await widget.updater.canInstall();
+      if (!mounted) return;
+      if (allowed) {
+        Navigator.of(context).pop(true);
+        return;
+      }
+      setState(() => _waiting = false);
+    } finally {
+      _checking = false;
     }
-    setState(() => _waiting = false);
   }
 
   @override

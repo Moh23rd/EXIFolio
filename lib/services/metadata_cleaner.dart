@@ -39,12 +39,15 @@ class CleanPhoto {
 /// so the copy stays upright with no orientation tag.
 ///
 /// A PNG stays PNG, so its pixels stay exact. Every other photo becomes a high
-/// quality JPEG.
+/// quality JPEG. A photo larger than [maxLongEdge] keeps its shape and is
+/// scaled to fit.
 class MetadataCleaner {
-  const MetadataCleaner({this.maxLongEdge = 6000});
+  const MetadataCleaner({this.maxLongEdge = maxLongEdgePx});
 
   /// The long edge of the clean copy. A 48 MP photo is scaled to this, which
   /// keeps the memory of a full decode in check on a phone.
+  static const int maxLongEdgePx = 6000;
+
   final int maxLongEdge;
 
   Future<CleanPhoto> cleanFile(String path) async {

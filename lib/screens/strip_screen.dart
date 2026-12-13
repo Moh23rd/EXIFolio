@@ -130,91 +130,102 @@ class _StripScreenState extends State<StripScreen> {
     final corners = context.corners;
     final exif = _exif;
     final path = _path;
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const ScreenBar(title: 'Remove data', eyebrow: 'Photo data'),
-            Expanded(
-              child: PageScroll(
-                maxWidth: 620,
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
-                children: [
-                  Text(
-                    'Save a copy of a photo with no camera, date, place or '
-                    'other hidden data. Every block that is not a pixel is '
-                    'gone. The original file stays in your gallery.',
-                    style: AppText.body.copyWith(color: palette.inkSoft),
-                  ),
-                  const SizedBox(height: 22),
-                  if (exif != null && path != null) ...[
-                    DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: palette.soft,
-                        shape: corners.shape(corners.tile),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _row(palette, 'File', _fileName(path)),
-                            if (exif.cameraName.isNotEmpty)
-                              _row(palette, 'Camera', exif.cameraName),
-                            if (exif.dateTaken != null)
-                              _row(palette, 'Date', _date(exif.dateTaken!)),
-                            if (exif.hasGps)
+    return PopScope(
+      // The picked file must stay while the cleaner reads it.
+      canPop: !_saving,
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              const ScreenBar(title: 'Remove data', eyebrow: 'Photo data'),
+              Expanded(
+                child: PageScroll(
+                  maxWidth: 620,
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
+                  children: [
+                    Text(
+                      'Save a copy of a photo with no camera, date, place or '
+                      'other hidden data. Every block that is not a pixel is '
+                      'gone. The original file stays in your gallery.',
+                      style: AppText.body.copyWith(color: palette.inkSoft),
+                    ),
+                    const SizedBox(height: 22),
+                    if (exif != null && path != null) ...[
+                      DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: palette.soft,
+                          shape: corners.shape(corners.tile),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _row(palette, 'File', _fileName(path)),
+                              if (exif.cameraName.isNotEmpty)
+                                _row(palette, 'Camera', exif.cameraName),
+                              if (exif.dateTaken != null)
+                                _row(palette, 'Date', _date(exif.dateTaken!)),
+                              if (exif.hasGps)
+                                _row(
+                                  palette,
+                                  'Place',
+                                  '${exif.latitude!.toStringAsFixed(4)}, '
+                                      '${exif.longitude!.toStringAsFixed(4)}',
+                                ),
                               _row(
                                 palette,
-                                'Place',
-                                '${exif.latitude!.toStringAsFixed(4)}, '
-                                    '${exif.longitude!.toStringAsFixed(4)}',
+                                'Tags',
+                                exif.tagCount == 0
+                                    ? 'None found'
+                                    : '${exif.tagCount} found',
                               ),
-                            _row(
-                              palette,
-                              'Tags',
-                              exif.tagCount == 0
-                                  ? 'None found'
-                                  : '${exif.tagCount} found',
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    PrimaryButton(
-                      label: 'Save clean copy',
-                      onPressed: _save,
-                      busy: _saving,
-                      busyLabel: 'Cleaning',
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextAction(
-                        label: 'Choose another photo',
-                        onPressed: _choose,
-                      ),
-                    ),
-                  ] else ...[
-                    if (_saved) ...[
+                      const SizedBox(height: 14),
                       Text(
-                        'The clean copy is in your Photos.',
-                        style: AppText.value.copyWith(color: palette.ink),
+                        'PNG stays PNG; other formats become a JPEG. A photo '
+                        'longer than ${MetadataCleaner.maxLongEdgePx} px is '
+                        'scaled to fit.',
+                        style: AppText.note.copyWith(color: palette.inkSoft),
                       ),
                       const SizedBox(height: 14),
+                      PrimaryButton(
+                        label: 'Save clean copy',
+                        onPressed: _save,
+                        busy: _saving,
+                        busyLabel: 'Cleaning',
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextAction(
+                          label: 'Choose another photo',
+                          onPressed: _choose,
+                        ),
+                      ),
+                    ] else ...[
+                      if (_saved) ...[
+                        Text(
+                          'The clean copy is in your Photos.',
+                          style: AppText.value.copyWith(color: palette.ink),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      PrimaryButton(
+                        label: 'Choose a photo',
+                        onPressed: _choose,
+                        busy: _picking,
+                        busyLabel: 'Opening',
+                      ),
                     ],
-                    PrimaryButton(
-                      label: 'Choose a photo',
-                      onPressed: _choose,
-                      busy: _picking,
-                      busyLabel: 'Opening',
-                    ),
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -95,6 +95,8 @@ void main() {
     await _lifecycle(tester, 'AppLifecycleState.inactive');
     await _lifecycle(tester, 'AppLifecycleState.paused');
     await _lifecycle(tester, 'AppLifecycleState.resumed');
+    // A second resume must not run the check twice or pop twice.
+    await _lifecycle(tester, 'AppLifecycleState.resumed');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
@@ -102,5 +104,45 @@ void main() {
     expect(updater.installs, 1);
     expect(find.text('Allow installs'), findsNothing);
     expect(find.textContaining('Follow the Android prompt'), findsOneWidget);
+  });
+
+  testWidgets('the popup waits when the switch is still off', (tester) async {
+    final updater = _FakeUpdater();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => unawaited(
+                showUpdatePrompt(context, _update, updater: updater),
+              ),
+              child: const Text('CHECK'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('CHECK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('UPDATE'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OPEN SETTINGS'));
+    await tester.pump();
+
+    await _lifecycle(tester, 'AppLifecycleState.paused');
+    await _lifecycle(tester, 'AppLifecycleState.resumed');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Allow installs'), findsOneWidget);
+    expect(
+      find.text(
+        'The switch is still off. Turn on "Allow from this '
+        'source", then come back.',
+      ),
+      findsOneWidget,
+    );
+    expect(updater.downloads, 0);
   });
 }

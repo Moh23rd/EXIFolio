@@ -152,8 +152,9 @@ That is why the update feature only works while the repo is public.
 Open **Remove photo data** on the home page. Choose a photo, then tap **Save
 clean copy**. The app writes a new file from the pixels only. Camera, lens,
 date, place, maker notes, thumbnails, XMP, comments and colour profiles cannot
-survive. A JPEG becomes a high quality JPEG; a PNG stays a PNG. The original
-file in the gallery is not changed.
+survive. A JPEG becomes a high quality JPEG; a PNG stays a PNG. A photo longer
+than 6000 px on its long edge is scaled to fit. The original file in the
+gallery is not changed.
 
 ## Run it from source
 
@@ -290,4 +291,4 @@ their licence texts.
 ---
 
 <p align="center"><em>A photo is the story. The frame is the setting.</em><br>
-Version 0.5.0 (5).</p>
+Version 0.6.0 (6).</p>
