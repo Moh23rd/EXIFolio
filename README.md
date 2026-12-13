@@ -95,6 +95,7 @@ The gallery photo is [Landscape in Val d’Orcia](https://commons.wikimedia.org/
 | **Look** | System, Light or Dark. The shell is black and white in both looks: black on white, or white on black. The wordmark rule is the one spot of colour. The choice is saved. |
 | **Save** | JPEG, PNG, WebP, GIF or HEIC, at the photo's own pixels. HEIC uses the phone's HEIF encoder when it has one; otherwise the app saves a JPEG and says so. |
 | **Privacy** | Your photos never leave the phone. |
+| **Remove data** | Saves a clean copy of a photo with no EXIF, XMP, comment, colour profile or any other hidden data. Only pixels stay. The original is not changed. |
 
 ## Get the APK
 
@@ -135,14 +136,24 @@ now** does the same check by hand.
 
 Tap **Update**. The app downloads the release APK and gives it to the Android
 installer. Android asks once to allow installs from EXIFolio (**Settings →
-Apps → EXIFolio → Install unknown apps**). After that, each update needs only
-the **Install** tap. Android does not let a sideloaded app install a file in
-silence: that needs Google Play or a phone managed by an organisation.
+Apps → EXIFolio → Install unknown apps**). The app waits on that screen. When
+you turn the switch on and come back, the download starts by itself, so you do
+not check or tap again. After that, each update needs only the **Install** tap.
+Android does not let a sideloaded app install a file in silence: that needs
+Google Play or a phone managed by an organisation.
 
 A new release needs a version bump in `pubspec.yaml` and `lib/app_info.dart`.
 The workflow then publishes `EXIFolio.apk` as the latest release. The
 repository must stay public: the app reads the release feed without a token.
 That is why the update feature only works while the repo is public.
+
+## Remove photo data
+
+Open **Remove photo data** on the home page. Choose a photo, then tap **Save
+clean copy**. The app writes a new file from the pixels only. Camera, lens,
+date, place, maker notes, thumbnails, XMP, comments and colour profiles cannot
+survive. A JPEG becomes a high quality JPEG; a PNG stays a PNG. The original
+file in the gallery is not changed.
 
 ## Run it from source
 

@@ -17,6 +17,7 @@ import '../widgets/update_prompt.dart';
 import '../widgets/wordmark.dart';
 import 'editor_screen.dart';
 import 'settings_screen.dart';
+import 'strip_screen.dart';
 
 /// The first screen: the wordmark, one line of type, what the app reads from
 /// the file, and the one action at thumb height near the bottom.
@@ -124,6 +125,11 @@ class _HomeScreenState extends State<HomeScreen>
         .push(appRoute((context) => const SettingsScreen()));
   }
 
+  Future<void> _openStrip() async {
+    await Navigator.of(context)
+        .push(appRoute((context) => const StripScreen()));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -181,7 +187,9 @@ class _HomeScreenState extends State<HomeScreen>
               _fade(_reads(dense: dense)),
               SizedBox(height: dense ? 22 : 32),
               _button(),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
+              _removeData(),
+              const SizedBox(height: 10),
               _footer(),
             ],
           ),
@@ -196,6 +204,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// type shrinks with the height so it never clips.
   Widget _landscape(BoxConstraints constraints) {
     final stacked = constraints.maxWidth < 760 || constraints.maxHeight < 300;
+    // A short window keeps the two columns but sets the type smaller, so the
+    // second tool still fits under the headline.
+    final compactType = constraints.maxHeight < 420;
     final gutter = constraints.maxWidth >= 1000 ? 48.0 : 32.0;
     // The type is sized to the column it sits in, so the headline stays on
     // three lines and never pushes the page over its height.
@@ -207,9 +218,9 @@ class _HomeScreenState extends State<HomeScreen>
     final bodySize = (constraints.maxHeight * 0.041).clamp(12.5, 16.5);
     final intro = _intro(
       dense: true,
-      compact: stacked,
-      titleSize: stacked ? null : titleSize,
-      bodySize: stacked ? null : bodySize,
+      compact: stacked || compactType,
+      titleSize: stacked || compactType ? null : titleSize,
+      bodySize: stacked || compactType ? null : bodySize,
       maxWidth: 560,
     );
     final reads = _reads(dense: true, compact: stacked, width: 440);
@@ -227,6 +238,8 @@ class _HomeScreenState extends State<HomeScreen>
             _fade(reads),
             const SizedBox(height: 20),
             _button(),
+            const SizedBox(height: 8),
+            _removeData(),
             const SizedBox(height: 10),
             _footer(),
           ],
@@ -249,7 +262,13 @@ class _HomeScreenState extends State<HomeScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: [intro],
+                    children: [
+                      intro,
+                      // The right column has no room for a third block on a
+                      // short screen, so the second tool sits under the type.
+                      const SizedBox(height: 12),
+                      _removeData(),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 44),
@@ -425,6 +444,17 @@ class _HomeScreenState extends State<HomeScreen>
           busy: _picking,
           busyLabel: 'Opening',
         ),
+      ),
+    );
+  }
+
+  /// The second tool: a quiet action under the frame button.
+  Widget _removeData() {
+    return FadeTransition(
+      opacity: _action,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextAction(label: 'Remove photo data', onPressed: _openStrip),
       ),
     );
   }

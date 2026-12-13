@@ -112,7 +112,7 @@ List<int>? _versionParts(String version) {
 /// accepts it as an update in place. Android always asks the user to allow
 /// installs from EXIFolio the first time; the app cannot skip that prompt. A
 /// silent install needs Google Play or a device owner.
-final class AppUpdater {
+class AppUpdater {
   const AppUpdater();
 
   static const feedUrl =

@@ -8,7 +8,16 @@ import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 
 /// Tells the user about a new build, and starts the update if they agree.
-Future<void> showUpdatePrompt(BuildContext context, AppUpdate update) async {
+///
+/// When the phone still needs permission to install apps, the app opens the
+/// phone setting and then waits there. As soon as the user turns the switch on
+/// and comes back, the download starts by itself: there is no second check and
+/// no second tap on Update.
+Future<void> showUpdatePrompt(
+  BuildContext context,
+  AppUpdate update, {
+  AppUpdater updater = const AppUpdater(),
+}) async {
   final start = await showDialog<bool>(
     context: context,
     builder: (dialog) {
@@ -38,47 +47,119 @@ Future<void> showUpdatePrompt(BuildContext context, AppUpdate update) async {
     },
   );
   if (start != true || !context.mounted) return;
-  final updater = const AppUpdater();
   if (!await updater.canInstall()) {
     if (!context.mounted) return;
-    final allow = await _askToAllowInstalls(context);
-    if (allow == true) await updater.allowInstalls();
+    final allowed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _AllowInstallsDialog(updater: updater),
+    );
+    if (allowed != true || !context.mounted) return;
+  } else if (!context.mounted) {
     return;
   }
-  if (!context.mounted) return;
   await _downloadAndInstall(context, update, updater);
 }
 
-Future<bool?> _askToAllowInstalls(BuildContext context) {
-  return showDialog<bool>(
-    context: context,
-    builder: (dialog) {
-      final palette = dialog.palette;
-      return AlertDialog(
+/// Asks for the Android install permission. It stays open while the user is in
+/// the phone settings, and it closes itself with `true` when the switch is on,
+/// so the update continues without another tap.
+class _AllowInstallsDialog extends StatefulWidget {
+  const _AllowInstallsDialog({required this.updater});
+
+  final AppUpdater updater;
+
+  @override
+  State<_AllowInstallsDialog> createState() => _AllowInstallsDialogState();
+}
+
+class _AllowInstallsDialogState extends State<_AllowInstallsDialog>
+    with WidgetsBindingObserver {
+  bool _waiting = false;
+  bool _tried = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _waiting) _check();
+  }
+
+  Future<void> _openSettings() async {
+    setState(() {
+      _tried = true;
+      _waiting = true;
+    });
+    await widget.updater.allowInstalls();
+  }
+
+  Future<void> _check() async {
+    // The phone writes the setting as the app comes back. Give it a moment,
+    // then read the permission again.
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (!mounted) return;
+    final allowed = await widget.updater.canInstall();
+    if (!mounted) return;
+    if (allowed) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() => _waiting = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final text = _waiting
+        ? 'Waiting for the switch. Turn on "Allow from this source", then '
+              'come back. EXIFolio continues by itself.'
+        : _tried
+        ? 'The switch is still off. Turn on "Allow from this source", then '
+              'come back.'
+        : 'Android needs your permission before EXIFolio can install the '
+              'update. Turn on "Allow from this source" on the next screen.';
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
         backgroundColor: palette.paper,
         title: Text(
           'Allow installs',
           style: AppText.title.copyWith(color: palette.ink, fontSize: 22),
         ),
-        content: Text(
-          'Android needs your permission before EXIFolio can install the '
-          'update. Turn on "Allow from this source", then tap Check now in '
-          'Settings.',
-          style: AppText.note.copyWith(color: palette.inkSoft),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text, style: AppText.note.copyWith(color: palette.inkSoft)),
+            if (_waiting) ...[
+              const SizedBox(height: 16),
+              const LinearProgressIndicator(),
+            ],
+          ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialog).pop(false),
+            onPressed: () => Navigator.of(context).pop(false),
             child: const Text('NOT NOW'),
           ),
           TextButton(
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('OPEN SETTINGS'),
+            onPressed: _openSettings,
+            child: Text(_tried ? 'OPEN SETTINGS AGAIN' : 'OPEN SETTINGS'),
           ),
         ],
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 Future<void> _downloadAndInstall(
