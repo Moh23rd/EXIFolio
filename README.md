@@ -30,8 +30,9 @@ Version 0.5.0 (5).
   words stay readable.
 - **Shape**: Auto, 1:1, 4:5, 3:2 or 9:16. The frame grows around the photo, so
   no part of it is lost. The extra space uses the paper or the blur.
-- **Large preview**: the frame stays above the controls in portrait and beside
-  them in landscape. A tap, or the full-preview button, shows it on a dark page.
+- **Large preview**: in portrait the frame stays above the controls. On a
+  landscape screen 560 px wide or more, it sits beside them. The full-preview
+  button shows it on a dark page.
 - **Caption alignment**: left, centre or right.
 - **Editable words**: edit the headline, the caption, the date, the place and
   the GPS coordinates. Add a signature and a free text box. The **Details**
@@ -43,9 +44,10 @@ Version 0.5.0 (5).
   photo is scaled down. The saved file keeps the source format: JPEG, PNG,
   WebP, GIF or HEIC. HEIC uses the phone's HEIF encoder when it has one;
   otherwise the app saves a JPEG and says so.
-- **Appearance**: System, Light or Dark. The light look is warm paper; the dark
-  look is black and white. The choice is saved. The controls use one rounded
-  corner shape, and the radius follows the glass corner of the phone.
+- **Appearance**: System, Light or Dark. The shell is black and white in both
+  looks: black on white, or white on black. The wordmark rule is the one spot
+  of colour. The choice is saved. The controls use one rounded corner shape,
+  and the radius follows the glass corner of the phone.
 - **Privacy**: your photos never leave the phone.
 
 ## Get the APK from GitHub Actions
@@ -76,7 +78,8 @@ is expected. Play Protect may also ask to scan the file.
 
 The release key is stable, so a newer APK installs over an older one. The old
 debug-signed APK needs one uninstall before the first release-key install.
-Your photos and settings are not in the app data you lose.
+Your saved photos stay in the gallery. The brightness setting and the guide
+flag are app data; an uninstall removes them.
 
 ## Run it from source
 
@@ -210,9 +213,11 @@ PNG output in `preview/` is local and is not committed.
   them.
 - The place name comes from the Android geocoder. It needs a network connection
   on most phones, and it can return nothing.
-- HEIC, PNG, WebP, GIF and JPEG files are read. PNG, WebP, GIF and JPEG keep
-  their format with a pure Dart encoder. HEIC keeps its format only when the
-  phone has a HEIF encoder; otherwise the saved file is a JPEG.
+- PNG, WebP, GIF and JPEG files open on every supported phone. HEIC files use
+  the phone's image decoder; the app has no HEIC decoder of its own, so a phone
+  that cannot decode HEIF cannot open them. PNG, WebP, GIF and JPEG keep their
+  format with a pure Dart encoder. HEIC keeps its format only when the phone
+  has a HEIF encoder; otherwise the saved file is a JPEG.
 - The launcher icon is a black rounded tile with a white print card, a black
   photo window and one short caption dash. The adaptive icon uses the same
   shape.
