@@ -1,6 +1,9 @@
 package app.exifframe
 
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.media.MediaCodecList
+import android.media.MediaFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +19,10 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "displayCornerRadius") {
                     result.success(displayCornerRadius())
+                    return@setMethodCallHandler
+                }
+                if (call.method == "hasHeifDecoder") {
+                    result.success(hasHeifDecoder())
                     return@setMethodCallHandler
                 }
                 if (call.method != "encodeHeic") {
@@ -54,6 +61,35 @@ class MainActivity : FlutterActivity() {
                 ?.radius?.toDouble() ?: 0.0
         } catch (_: Throwable) {
             0.0
+        }
+    }
+
+    /// True when the phone can decode HEIF images. Android 9 added HEIF
+    /// decoding; Android 10 can report it by MIME type. On Android 9 the HEVC
+    /// decoder is the sign of support.
+    private fun hasHeifDecoder(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return platformHeifDecoder()
+        }
+        return try {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+                !info.isEncoder && info.supportedTypes.any {
+                    it.equals(MediaFormat.MIMETYPE_VIDEO_HEVC, ignoreCase = true)
+                }
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
+    private fun platformHeifDecoder(): Boolean {
+        return try {
+            ImageDecoder.isMimeTypeSupported("image/heif") ||
+                ImageDecoder.isMimeTypeSupported("image/heic")
+        } catch (_: Throwable) {
+            false
         }
     }
 
