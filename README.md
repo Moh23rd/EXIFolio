@@ -103,7 +103,10 @@ The gallery photo is [Landscape in Val d’Orcia](https://commons.wikimedia.org/
 
 ## Get the APK
 
-The **Android APK** workflow builds the signed APKs on every push to `main`.
+The newest signed APK is on the [Releases page](https://github.com/Moh23rd/EXIFolio/releases/latest)
+as `EXIFolio.apk`. It installs on any supported phone.
+
+The **Android APK** workflow also builds split APKs on every push to `main`.
 You can also start it by hand with **Run workflow**.
 
 1. Open the **Actions** tab and the newest **Android APK** run on `main`.
@@ -277,11 +280,13 @@ flutter test tool/preset_proofs_test.dart
 
 The template tool reads the gallery photo from
 `/tmp/exifsample/val-dorcia.jpg`. The other design tools use their own sample
-photos. The fonts come from `assets/fonts`. The icon tool
-draws the mark and the launcher mipmaps; `dart run tool/make_icon.dart` writes
-the Android files. These are tools, not part of the app or the workflow. The PNG output in
-`preview/` is local and is not committed. The design gallery in
-`docs/screenshots/frames/` is a copy of these renders.
+photos. The fonts come from `assets/fonts`. The icon tool draws the mark and
+the launcher mipmaps; `dart run tool/make_icon.dart` writes the Android files.
+These are tools, not part of the app or the workflow. The screen and template
+renders in `preview/screens/` and `preview/templates/` are local and are not
+committed. The icon proofs in `preview/icon/` are committed; the README shows
+the master. The design gallery in `docs/screenshots/frames/` is a copy of
+these renders.
 
 ## Fonts
 
@@ -295,4 +300,4 @@ their licence texts.
 ---
 
 <p align="center"><em>A photo is the story. The frame is the setting.</em><br>
-Version 0.6.1 (7).</p>
+Version 1.0.0 (8).</p>
