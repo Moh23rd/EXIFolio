@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../app_info.dart';
@@ -19,7 +18,7 @@ abstract final class DeviceName {
 
   /// Reads the name. A slow or failed read leaves the fallback in place.
   static Future<void> load() async {
-    if (!Platform.isAndroid) return;
+    if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       final name = await _channel
           .invokeMethod<String>('deviceName')

@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:exifframe/frames/frame_caption.dart';
 import 'package:exifframe/frames/frame_composition.dart';
 import 'package:exifframe/frames/templates.dart';
+import 'package:exifframe/services/device_name.dart';
 import 'package:exifframe/services/image_decoding.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,15 @@ void main() {
   testWidgets('render every template', (tester) async {
     await tester.runAsync(_loadFonts);
 
+    // The One Day header reads the phone name. The render host is not a
+    // phone, so answer the channel with a name a phone could show.
+    const deviceChannel = MethodChannel('app.exifframe/device');
+    await tester.runAsync(() async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(deviceChannel, (call) async => 'Pixel 10');
+      await DeviceName.load();
+    });
+
     late ui.Image photo;
     await tester.runAsync(() async {
       final bytes = await File(_photo).readAsBytes();
@@ -114,5 +124,7 @@ void main() {
       image.dispose();
     }
     photo.dispose();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(deviceChannel, null);
   });
 }
