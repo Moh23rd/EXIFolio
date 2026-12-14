@@ -177,18 +177,6 @@ class _ProfileScreenState extends State<ProfileScreen>
       body: Stack(
         children: [
           // A faint print texture under the type, so the page reads as paper.
-          Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(
-                painter: _DotField(
-                  color: palette.ink.withValues(alpha: 0.02),
-                  count: 700,
-                  seed: 11,
-                  maxRadius: 0.8,
-                ),
-              ),
-            ),
-          ),
           SafeArea(
             child: ScrollFade(
               child: CustomScrollView(
@@ -225,6 +213,20 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
           ),
           _topBar(),
+          // The paper texture sits over the bar as well, so the bar and the
+          // page keep one colour and no seam shows while the page scrolls.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _DotField(
+                  color: palette.ink.withValues(alpha: 0.02),
+                  count: 700,
+                  seed: 11,
+                  maxRadius: 0.8,
+                ),
+              ),
+            ),
+          ),
           Positioned.fill(
             child: IgnorePointer(
               child: MakerGrainLayer(intensity: _washEnergy, speed: 2.4),
@@ -590,12 +592,17 @@ class _ProfileScreenState extends State<ProfileScreen>
                           Expanded(
                             child: Opacity(
                               opacity: title.clamp(0.0, 1.0),
-                              child: Center(
-                                child: Text(
-                                  MakerProfile.name.toUpperCase(),
-                                  style: AppText.micro.copyWith(
-                                    color: palette.ink,
-                                    letterSpacing: 2.4,
+                              // The word glides up as the bar takes it in,
+                              // so it arrives instead of blinking on.
+                              child: Transform.translate(
+                                offset: Offset(0, 9 * (1 - title)),
+                                child: Center(
+                                  child: Text(
+                                    MakerProfile.name.toUpperCase(),
+                                    style: AppText.micro.copyWith(
+                                      color: palette.ink,
+                                      letterSpacing: 2.4,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -655,7 +662,7 @@ class _PortraitState extends State<_Portrait> {
   void _warmNext() {
     final photos = MakerProfile.portraits;
     final next = photos[(_index + 1) % photos.length];
-    unawaited(precacheImage(AssetImage(next.asset), context));
+    unawaited(precacheImage(AssetImage(next), context));
   }
 
   @override
@@ -676,7 +683,7 @@ class _PortraitState extends State<_Portrait> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final corners = context.corners;
-    final photo = MakerProfile.portraits[_index];
+    final asset = MakerProfile.portraits[_index];
     return AnimatedBuilder(
       animation: widget.scroll,
       builder: (context, _) {
@@ -719,10 +726,10 @@ class _PortraitState extends State<_Portrait> {
                         ),
                       ),
                       child: Image.asset(
-                        photo.asset,
-                        key: ValueKey(photo.asset),
+                        asset,
+                        key: ValueKey(asset),
                         fit: BoxFit.cover,
-                        alignment: Alignment(0, photo.focusY),
+                        alignment: Alignment.center,
                         filterQuality: FilterQuality.medium,
                         errorBuilder: (context, error, stack) =>
                             const _Monogram(),
