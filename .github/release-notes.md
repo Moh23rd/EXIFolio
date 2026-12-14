@@ -11,9 +11,20 @@ camera, lens, shutter, ISO, date and place from the file, and sets the photo in
 a paper frame with those words in type. The frame looks like a print, not a
 sticker.
 
-| The editor | The details | Remove photo data |
-|:---:|:---:|:---:|
-| <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/editor.webp" width="240" alt="The editor"> | <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/details.webp" width="240" alt="The details screen"> | <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/remove-data.webp" width="240" alt="Remove photo data"> |
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/editor.webp" width="220" alt="The editor"><br>
+  <sub>The editor</sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/details.webp" width="220" alt="The details screen"><br>
+  <sub>The details</sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/remove-data.webp" width="220" alt="Remove photo data"><br>
+  <sub>Remove photo data</sub>
+</p>
 
 ## What it does
 
@@ -40,10 +51,15 @@ the Android place name lookup.
 
 ## Install
 
-1. Download **EXIFolio.apk** below.
+1. Download **EXIFolio.apk** below. It fits every phone.
 2. Open it on the phone. Android asks to allow installs from that app; allow it
    for this one app.
 3. Tap **Install**, then **Open**.
+
+The release also holds three smaller APKs, one for each processor type:
+`EXIFolio-arm64-v8a.apk`, `EXIFolio-armeabi-v7a.apk` and
+`EXIFolio-x86_64.apk`. Most phones need only `EXIFolio.apk`. The app's own
+updater uses it.
 
 Android 7.0 or newer. The app updates itself from this page: **Settings →
 Updates → Check now**.

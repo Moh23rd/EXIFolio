@@ -142,7 +142,9 @@ jobs:
 
       # The app reads the latest release, so main always has one. A version
       # bump in pubspec.yaml makes the tag, and the app then offers it. The
-      # words of a new release come from .github/release-notes.md.
+      # words of a new release come from .github/release-notes.md. The release
+      # holds the universal APK and the three device APKs, so the page is
+      # complete for every phone.
       - name: Publish the update release
         if: github.ref == 'refs/heads/main'
         env:
@@ -150,12 +152,16 @@ jobs:
         run: |
           version=$(sed -n 's/^version: *//p' pubspec.yaml | cut -d'+' -f1)
           tag="v$version"
-          apk=build/app/outputs/flutter-apk/EXIFolio.apk
+          dir=build/app/outputs/flutter-apk
+          assets=("$dir/EXIFolio.apk" \
+            "$dir/EXIFolio-arm64-v8a.apk" \
+            "$dir/EXIFolio-armeabi-v7a.apk" \
+            "$dir/EXIFolio-x86_64.apk")
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$apk" --clobber
+            gh release upload "$tag" "${assets[@]}" --clobber
             gh release edit "$tag" --latest
           else
-            gh release create "$tag" "$apk" \
+            gh release create "$tag" "${assets[@]}" \
               --title "EXIFolio $version" \
               --notes-file .github/release-notes.md \
               --latest
