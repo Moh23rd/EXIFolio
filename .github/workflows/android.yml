@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -124,6 +124,34 @@ jobs:
           flutter build apk --release --split-per-abi \
             --build-number=${{ github.run_number }}
           ls -lh build/app/outputs/flutter-apk/*.apk
+
+      # One universal APK for the in-app update, under a fixed asset name.
+      - name: Build the update APK
+        run: |
+          flutter build apk --release --build-number=${{ github.run_number }}
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            build/app/outputs/flutter-apk/EXIFolio.apk
+          ls -lh build/app/outputs/flutter-apk/EXIFolio.apk
+
+      # The app reads the latest release, so main always has one. A version
+      # bump in pubspec.yaml makes the tag, and the app then offers it.
+      - name: Publish the update release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version: *//p' pubspec.yaml | cut -d'+' -f1)
+          tag="v$version"
+          apk=build/app/outputs/flutter-apk/EXIFolio.apk
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+            gh release edit "$tag" --latest
+          else
+            gh release create "$tag" "$apk" \
+              --title "EXIFolio $version" \
+              --notes "Built from main. The app updates itself from here." \
+              --latest
+          fi
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4

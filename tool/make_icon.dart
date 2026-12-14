@@ -377,8 +377,8 @@ String _rectPath(double x, double y, double w, double h, double r) {
       'A${_num(rr)},${_num(rr)} 0 0 1 ${_num(x + rr)},${_num(y)} Z';
 }
 
-/// The themed icon layer for Android 13: a white card with the window cut out,
-/// and the dash. It uses the same fractions as the raster icon.
+/// The themed icon layer for Android 13: a white card with the window and the
+/// caption dash cut out. It uses the same fractions as the raster icon.
 void _writeMonochrome() {
   const canvas = 108.0;
   final cardWidth = MarkGeometry.adaptiveCardWidth;
@@ -442,8 +442,8 @@ void _writeMonochrome() {
 
   final xml =
       '''<?xml version="1.0" encoding="utf-8"?>
-<!-- The themed icon layer: the white print card with the photo window cut out,
-     and the caption dash. Drawn by tool/make_icon.dart. -->
+<!-- The themed icon layer: the white print card with the photo window and
+     the caption dash cut out. Drawn by tool/make_icon.dart. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -452,10 +452,7 @@ void _writeMonochrome() {
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="$card $window" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="$dash" />
+        android:pathData="$card $window $dash" />
 </vector>
 ''';
   File('android/app/src/main/res/drawable/ic_launcher_monochrome.xml')

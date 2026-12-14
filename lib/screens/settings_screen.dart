@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
 import '../guide/guide_controller.dart';
+import '../services/app_updater.dart';
 import '../settings/settings_controller.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
@@ -10,6 +11,7 @@ import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
+import '../widgets/update_prompt.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -20,6 +22,31 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _aboutOpen = false;
+  bool _checkingUpdate = false;
+
+  Future<void> _checkForUpdate() async {
+    if (_checkingUpdate) return;
+    setState(() => _checkingUpdate = true);
+    try {
+      final update = await const AppUpdater().check();
+      if (!mounted) return;
+      if (update == null) {
+        _message('EXIFolio is up to date.');
+        return;
+      }
+      await showUpdatePrompt(context, update);
+    } on Object {
+      if (mounted) _message('Could not check for updates. Try again later.');
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
+
+  void _message(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +84,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: 26),
+                  Row(
+                    children: [
+                      const Expanded(child: _Caption('Updates')),
+                      TextAction(
+                        label: 'Check now',
+                        busy: _checkingUpdate,
+                        onPressed: _checkForUpdate,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
                   _About(
                     open: _aboutOpen,
                     onToggle: () => setState(() => _aboutOpen = !_aboutOpen),
@@ -80,12 +118,18 @@ class _Caption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: AppText.title.copyWith(
-        color: context.palette.ink,
-        fontSize: 20,
-        letterSpacing: -0.4,
+    // A narrow phone has room for the label and the theme switch only when
+    // the label shrinks a little. It stays on one line instead of wrapping.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        label,
+        style: AppText.title.copyWith(
+          color: context.palette.ink,
+          fontSize: 20,
+          letterSpacing: -0.4,
+        ),
       ),
     );
   }

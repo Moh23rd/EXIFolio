@@ -95,7 +95,10 @@ class _SplashScreenState extends State<SplashScreen>
       builder: (context, _) {
         return Opacity(
           opacity: 1 - _leave.value,
-          child: ColoredBox(
+          // A Material ancestor gives the text its normal style. Without it,
+          // the wordmark would inherit the debug yellow underline for text
+          // that is not on a Material surface.
+          child: Material(
             color: palette.paper,
             child: Center(
               child: Column(

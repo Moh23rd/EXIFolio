@@ -53,6 +53,11 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
     _fill(widget.exif);
   }
 
+  /// A coordinate for the form. A missing or broken value leaves the field
+  /// blank; it never shows NaN.
+  static String _coordinateText(double? value) =>
+      value == null || !value.isFinite ? '' : value.toStringAsFixed(4);
+
   void _fill(PhotoExif exif) {
     _camera.text = exif.cameraName;
     _lens.text = exif.lens ?? '';
@@ -61,8 +66,8 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
     _shutter.text = exif.shutterSpeed ?? '';
     _iso.text = exif.iso ?? '';
     _place.text = exif.placeName ?? '';
-    _latitude.text = exif.latitude?.toStringAsFixed(4) ?? '';
-    _longitude.text = exif.longitude?.toStringAsFixed(4) ?? '';
+    _latitude.text = _coordinateText(exif.latitude);
+    _longitude.text = _coordinateText(exif.longitude);
     _date = exif.dateTaken;
     _gpsError = null;
   }
@@ -127,6 +132,8 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
       longitude = double.tryParse(longitudeText.replaceAll(',', '.'));
       if (latitude == null ||
           longitude == null ||
+          !latitude.isFinite ||
+          !longitude.isFinite ||
           latitude.abs() > 90 ||
           longitude.abs() > 180) {
         setState(() {
@@ -246,6 +253,7 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
                     children: [
                       Expanded(
                         child: _Field(
+                          key: const Key('details-latitude'),
                           label: 'Latitude',
                           controller: _latitude,
                           hint: '35.6812',
@@ -258,6 +266,7 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _Field(
+                          key: const Key('details-longitude'),
                           label: 'Longitude',
                           controller: _longitude,
                           hint: '139.7671',
@@ -298,6 +307,7 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
 
 class _Field extends StatelessWidget {
   const _Field({
+    super.key,
     required this.label,
     required this.controller,
     this.hint,

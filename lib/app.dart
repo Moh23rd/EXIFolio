@@ -15,14 +15,17 @@ class ExifolioApp extends StatefulWidget {
   State<ExifolioApp> createState() => _ExifolioAppState();
 }
 
-class _ExifolioAppState extends State<ExifolioApp> {
+class _ExifolioAppState extends State<ExifolioApp> with WidgetsBindingObserver {
   final SettingsController _settings = SettingsController();
   final GuideController _guide = GuideController();
+  final GlobalKey<ScaffoldMessengerState> _messenger =
+      GlobalKey<ScaffoldMessengerState>();
   double _screenRadius = DeviceCorners.fallback;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _settings.load();
     _guide.load();
     // A phone that reports the glass corner gives the mono theme its radius.
@@ -35,9 +38,18 @@ class _ExifolioAppState extends State<ExifolioApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _settings.dispose();
     _guide.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // A snackbar that was on screen when the phone switched away can come
+    // back without its timer. Clear it, so it does not cover the page.
+    _messenger.currentState?.hideCurrentSnackBar();
   }
 
   @override
@@ -51,6 +63,7 @@ class _ExifolioAppState extends State<ExifolioApp> {
           builder: (context, _) {
             return MaterialApp(
               title: 'EXIFolio',
+              scaffoldMessengerKey: _messenger,
               debugShowCheckedModeBanner: false,
               theme: buildAppTheme(
                 Brightness.light,

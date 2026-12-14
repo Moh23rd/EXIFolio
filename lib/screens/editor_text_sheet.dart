@@ -34,11 +34,8 @@ Future<String?> showEditorTextSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (context) => _TextSheet(
-      field: field,
-      value: value,
-      fromFile: fromFile,
-    ),
+    builder: (context) =>
+        _TextSheet(field: field, value: value, fromFile: fromFile),
   );
 }
 
@@ -75,12 +72,11 @@ class _TextSheetState extends State<_TextSheet> {
     final multiline =
         widget.field == EditorTextField.textBox ||
         widget.field == EditorTextField.details;
-    final fromFile = widget.field != EditorTextField.signature &&
+    final fromFile =
+        widget.field != EditorTextField.signature &&
         widget.field != EditorTextField.textBox;
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -111,9 +107,7 @@ class _TextSheetState extends State<_TextSheet> {
                       if (fromFile)
                         Text(
                           'FROM THE FILE',
-                          style: AppText.micro.copyWith(
-                            color: palette.inkSoft,
-                          ),
+                          style: AppText.micro.copyWith(color: palette.inkSoft),
                         ),
                     ],
                   ),
@@ -166,10 +160,7 @@ class _TextSheetState extends State<_TextSheet> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: palette.ink,
-                          width: 1.4,
-                        ),
+                        borderSide: BorderSide(color: palette.ink, width: 1.4),
                       ),
                     ),
                   ),
@@ -179,8 +170,7 @@ class _TextSheetState extends State<_TextSheet> {
                       Expanded(
                         child: TextAction(
                           label: fromFile ? 'Use the file' : 'Clear',
-                          onPressed: () =>
-                              Navigator.of(context).pop(''),
+                          onPressed: () => Navigator.of(context).pop(''),
                         ),
                       ),
                       const SizedBox(width: 10),

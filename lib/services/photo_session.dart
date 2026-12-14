@@ -85,10 +85,11 @@ class PhotoSessionLoader {
     }
 
     String? place;
-    final latitude = exif.latitude;
-    final longitude = exif.longitude;
-    if (latitude != null && longitude != null) {
-      place = await const PlaceLookup().resolve(latitude, longitude);
+    if (exif.hasGps) {
+      place = await const PlaceLookup().resolve(
+        exif.latitude!,
+        exif.longitude!,
+      );
     }
 
     final enriched = exif.withPlace(place);

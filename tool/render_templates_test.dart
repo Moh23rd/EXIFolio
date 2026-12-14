@@ -13,7 +13,12 @@ import 'package:exifframe/services/image_decoding.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _photo = '/tmp/exifsample/DSCN0010.jpg';
+const _photo = '/tmp/exifsample/val-dorcia.jpg';
+const _quadPhotos = [
+  '/tmp/exifsample/val-dorcia-left.jpg',
+  '/tmp/exifsample/val-dorcia-house.jpg',
+  '/tmp/exifsample/val-dorcia-valley.jpg',
+];
 const _outDir = 'preview/templates';
 
 Future<void> _loadFonts() async {
@@ -47,12 +52,12 @@ Future<void> _loadFonts() async {
 }
 
 const _caption = FrameCaption(
-  headline: 'Kamakura, Japan',
-  details: 'Nikon COOLPIX P6000 · 24mm · f/5.9 · 1/75 · ISO 64',
-  dateLine: '22 October 2008 · 16:28',
-  monthDay: 'October 22',
-  weekday: 'Wednesday',
-  year: '2008',
+  headline: 'Val d’Orcia, Italy',
+  details: 'Canon EOS 7D Mark II · 105mm · f/11 · 2s · ISO 100',
+  dateLine: '14 April 2018 · 06:12',
+  monthDay: 'April 14',
+  weekday: 'Saturday',
+  year: '2018',
 );
 
 void main() {
@@ -65,6 +70,14 @@ void main() {
       photo = await decodeImageBytes(bytes, maxLongEdge: 1400);
     });
 
+    final extraPhotos = <ui.Image>[];
+    await tester.runAsync(() async {
+      for (final path in _quadPhotos) {
+        final bytes = await File(path).readAsBytes();
+        extraPhotos.add(await decodeImageBytes(bytes, maxLongEdge: 900));
+      }
+    });
+
     Directory(_outDir).createSync(recursive: true);
 
     // The image encode needs real async, or the test clock blocks it.
@@ -74,6 +87,7 @@ void main() {
           template: template,
           caption: _caption,
           photo: photo,
+          extraPhotos: extraPhotos,
         );
         try {
           const scale = 0.72;
@@ -96,6 +110,9 @@ void main() {
       }
     });
 
+    for (final image in extraPhotos) {
+      image.dispose();
+    }
     photo.dispose();
   });
 }

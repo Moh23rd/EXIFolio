@@ -61,7 +61,11 @@ class PhotoExif {
   final int tagCount;
 
   bool get hasMetadata => tagCount > 0;
-  bool get hasGps => latitude != null && longitude != null;
+  bool get hasGps {
+    final lat = latitude;
+    final lon = longitude;
+    return lat != null && lon != null && lat.isFinite && lon.isFinite;
+  }
 
   /// `Sony A7 III`, `Apple iPhone 15 Pro`, or an empty string.
   String get cameraName => [make, model]
@@ -106,9 +110,9 @@ class PhotoExif {
 
   /// Coordinates in a short form: `35.6812° N, 139.7671° E`.
   String? get coordinatesLabel {
-    final lat = latitude;
-    final lon = longitude;
-    if (lat == null || lon == null) return null;
+    if (!hasGps) return null;
+    final lat = latitude!;
+    final lon = longitude!;
     final latText = '${lat.abs().toStringAsFixed(4)}° ${lat >= 0 ? 'N' : 'S'}';
     final lonText = '${lon.abs().toStringAsFixed(4)}° ${lon >= 0 ? 'E' : 'W'}';
     return '$latText, $lonText';

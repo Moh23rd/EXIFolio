@@ -1,0 +1,257 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import '../app_info.dart';
+import 'temp_storage.dart';
+
+/// A newer build of the app, as the GitHub release describes it.
+class AppUpdate {
+  const AppUpdate({
+    required this.version,
+    required this.notes,
+    required this.apkUrl,
+    required this.pageUrl,
+  });
+
+  /// The release version with no `v` and no build number, for example `0.6.0`.
+  final String version;
+  final String notes;
+  final String apkUrl;
+  final String pageUrl;
+
+  /// Reads the `latest` release of the public repository. A release without
+  /// an APK is not an update, so it gives null.
+  static AppUpdate? fromLatestRelease(Object? json) {
+    if (json is! Map) return null;
+    final tag = json['tag_name'];
+    if (tag is! String || tag.trim().isEmpty) return null;
+    final apkUrl = _apkUrl(json['assets']);
+    if (apkUrl == null) return null;
+    final notes = json['body'];
+    final page = json['html_url'];
+    return AppUpdate(
+      version: normalizeVersion(tag),
+      notes: notes is String ? notes : '',
+      apkUrl: apkUrl,
+      pageUrl: page is String ? page : '',
+    );
+  }
+
+  /// The download link of the update APK, if the release has one.
+  static String? _apkUrl(Object? assets) {
+    if (assets is! List) return null;
+    String? fallback;
+    for (final asset in assets) {
+      if (asset is! Map) continue;
+      final name = asset['name'];
+      final url = asset['browser_download_url'];
+      if (name is! String || url is! String) continue;
+      if (!name.toLowerCase().endsWith('.apk')) continue;
+      fallback ??= url;
+      final lower = name.toLowerCase();
+      if (lower == 'exifolio.apk' || lower == 'app-release.apk') return url;
+    }
+    return fallback;
+  }
+}
+
+/// A failed update check or download. The text is for the log: the screens
+/// show their own short message.
+class AppUpdateException implements Exception {
+  const AppUpdateException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'AppUpdateException: $message';
+}
+
+/// Cuts a release tag down to its version: `v0.6.0` gives `0.6.0`.
+String normalizeVersion(String tag) {
+  var text = tag.trim();
+  if (text.startsWith('v') || text.startsWith('V')) text = text.substring(1);
+  final plus = text.indexOf('+');
+  if (plus >= 0) text = text.substring(0, plus);
+  return text;
+}
+
+/// True when [candidate] is a later version than [current]. A wrong or missing
+/// number counts as not newer.
+bool isNewerVersion(String candidate, String current) {
+  final left = _versionParts(candidate);
+  final right = _versionParts(current);
+  if (left == null || right == null) return false;
+  final length = left.length > right.length ? left.length : right.length;
+  for (var index = 0; index < length; index++) {
+    final a = index < left.length ? left[index] : 0;
+    final b = index < right.length ? right[index] : 0;
+    if (a != b) return a > b;
+  }
+  return false;
+}
+
+List<int>? _versionParts(String version) {
+  final text = normalizeVersion(version);
+  if (text.isEmpty) return null;
+  final parts = text.split('.');
+  final numbers = <int>[];
+  for (final part in parts) {
+    final number = int.tryParse(part);
+    if (number == null) return null;
+    numbers.add(number);
+  }
+  return numbers;
+}
+
+/// Finds, downloads and starts the install of a new build from the public
+/// GitHub releases.
+///
+/// The release APK uses the same signing key as the installed app, so Android
+/// accepts it as an update in place. Android always asks the user to allow
+/// installs from EXIFolio the first time; the app cannot skip that prompt. A
+/// silent install needs Google Play or a device owner.
+class AppUpdater {
+  const AppUpdater();
+
+  static const feedUrl =
+      'https://api.github.com/repos/Moh23rd/EXIFolio/releases/latest';
+  static const folderName = 'exiffolio_update';
+  static const MethodChannel channel = MethodChannel('app.exifframe/updater');
+
+  /// True after the app showed the update popup once this run, so it does not
+  /// come back on every return to the home screen.
+  static bool prompted = false;
+
+  /// The newer release, or null when this build is current.
+  ///
+  /// Throws [AppUpdateException] when the check cannot run: no network, no
+  /// release yet, or a reply the app cannot read.
+  Future<AppUpdate?> check() async {
+    if (!Platform.isAndroid) return null;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final request = await client.getUrl(Uri.parse(feedUrl));
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'EXIFolio ${AppInfo.version}',
+      );
+      request.headers.set(
+        HttpHeaders.acceptHeader,
+        'application/vnd.github+json',
+      );
+      final response = await request.close().timeout(
+        const Duration(seconds: 15),
+      );
+      if (response.statusCode != HttpStatus.ok) {
+        await response.drain<void>();
+        throw const AppUpdateException('The update server did not answer.');
+      }
+      final body = await response.transform(utf8.decoder).join();
+      final update = AppUpdate.fromLatestRelease(jsonDecode(body));
+      if (update == null) {
+        throw const AppUpdateException('The release has no APK.');
+      }
+      return isNewerVersion(update.version, AppInfo.version) ? update : null;
+    } on AppUpdateException {
+      rethrow;
+    } on Object catch (error) {
+      throw AppUpdateException('The update check failed: $error');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Downloads the update APK to the app cache. It stays there until the next
+  /// start, so a cancelled install leaves nothing behind for long.
+  Future<File> download(
+    AppUpdate update, {
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final folder = await _downloadFolder();
+    await folder.create(recursive: true);
+    final file = File('${folder.path}/EXIFolio-${update.version}.apk');
+    final partial = File('${file.path}.part');
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final request = await client.getUrl(Uri.parse(update.apkUrl));
+      request.headers.set(HttpHeaders.userAgentHeader, 'EXIFolio');
+      final response = await request.close();
+      if (response.statusCode != HttpStatus.ok) {
+        await response.drain<void>();
+        throw const AppUpdateException('The APK download did not start.');
+      }
+      final total = response.contentLength;
+      var received = 0;
+      final sink = partial.openWrite();
+      try {
+        await for (final chunk in response) {
+          sink.add(chunk);
+          received += chunk.length;
+          onProgress?.call(received, total);
+        }
+      } finally {
+        await sink.close();
+      }
+      if (await file.exists()) await file.delete();
+      return await partial.rename(file.path);
+    } on AppUpdateException {
+      rethrow;
+    } on Object catch (error) {
+      throw AppUpdateException('The APK download failed: $error');
+    } finally {
+      client.close(force: true);
+      if (await partial.exists()) {
+        try {
+          await partial.delete();
+        } on Object {
+          // A cache clean is best effort.
+        }
+      }
+    }
+  }
+
+  /// True when Android lets this app open the package installer.
+  Future<bool> canInstall() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await channel.invokeMethod<bool>('canInstall') ?? false;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Opens the phone setting where the user allows installs from EXIFolio.
+  Future<void> allowInstalls() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await channel.invokeMethod<void>('requestInstall');
+    } on Object {
+      // The user can still allow the app in the phone settings.
+    }
+  }
+
+  /// Opens the Android installer for a downloaded APK.
+  Future<void> install(File apk) async {
+    await channel.invokeMethod<bool>('install', {'path': apk.path});
+  }
+
+  /// Removes an update APK left from a past run, including one whose install
+  /// the user cancelled.
+  static Future<void> cleanDownloads() async {
+    try {
+      final folder = await _downloadFolder();
+      if (await folder.exists()) await folder.delete(recursive: true);
+    } on Object {
+      // A cache clean is best effort.
+    }
+  }
+
+  /// The cache folder that holds a downloaded update APK.
+  static Future<Directory> _downloadFolder() async =>
+      Directory('${(await TempStorage.cacheDirectory()).path}/$folderName');
+}

@@ -69,6 +69,20 @@ void main() {
     expect(exif.hasGps, isTrue);
   });
 
+  test('ignores a GPS tag that is not a number', () {
+    final exif = mapper.map({
+      'GPS GPSLatitude': _ascii('NaN, 0, 0'),
+      'GPS GPSLatitudeRef': _ascii('N'),
+      'GPS GPSLongitude': _ascii('NaN, 0, 0'),
+      'GPS GPSLongitudeRef': _ascii('E'),
+    });
+
+    expect(exif.latitude, isNull);
+    expect(exif.longitude, isNull);
+    expect(exif.hasGps, isFalse);
+    expect(exif.coordinatesLabel, isNull);
+  });
+
   test('handles an empty tag map', () {
     final exif = mapper.map({});
 

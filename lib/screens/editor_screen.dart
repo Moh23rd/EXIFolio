@@ -20,6 +20,7 @@ import '../services/frame_exporter.dart';
 import '../services/photo_importer.dart';
 import '../services/photo_session.dart';
 import '../services/temp_storage.dart';
+import '../settings/template_favourites.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
@@ -43,6 +44,7 @@ class EditorScreen extends StatefulWidget {
     required this.photoPath,
     this.loader = const PhotoSessionLoader(),
     this.importer = const PhotoImporter(),
+    this.favouritesLoader,
   });
 
   final String photoPath;
@@ -53,6 +55,11 @@ class EditorScreen extends StatefulWidget {
   /// Opens the photo picker. Replaced in tests with a picker that returns a
   /// fixed path.
   final PhotoImporter importer;
+
+  /// Reads the saved template pins. A null result means the read failed.
+  /// Tests can hold the read open to check a quick pin made before the saved
+  /// pins arrive.
+  final Future<Set<String>?> Function()? favouritesLoader;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -130,12 +137,94 @@ class _EditorScreenState extends State<EditorScreen> {
 
   EditorTab _tab = EditorTab.templates;
 
+  /// Template ids the user pinned. They sit at the top of the grid.
+  Set<String> _favourites = {};
+
+  /// True when the saved pins have arrived. A pin made before then is kept in
+  /// [_favouriteChanges] and merged with the saved set.
+  bool _favouritesLoaded = false;
+
+  /// False after a failed read. The user's pins still show, but no write can
+  /// wipe the saved pins that could not be read.
+  bool _favouritesCanSave = false;
+  final Map<String, bool> _favouriteChanges = {};
+
+  /// Writes run in order, so a load merge cannot land after a newer pin.
+  Future<void> _favouriteWrites = Future<void>.value();
+
   /// The tour lights up these places, one step at a time.
   final GlobalKey _guidePreview = GlobalKey();
   final GlobalKey _guideTabs = GlobalKey();
   final GlobalKey _guidePanel = GlobalKey();
   final GlobalKey _guideActions = GlobalKey();
   GuideController? _guide;
+
+  Future<void> _loadFavourites() async {
+    Set<String>? saved;
+    try {
+      saved = await (widget.favouritesLoader ?? TemplateFavourites.load)();
+    } on Object {
+      saved = null;
+    }
+
+    if (saved == null) {
+      // Keep the quick pins on screen, but never write over a set that could
+      // not be read. A later toggle also stays session-only.
+      if (!mounted) return;
+      setState(() {
+        _favouritesLoaded = true;
+        _favouriteChanges.clear();
+      });
+      return;
+    }
+
+    // A quick pin or unpin made before the read finished wins over the saved
+    // value. The other saved pins stay.
+    final merged = {...saved};
+    final hadChanges = _favouriteChanges.isNotEmpty;
+    for (final entry in _favouriteChanges.entries) {
+      if (entry.value) {
+        merged.add(entry.key);
+      } else {
+        merged.remove(entry.key);
+      }
+    }
+    _favourites = merged;
+    _favouritesCanSave = true;
+    _favouriteChanges.clear();
+
+    if (!mounted) {
+      // The editor closed while the read was open. The merge still keeps the
+      // quick pin and the saved pins.
+      if (hadChanges) _saveFavourites();
+      return;
+    }
+    setState(() => _favouritesLoaded = true);
+    if (hadChanges) _saveFavourites();
+  }
+
+  void _toggleFavourite(FrameTemplate template) {
+    final next = {..._favourites};
+    final pin = !next.remove(template.id);
+    if (pin) next.add(template.id);
+    setState(() => _favourites = next);
+
+    if (!_favouritesLoaded) {
+      // The saved pins are still on their way. Keep this choice for the merge,
+      // so the load cannot overwrite it and a save cannot wipe the saved set.
+      _favouriteChanges[template.id] = pin;
+      return;
+    }
+    _saveFavourites();
+  }
+
+  void _saveFavourites() {
+    if (!_favouritesCanSave) return;
+    final snapshot = {..._favourites};
+    _favouriteWrites = _favouriteWrites.then(
+      (_) => TemplateFavourites.save(snapshot),
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -270,6 +359,7 @@ class _EditorScreenState extends State<EditorScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadFavourites();
   }
 
   Future<void> _load() async {
@@ -277,6 +367,7 @@ class _EditorScreenState extends State<EditorScreen> {
       final session = await widget.loader.load(widget.photoPath);
       if (!mounted) {
         session.dispose();
+        unawaited(TempStorage.releasePickedFile(widget.photoPath));
         return;
       }
       setState(() {
@@ -287,6 +378,9 @@ class _EditorScreenState extends State<EditorScreen> {
         _originalExif[session.path] = session.exif;
       });
     } on Object catch (error) {
+      // The picker copy is not in `_picked` if the load failed. Remove it now,
+      // so a broken photo does not stay in the cache.
+      unawaited(TempStorage.releasePickedFile(widget.photoPath));
       if (mounted) {
         setState(() => _error = 'This photo could not be opened.\n$error');
       }
@@ -514,7 +608,16 @@ class _EditorScreenState extends State<EditorScreen> {
     try {
       final path = await widget.importer.pickFromGallery();
       if (path == null) return;
-      final session = await widget.loader.load(path);
+      _picked.add(path);
+      final PhotoSession session;
+      try {
+        session = await widget.loader.load(path);
+      } on Object catch (error) {
+        _picked.remove(path);
+        unawaited(TempStorage.releasePickedFile(path));
+        _showMessage('That photo could not be added. $error');
+        return;
+      }
       if (!mounted) {
         session.dispose();
         unawaited(TempStorage.releasePickedFile(path));
@@ -538,7 +641,6 @@ class _EditorScreenState extends State<EditorScreen> {
         } else {
           _slots.add(session);
         }
-        _picked.add(path);
         _picked.add(session.path);
         _exif[session.path] = session.exif;
         _originalExif[session.path] = session.exif;
@@ -632,6 +734,9 @@ class _EditorScreenState extends State<EditorScreen> {
             action: SnackBarAction(label: 'OPEN', onPressed: () => Gal.open()),
           ),
         );
+      // The open editor still needs its own source files. Remove every other
+      // picker copy now, so a finished session leaves no cache behind.
+      unawaited(TempStorage.cleanPickerCache(keep: _picked));
     } on GalException catch (error) {
       _showMessage(
         error.type == GalExceptionType.permissionDenied
@@ -658,7 +763,8 @@ class _EditorScreenState extends State<EditorScreen> {
     }
     setState(() => _exporting = true);
     try {
-      final folder = await Directory.systemTemp.createTemp('exifolio_share');
+      final cache = await TempStorage.cacheDirectory();
+      final folder = await cache.createTemp('exifolio_share');
       final files = <XFile>[];
       for (var index = 0; index < jobs.length; index++) {
         final result = await _render(jobs[index]);
@@ -1009,6 +1115,8 @@ class _EditorScreenState extends State<EditorScreen> {
         aspect: _aspect,
         selectedId: _template.id,
         onSelect: _selectTemplate,
+        favouriteIds: _favourites,
+        onFavourite: _toggleFavourite,
       ),
       EditorTab.layout => EditorLayoutPanel(
         placement: _placement,
@@ -1045,11 +1153,16 @@ class _EditorScreenState extends State<EditorScreen> {
       duration: const Duration(milliseconds: 240),
       // A fade-through: the old panel leaves before the new one shows, so two
       // sets of controls never sit on top of each other. The tab bar and the
-      // frame stay still.
+      // frame stay still. The stack is top-aligned, so the new panel never
+      // sits lower than the old one while it fades in.
       switchInCurve: const Interval(0.5, 1, curve: Curves.easeOutCubic),
       switchOutCurve: const Interval(0.5, 1, curve: Curves.easeInCubic),
       transitionBuilder: (child, animation) =>
           FadeTransition(opacity: animation, child: child),
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
       child: KeyedSubtree(key: ValueKey(_tab), child: panel),
     );
   }

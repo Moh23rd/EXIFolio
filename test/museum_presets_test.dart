@@ -93,9 +93,9 @@ void main() {
     final photo = await _photo();
     addTearDown(photo.dispose);
 
-    final labelled = frameTemplates.skip(9).where(
-      (template) => template.captionStyle != CaptionStyle.adaptive,
-    );
+    final labelled = frameTemplates
+        .skip(9)
+        .where((template) => template.captionStyle != CaptionStyle.adaptive);
     for (final template in labelled) {
       // Primary text is about 1.5% of the width, secondary 80–85% of it.
       expect(template.headlineSize, inInclusiveRange(0.015, 0.02));
@@ -124,33 +124,36 @@ void main() {
     expect(proofSheetTemplate.stripRule, const ui.Color(0xFFD6D2C8));
   });
 
-  test('the adaptive preset is full bleed and uses the photo palette', () async {
-    final photo = await _photo();
-    addTearDown(photo.dispose);
-    const palette = FramePalette(
-      paper: ui.Color(0xFFE2D8C8),
-      swatches: [
-        ui.Color(0xFFF3EDE2),
-        ui.Color(0xFFD8CBB8),
-        ui.Color(0xFFB09F88),
-        ui.Color(0xFF7A6A58),
-        ui.Color(0xFF40372E),
-      ],
-    );
-    final composition = FrameComposition(
-      template: adaptiveTemplate,
-      caption: _caption,
-      photo: photo,
-      paper: adaptiveTemplate.defaultPaper,
-      palette: palette,
-    );
-    addTearDown(composition.dispose);
+  test(
+    'the adaptive preset is full bleed and uses the photo palette',
+    () async {
+      final photo = await _photo();
+      addTearDown(photo.dispose);
+      const palette = FramePalette(
+        paper: ui.Color(0xFFE2D8C8),
+        swatches: [
+          ui.Color(0xFFF3EDE2),
+          ui.Color(0xFFD8CBB8),
+          ui.Color(0xFFB09F88),
+          ui.Color(0xFF7A6A58),
+          ui.Color(0xFF40372E),
+        ],
+      );
+      final composition = FrameComposition(
+        template: adaptiveTemplate,
+        caption: _caption,
+        photo: photo,
+        paper: adaptiveTemplate.defaultPaper,
+        palette: palette,
+      );
+      addTearDown(composition.dispose);
 
-    expect(composition.paperColor, palette.paper);
-    expect(composition.paletteCells, hasLength(5));
-    expect(composition.photoRect.left, 0);
-    expect(composition.photoRect.top, 0);
-    expect(composition.photoRect.width, 1000);
-    expect(composition.size.height, closeTo(835, 0.01));
-  });
+      expect(composition.paperColor, palette.paper);
+      expect(composition.paletteCells, hasLength(5));
+      expect(composition.photoRect.left, 0);
+      expect(composition.photoRect.top, 0);
+      expect(composition.photoRect.width, 1000);
+      expect(composition.size.height, closeTo(835, 0.01));
+    },
+  );
 }

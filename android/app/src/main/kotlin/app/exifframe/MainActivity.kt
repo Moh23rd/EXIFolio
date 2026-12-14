@@ -1,20 +1,52 @@
 package app.exifframe
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.media.MediaCodecList
 import android.media.MediaFormat
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canInstall" -> result.success(canInstall())
+                    "requestInstall" -> {
+                        openInstallSettings()
+                        result.success(null)
+                    }
+                    "install" -> {
+                        val path = call.argument<String>("path")
+                        if (path == null) {
+                            result.error("bad_args", "The update file is missing.", null)
+                            return@setMethodCallHandler
+                        }
+                        startInstall(path, result)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, STORAGE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "cacheDir") {
+                    result.success(cacheDir.absolutePath)
+                    return@setMethodCallHandler
+                }
+                result.notImplemented()
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 if (call.method == "displayCornerRadius") {
@@ -130,7 +162,62 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /// True when Android lets this app open the package installer. Android 8
+    /// added the per-app permission; older phones use one global switch.
+    private fun canInstall(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+
+    /// Opens the screen where the user allows installs from this app.
+    private fun openInstallSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName"),
+                ),
+            )
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            } catch (_: Throwable) {
+                // The user can still open the phone settings by hand.
+            }
+        }
+    }
+
+    /// Hands the downloaded APK to the Android installer. The provider gives
+    /// the installer a read grant for this one file only.
+    private fun startInstall(path: String, result: MethodChannel.Result) {
+        try {
+            val file = File(path)
+            if (!file.exists()) {
+                result.error("missing_file", "The update file is missing.", null)
+                return
+            }
+            val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            result.success(true)
+        } catch (error: Throwable) {
+            result.error(
+                "install_failed",
+                error.message ?: "The installer did not open.",
+                null,
+            )
+        }
+    }
+
     private companion object {
         const val CHANNEL = "app.exifframe/heif"
+        const val UPDATE_CHANNEL = "app.exifframe/updater"
+        const val STORAGE_CHANNEL = "app.exifframe/storage"
     }
 }

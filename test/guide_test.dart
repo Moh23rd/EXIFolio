@@ -85,7 +85,7 @@ void main() {
 
     // The preview step: a card, and the frame under it.
     expect(find.text('This is your frame'), findsOneWidget);
-    expect(find.text('STEP 2 OF 8'), findsOneWidget);
+    expect(find.text('STEP 2 OF 9'), findsOneWidget);
     _expectCardClear(tester);
 
     await tester.tap(find.text('NEXT'));
@@ -100,6 +100,11 @@ void main() {
     _expectCardClear(tester);
 
     await tester.tap(find.text('Gallery'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pin a favourite'), findsOneWidget);
+    _expectCardClear(tester);
+
+    await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
     expect(find.text('Place the details'), findsOneWidget);
     _expectCardClear(tester);
@@ -117,14 +122,14 @@ void main() {
     await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
     expect(find.text('Finish the frame'), findsOneWidget);
-    expect(find.text('STEP 8 OF 8'), findsOneWidget);
+    expect(find.text('STEP 9 OF 9'), findsOneWidget);
     _expectCardClear(tester);
 
     // A tap on a bar action ends the tour.
     await tester.tap(find.byKey(const Key('editor-full-preview')));
     await tester.pumpAndSettle();
     expect(guide.isActive, isFalse);
-    expect(find.text('STEP 8 OF 8'), findsNothing);
+    expect(find.text('STEP 9 OF 9'), findsNothing);
   });
 
   testWidgets('skip closes the tour and remembers it', (tester) async {
