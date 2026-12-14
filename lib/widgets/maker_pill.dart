@@ -161,14 +161,19 @@ class _MakerPillState extends State<MakerPill>
                             color: AppPalette.marker,
                             shape: BoxShape.circle,
                           ),
-                          child: const Text(
+                          // The same geometric face as the page around it,
+                          // set heavy so the one warm spot still reads.
+                          child: Text(
                             'M',
-                            style: TextStyle(
-                              fontFamily: 'InstrumentSerif',
-                              fontStyle: FontStyle.italic,
-                              fontSize: 21,
-                              height: 1.15,
-                              color: Color(0xFF000000),
+                            style: AppText.display.copyWith(
+                              fontSize: 19,
+                              height: 1.1,
+                              letterSpacing: -0.8,
+                              fontWeight: FontWeight.w700,
+                              fontVariations: const [
+                                FontVariation('wght', 700),
+                              ],
+                              color: const Color(0xFF000000),
                             ),
                           ),
                         ),
@@ -197,6 +202,9 @@ class _MakerPillState extends State<MakerPill>
                           builder: (context, _) => Container(
                             width: 30,
                             height: 30,
+                            // The arrow is centred by the box, not by its
+                            // own space, so it sits on the circle's middle.
+                            alignment: Alignment.center,
                             decoration: ShapeDecoration(
                               color: palette.paper,
                               shape: CircleBorder(
@@ -204,7 +212,7 @@ class _MakerPillState extends State<MakerPill>
                               ),
                             ),
                             child: Transform.translate(
-                              offset: Offset(0, 2 - 5 * widget.pull.value),
+                              offset: Offset(0, -4 * widget.pull.value),
                               child: Icon(
                                 Icons.keyboard_arrow_up_rounded,
                                 size: 19,

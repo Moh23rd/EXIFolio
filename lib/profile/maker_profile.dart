@@ -26,9 +26,19 @@ abstract final class MakerProfile {
   static const name = 'Moh23rd';
   static const tagline = 'I build pretty much anything fun.';
 
-  /// The portrait on the page. The card falls back to a monogram if the asset
-  /// does not load, so the layout never breaks on a bad build.
-  static const portrait = 'assets/profile/moh23rd.jpg';
+  /// The photos on the card. One fades into the next on its own, so the page
+  /// is never the same twice. The card falls back to a monogram if a file does
+  /// not load, so the layout never breaks on a bad build.
+  static const portraits = [
+    // A low horizon, so the card keeps the tree and the glow.
+    MakerPortrait(asset: 'assets/profile/shot-1.jpg', focusY: 0.55),
+    MakerPortrait(asset: 'assets/profile/shot-2.jpg'),
+    // The cars sit low in frame; a small lift keeps them in the card.
+    MakerPortrait(asset: 'assets/profile/shot-3.jpg', focusY: 0.2),
+    MakerPortrait(asset: 'assets/profile/shot-4.jpg'),
+    MakerPortrait(asset: 'assets/profile/shot-5.jpg'),
+    MakerPortrait(asset: 'assets/profile/shot-6.jpg'),
+  ];
 
   static const email = 'mohrd9685@gmail.com';
   static const github = 'https://github.com/Moh23rd';
@@ -82,6 +92,17 @@ abstract final class MakerProfile {
       url: pexels,
     ),
   ];
+}
+
+/// One photo on the maker card: the file and the part to keep in frame.
+class MakerPortrait {
+  const MakerPortrait({required this.asset, this.focusY = 0});
+
+  final String asset;
+
+  /// Where the card sits on the photo, from -1 (top) to 1 (bottom). A tall
+  /// photo loses a little at the edge, so this keeps the subject in view.
+  final double focusY;
 }
 
 /// A social link or the email address.

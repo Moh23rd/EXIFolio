@@ -616,25 +616,60 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 }
 
-/// The maker's photo in a print card. The monogram card stands in until the
-/// photo is in the assets folder.
-class _Portrait extends StatelessWidget {
+/// The maker's photos in a print card. One photo fades into the next on its
+/// own, so the card changes while the page is open. Each photo fills the card
+/// and keeps its subject in frame; the monogram stands in on a bad file.
+class _Portrait extends StatefulWidget {
   const _Portrait({required this.scroll});
 
   final ScrollController scroll;
 
   @override
+  State<_Portrait> createState() => _PortraitState();
+}
+
+class _PortraitState extends State<_Portrait> {
+  /// How long one photo stays before the next one fades in.
+  static const _hold = Duration(minutes: 1);
+
+  /// The length of the cross fade: long enough to read as a slow dissolve.
+  static const _fade = Duration(milliseconds: 1400);
+
+  Timer? _clock;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(_hold, (_) => _advance());
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
+
+  void _advance() {
+    if (!mounted) return;
+    setState(() {
+      _index = (_index + 1) % MakerProfile.portraits.length;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final corners = context.corners;
+    final photo = MakerProfile.portraits[_index];
     return AnimatedBuilder(
-      animation: scroll,
+      animation: widget.scroll,
       builder: (context, _) {
         // The first position is the page. Reading `.offset` trips an assert
         // while a route settles and a controller briefly holds two positions.
-        final position = scroll.positions.isEmpty
+        final position = widget.scroll.positions.isEmpty
             ? null
-            : scroll.positions.first;
+            : widget.scroll.positions.first;
         final offset = position?.pixels ?? 0.0;
         final shift = (offset * 0.12).clamp(0.0, 54.0);
         return AspectRatio(
@@ -650,13 +685,33 @@ class _Portrait extends StatelessWidget {
                   offset: Offset(0, -shift),
                   child: Transform.scale(
                     scale: 1.14,
-                    child: Image.asset(
-                      MakerProfile.portrait,
-                      fit: BoxFit.cover,
-                      alignment: const Alignment(-0.12, 0),
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (context, error, stack) =>
-                          const _Monogram(),
+                    child: AnimatedSwitcher(
+                      duration: _fade,
+                      switchInCurve: Curves.easeInOutCubic,
+                      switchOutCurve: Curves.easeInOutCubic,
+                      layoutBuilder: (current, previous) => Stack(
+                        fit: StackFit.expand,
+                        children: [...previous, ?current],
+                      ),
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(
+                          scale: Tween<double>(
+                            begin: 1.05,
+                            end: 1,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: Image.asset(
+                        photo.asset,
+                        key: ValueKey(photo.asset),
+                        fit: BoxFit.cover,
+                        alignment: Alignment(0, photo.focusY),
+                        filterQuality: FilterQuality.medium,
+                        errorBuilder: (context, error, stack) =>
+                            const _Monogram(),
+                      ),
                     ),
                   ),
                 ),
