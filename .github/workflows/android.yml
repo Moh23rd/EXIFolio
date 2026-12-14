@@ -134,7 +134,8 @@ jobs:
           ls -lh build/app/outputs/flutter-apk/EXIFolio.apk
 
       # The app reads the latest release, so main always has one. A version
-      # bump in pubspec.yaml makes the tag, and the app then offers it.
+      # bump in pubspec.yaml makes the tag, and the app then offers it. The
+      # words of a new release come from .github/release-notes.md.
       - name: Publish the update release
         if: github.ref == 'refs/heads/main'
         env:
@@ -149,7 +150,7 @@ jobs:
           else
             gh release create "$tag" "$apk" \
               --title "EXIFolio $version" \
-              --notes "Built from main. The app updates itself from here." \
+              --notes-file .github/release-notes.md \
               --latest
           fi
 
