@@ -2,8 +2,8 @@
 /// `version` in `pubspec.yaml`.
 abstract final class AppInfo {
   static const name = 'EXIFolio';
-  static const version = '1.0.1';
-  static const build = 9;
+  static const version = '1.0.2';
+  static const build = 10;
 
   static const summary =
       'EXIFolio reads the camera, lens, settings, date and place from a photo, '

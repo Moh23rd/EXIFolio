@@ -22,13 +22,17 @@ class AppUpdate {
   final String apkUrl;
   final String pageUrl;
 
-  /// Reads the `latest` release of the public repository. A release without
-  /// an APK is not an update, so it gives null.
-  static AppUpdate? fromLatestRelease(Object? json) {
+  /// Reads the `latest` release of the public repository. [abis] are the
+  /// processor types of the phone, best first. A release without an APK that
+  /// fits the phone is not an update, so it gives null.
+  static AppUpdate? fromLatestRelease(
+    Object? json, {
+    List<String> abis = const [],
+  }) {
     if (json is! Map) return null;
     final tag = json['tag_name'];
     if (tag is! String || tag.trim().isEmpty) return null;
-    final apkUrl = _apkUrl(json['assets']);
+    final apkUrl = _apkUrl(json['assets'], abis);
     if (apkUrl == null) return null;
     final notes = json['body'];
     final page = json['html_url'];
@@ -41,9 +45,16 @@ class AppUpdate {
   }
 
   /// The download link of the update APK, if the release has one.
-  static String? _apkUrl(Object? assets) {
+  ///
+  /// A phone that installed one of the small processor APKs holds a higher
+  /// Android build number than the full APK carries. Android then refuses the
+  /// full APK as a downgrade and says "App not installed". So this takes the
+  /// APK that matches the phone's processor first. The full APK is the
+  /// fallback, for a phone or a release without a matching file.
+  static String? _apkUrl(Object? assets, List<String> abis) {
     if (assets is! List) return null;
-    String? fallback;
+    String? universal;
+    final deviceApks = <String, String>{};
     for (final asset in assets) {
       if (asset is! Map) continue;
       final name = asset['name'];
@@ -51,20 +62,26 @@ class AppUpdate {
       if (name is! String || url is! String) continue;
       final lower = name.toLowerCase();
       if (!lower.endsWith('.apk')) continue;
-      if (lower == 'exifolio.apk' || lower == 'app-release.apk') return url;
-      // A device build fits one processor type. Never use one as the fallback:
-      // it would fail on another phone and the updater cannot choose the right
-      // one for the device.
-      if (_isDeviceBuild(lower)) continue;
-      fallback ??= url;
+      if (lower == 'exifolio.apk' || lower == 'app-release.apk') {
+        universal ??= url;
+        continue;
+      }
+      for (final abi in _deviceAbis) {
+        if (lower == 'exifolio-$abi.apk' || lower == 'app-$abi-release.apk') {
+          deviceApks.putIfAbsent(abi, () => url);
+        }
+      }
     }
-    return fallback;
+    for (final abi in abis) {
+      final url = deviceApks[abi];
+      if (url != null) return url;
+    }
+    return universal;
   }
 
-  /// True for `EXIFolio-arm64-v8a.apk` and the older `app-*-release.apk`
-  /// names. Each of those installs on one processor type only.
-  static bool _isDeviceBuild(String name) =>
-      name.startsWith('exifolio-') || name.startsWith('app-');
+  /// The processor types that a release can have an APK for. An asset with
+  /// another type is ignored: it would not fit this phone.
+  static const _deviceAbis = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'];
 }
 
 /// A failed update check or download. The text is for the log: the screens
@@ -119,9 +136,11 @@ List<int>? _versionParts(String version) {
 /// GitHub releases.
 ///
 /// The release APK uses the same signing key as the installed app, so Android
-/// accepts it as an update in place. Android always asks the user to allow
-/// installs from EXIFolio the first time; the app cannot skip that prompt. A
-/// silent install needs Google Play or a device owner.
+/// accepts it as an update in place. The app downloads the APK for the phone's
+/// processor type when the release has one, because that file has a higher
+/// Android build number than the full APK. Android always asks the user to
+/// allow installs from EXIFolio the first time; the app cannot skip that
+/// prompt. A silent install needs Google Play or a device owner.
 class AppUpdater {
   const AppUpdater();
 
@@ -160,7 +179,10 @@ class AppUpdater {
         throw const AppUpdateException('The update server did not answer.');
       }
       final body = await response.transform(utf8.decoder).join();
-      final update = AppUpdate.fromLatestRelease(jsonDecode(body));
+      final update = AppUpdate.fromLatestRelease(
+        jsonDecode(body),
+        abis: await _supportedAbis(),
+      );
       if (update == null) {
         throw const AppUpdateException('The release has no APK.');
       }
@@ -171,6 +193,21 @@ class AppUpdater {
       throw AppUpdateException('The update check failed: $error');
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// The processor types of the phone, best first. An old build with no such
+  /// method gives an empty list, and the update then uses the full APK.
+  Future<List<String>> _supportedAbis() async {
+    if (!Platform.isAndroid) return const [];
+    try {
+      final abis = await channel.invokeMethod<List<Object?>>('supportedAbis');
+      return [
+        for (final abi in abis ?? const <Object?>[])
+          if (abi is String) abi,
+      ];
+    } on Object {
+      return const [];
     }
   }
 

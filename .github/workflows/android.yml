@@ -3,6 +3,8 @@ name: Android APK
 on:
   push:
     branches: [main]
+    # A release is published from a version tag only, for example v1.0.2.
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -119,12 +121,17 @@ jobs:
           storeType=PKCS12
           EOF
 
+      # The +100000 offset keeps every new build above the APKs of 1.0.0 and
+      # 1.0.1 on phones that installed them: Flutter adds up to 4000 for a
+      # processor APK, and the older CI runs had lower numbers. Without the
+      # offset Android refuses the new APK as a downgrade ("App not
+      # installed"). Keep the offset in later builds.
       # One APK per processor type, for testing. Each file takes the app name,
       # never the Flutter default of app-.
       - name: Build release APKs
         run: |
           flutter build apk --release --split-per-abi \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ github.run_number + 100000 }}
           cd build/app/outputs/flutter-apk
           for abi in arm64-v8a armeabi-v7a x86_64; do
             mv "app-$abi-release.apk" "EXIFolio-$abi.apk"
@@ -135,37 +142,40 @@ jobs:
       # every phone, so the release does not need the split builds.
       - name: Build the update APK
         run: |
-          flutter build apk --release --build-number=${{ github.run_number }}
+          flutter build apk --release \
+            --build-number=${{ github.run_number + 100000 }}
           cd build/app/outputs/flutter-apk
           mv app-release.apk EXIFolio.apk
           ls -lh EXIFolio.apk
 
-      # The app reads the latest release, so main always has one. A version
-      # bump in pubspec.yaml makes the tag, and the app then offers it. The
-      # words of a new release come from .github/release-notes.md. The release
-      # holds the universal APK and the three device APKs, so the page is
-      # complete for every phone.
+      # A release comes from a version tag, never from a push or a later
+      # commit on main. The tag must match pubspec.yaml, and its APKs are
+      # final: a release that exists is not uploaded to again, so phones that
+      # installed it keep the files they read. To publish, push the bump as a
+      # tag: git tag v1.0.2 && git push origin v1.0.2. The words of the release
+      # come from .github/release-notes.md. The release holds the universal
+      # APK and the three device APKs, so the page is complete for every
+      # phone.
       - name: Publish the update release
-        if: github.ref == 'refs/heads/main'
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/^version: *//p' pubspec.yaml | cut -d'+' -f1)
-          tag="v$version"
+          tag="${GITHUB_REF_NAME}"
+          if [ "$tag" != "v$version" ]; then
+            echo "::error title=Tag and version differ::The tag $tag does not match version $version in pubspec.yaml."
+            exit 1
+          fi
           dir=build/app/outputs/flutter-apk
           assets=("$dir/EXIFolio.apk" \
             "$dir/EXIFolio-arm64-v8a.apk" \
             "$dir/EXIFolio-armeabi-v7a.apk" \
             "$dir/EXIFolio-x86_64.apk")
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "${assets[@]}" --clobber
-            gh release edit "$tag" --latest
-          else
-            gh release create "$tag" "${assets[@]}" \
-              --title "EXIFolio $version" \
-              --notes-file .github/release-notes.md \
-              --latest
-          fi
+          gh release create "$tag" "${assets[@]}" \
+            --title "EXIFolio $version" \
+            --notes-file .github/release-notes.md \
+            --latest
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4

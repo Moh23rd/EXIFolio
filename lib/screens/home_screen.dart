@@ -32,6 +32,10 @@ class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   bool _picking = false;
 
+  /// A release found while another screen was open. The popup waits here for
+  /// the home page to come back, so a check is never lost.
+  AppUpdate? _pendingUpdate;
+
   /// True when the phone can open HEIC. The footer shows HEIC only then.
   bool _canDecodeHeif = false;
 
@@ -55,14 +59,30 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final update = await const AppUpdater().check();
       if (!mounted || update == null) return;
-      // The user may have opened Settings while the check ran. The popup
-      // belongs to the home page only.
-      if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
-      AppUpdater.prompted = true;
-      await showUpdatePrompt(context, update);
+      await _offerUpdate(update);
     } on Object {
       // No network, or no release yet: say nothing on this screen.
     }
+  }
+
+  /// Shows the update popup on the home page. If the user already moved to
+  /// another screen, the popup waits for the return instead of being lost.
+  Future<void> _offerUpdate(AppUpdate update) async {
+    if (!mounted) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+      _pendingUpdate = update;
+      return;
+    }
+    _pendingUpdate = null;
+    AppUpdater.prompted = true;
+    await showUpdatePrompt(context, update);
+  }
+
+  /// Shows an update that arrived while another screen was open.
+  Future<void> _showPendingUpdate() async {
+    final update = _pendingUpdate;
+    if (update == null || !mounted) return;
+    await _offerUpdate(update);
   }
 
   Future<void> _checkHeif() async {
@@ -110,6 +130,7 @@ class _HomeScreenState extends State<HomeScreen>
       _guide?.tapped('choose-photo');
       await Navigator.of(context)
           .push(appRoute((context) => EditorScreen(photoPath: path)));
+      await _showPendingUpdate();
     } on PhotoImportException catch (error) {
       _showMessage(error.message);
     } finally {
@@ -126,11 +147,13 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _openSettings() async {
     await Navigator.of(context)
         .push(appRoute((context) => const SettingsScreen()));
+    await _showPendingUpdate();
   }
 
   Future<void> _openStrip() async {
     await Navigator.of(context)
         .push(appRoute((context) => const StripScreen()));
+    await _showPendingUpdate();
   }
 
   @override

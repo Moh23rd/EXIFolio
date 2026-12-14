@@ -2,24 +2,39 @@
   <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/banner.png" alt="EXIFolio. Put the story behind the photo.">
 </p>
 
-# EXIFolio 1.0.1 is here
+# EXIFolio 1.0.2 is here
 
-**An update for the updater.**
+**The update installs again.**
 
-A release now holds four APKs: one full build and one for each processor type.
-The 1.0.0 update check could pick a single-processor APK by mistake. That file
-fails on another phone. The 1.0.1 update check always takes **EXIFolio.apk**,
-the full build that fits every phone.
+Android said **App not installed** for some updates. The cause: a small APK for
+one processor type carries a higher Android build number than the full APK, so
+the phone refused the full APK as a downgrade.
+
+1.0.2 downloads the APK that matches your phone. Its build number also sits
+above the 1.0.0 and 1.0.1 APKs, so a phone with either build can take it as a
+normal update. You do not need to uninstall anything.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/editor.webp" width="220" alt="The editor"><br>
   <sub>The editor</sub>
 </p>
 
-## If you have 1.0.0
+## If Android still says App not installed
 
-Open **Settings → Updates → Check now**, or take the prompt when it appears.
-The phone installs 1.0.1 over your copy, so your frames and settings stay.
+Install the right APK by hand one time, then the update in the app works again:
+
+- **EXIFolio-arm64-v8a.apk** on most phones.
+- **EXIFolio.apk** if you are not sure. It fits every phone.
+
+Open the file and tap **Install**. Your frames and settings stay.
+
+The update popup now also waits for you. If you open Settings or a photo while
+the app checks for a release, the popup shows when you come back to the home
+page.
+
+EXIFolio is now free software under the **GNU General Public License v3.0**.
+The licence covers the code only. The preview photo and the fonts keep their
+own licences.
 
 ## New to EXIFolio?
 
@@ -41,7 +56,8 @@ phone.
 The release also holds three smaller APKs, one for each processor type:
 `EXIFolio-arm64-v8a.apk`, `EXIFolio-armeabi-v7a.apk` and
 `EXIFolio-x86_64.apk`. Most phones need only `EXIFolio.apk`. The app's own
-updater uses it.
+updater takes the APK that fits the phone, and the full APK when the release
+has no match.
 
 Android 7.0 or newer. The app updates itself from this page:
 **Settings → Updates → Check now**.
@@ -51,7 +67,8 @@ Android 7.0 or newer. The app updates itself from this page:
 The preview photo is
 [Tokyo skyline at night featuring Tokyo Tower](https://www.pexels.com/photo/tokyo-skyline-at-night-featuring-tokyo-tower-40378106/)
 by [K Zhao](https://www.pexels.com/@k-zhao-44056406/), under the
-[Pexels licence](https://www.pexels.com/license/).
+[Pexels licence](https://www.pexels.com/license/). The fonts keep their own
+licences; each licence text sits next to its font in the source.
 
 ---
 

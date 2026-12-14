@@ -24,6 +24,9 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "canInstall" -> result.success(canInstall())
+                    // The processor types of the phone, best first. The update
+                    // takes the release APK that matches the first one.
+                    "supportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
                     "requestInstall" -> {
                         openInstallSettings()
                         result.success(null)

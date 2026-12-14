@@ -141,11 +141,14 @@ Android 7.0 (API 24) and newer.
 ## Updates
 
 The app checks the newest public GitHub release when it starts. If the release
-is newer, a small popup offers the update. **Settings → Updates → Check now**
-does the same check by hand.
+is newer, a small popup offers the update. If you are on another screen when
+the check ends, the popup waits for the home page. **Settings → Updates →
+Check now** does the same check by hand.
 
-Tap **Update**. The app downloads the release APK and gives it to the Android
-installer. Android asks once to allow installs from EXIFolio (**Settings → Apps
+Tap **Update**. The app downloads the release APK that fits the phone's
+processor type, then gives it to the Android installer. A phone that installed
+one of the small processor APKs carries a higher Android build number than
+the full APK, so Android refuses the full APK as a downgrade. Android asks once to allow installs from EXIFolio (**Settings → Apps
 → EXIFolio → Install unknown apps**). The app waits on that screen. When you
 turn the switch on and come back, the download starts by itself, so you do not
 check or tap again. After that, each update needs only the **Install** tap.
@@ -188,8 +191,12 @@ other open fonts in `assets/fonts`. Each licence text sits next to its font.
 
 ## License
 
-EXIFolio is released under the [MIT License](LICENSE). You can use, change
-and share the code, with the licence text and the copyright notice.
+EXIFolio is free software under the [GNU General Public License v3.0
+(GPLv3)](LICENSE). You can use, change and share the code. A copy you share,
+changed or not, stays under the same licence.
+
+The licence covers the app's source code only. The photos and the fonts keep
+their own licences; see [Credits](#credits).
 
 ## Build it
 
@@ -207,4 +214,4 @@ Flutter 3.50.2 and Dart 3.14.
 ---
 
 <p align="center"><em>A photo is the story. The frame is the setting.</em><br>
-Version 1.0.1 (9).</p>
+Version 1.0.2 (10).</p>

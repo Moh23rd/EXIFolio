@@ -23,7 +23,7 @@ void main() {
     expect(update.notes, contains('frame tools'));
   });
 
-  test('picks the update APK out of a list of assets', () {
+  test('takes the full APK when the phone type is unknown', () {
     final update = AppUpdate.fromLatestRelease(
       _release(
         assets: [
@@ -42,18 +42,57 @@ void main() {
     expect(older!.apkUrl, 'https://example.com/app-release.apk');
   });
 
-  test('the device APKs alone are not an update', () {
-    final update = AppUpdate.fromLatestRelease(
-      _release(
-        assets: [
-          'EXIFolio-arm64-v8a.apk',
-          'EXIFolio-armeabi-v7a.apk',
-          'EXIFolio-x86_64.apk',
-          'notes.txt',
-        ],
-      ),
+  test('takes the APK for the processor type of the phone', () {
+    final assets = [
+      'EXIFolio-arm64-v8a.apk',
+      'EXIFolio-armeabi-v7a.apk',
+      'EXIFolio-x86_64.apk',
+      'EXIFolio.apk',
+    ];
+    String? url(List<String> abis) => AppUpdate.fromLatestRelease(
+      _release(assets: assets),
+      abis: abis,
+    )!.apkUrl;
+
+    expect(
+      url(['arm64-v8a', 'armeabi-v7a']),
+      'https://example.com/EXIFolio-arm64-v8a.apk',
     );
-    expect(update, isNull);
+    expect(
+      url(['armeabi-v7a']),
+      'https://example.com/EXIFolio-armeabi-v7a.apk',
+    );
+    expect(url(['x86_64', 'x86']), 'https://example.com/EXIFolio-x86_64.apk');
+
+    final older = AppUpdate.fromLatestRelease(
+      _release(assets: ['app-arm64-v8a-release.apk', 'app-release.apk']),
+      abis: ['arm64-v8a'],
+    );
+    expect(older!.apkUrl, 'https://example.com/app-arm64-v8a-release.apk');
+  });
+
+  test('uses the full APK when the release has no APK for the phone', () {
+    final update = AppUpdate.fromLatestRelease(
+      _release(assets: ['EXIFolio-x86_64.apk', 'EXIFolio.apk']),
+      abis: ['arm64-v8a', 'armeabi-v7a'],
+    );
+    expect(update!.apkUrl, 'https://example.com/EXIFolio.apk');
+  });
+
+  test('the device APKs alone are not an update', () {
+    final assets = [
+      'EXIFolio-arm64-v8a.apk',
+      'EXIFolio-armeabi-v7a.apk',
+      'EXIFolio-x86_64.apk',
+      'notes.txt',
+    ];
+    expect(AppUpdate.fromLatestRelease(_release(assets: assets)), isNull);
+
+    final forPhone = AppUpdate.fromLatestRelease(
+      _release(assets: assets),
+      abis: ['arm64-v8a'],
+    );
+    expect(forPhone!.apkUrl, 'https://example.com/EXIFolio-arm64-v8a.apk');
   });
 
   test('a release with no APK is not an update', () {
