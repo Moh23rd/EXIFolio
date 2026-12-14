@@ -2,16 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
 import '../guide/guide_controller.dart';
+import '../profile/maker_profile.dart';
 import '../services/app_updater.dart';
 import '../settings/settings_controller.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import '../widgets/maker_grain.dart';
+import '../widgets/maker_pill.dart';
 import '../widgets/page_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
 import '../widgets/update_prompt.dart';
+import 'profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -23,6 +27,26 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _aboutOpen = false;
   bool _checkingUpdate = false;
+
+  /// The pull of the maker door, shared with the grain above the page.
+  final ValueNotifier<double> _pull = ValueNotifier(0);
+  bool _makerOpen = false;
+
+  @override
+  void dispose() {
+    _pull.dispose();
+    super.dispose();
+  }
+
+  /// Opens the page that the door leads to, and rests the pull while it is
+  /// away, so the page is whole when the user comes back.
+  Future<void> _openMaker() async {
+    if (_makerOpen) return;
+    _makerOpen = true;
+    _pull.value = 0;
+    await Navigator.of(context).push(makerRoute());
+    if (mounted) _makerOpen = false;
+  }
 
   Future<void> _checkForUpdate() async {
     if (_checkingUpdate) return;
@@ -52,59 +76,113 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const ScreenBar(title: 'Settings'),
-            Expanded(
-              child: PageScroll(
-                maxWidth: 620,
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
-                children: [
-                  Row(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                const ScreenBar(title: 'Settings'),
+                Expanded(
+                  child: PageScroll(
+                    maxWidth: 620,
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
                     children: [
-                      const Expanded(child: _Caption('Appearance')),
-                      _ThemeSwitch(
-                        mode: settings.themeMode,
-                        onChanged: settings.setThemeMode,
+                      Row(
+                        children: [
+                          const Expanded(child: _Caption('Appearance')),
+                          _ThemeSwitch(
+                            mode: settings.themeMode,
+                            onChanged: settings.setThemeMode,
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 28),
+                      Row(
+                        children: [
+                          const Expanded(child: _Caption('Guide')),
+                          TextAction(
+                            label: 'Run the tour again',
+                            onPressed: () {
+                              GuideScope.maybeOf(context)?.replay();
+                              Navigator.of(context).maybePop();
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 26),
+                      Row(
+                        children: [
+                          const Expanded(child: _Caption('Updates')),
+                          TextAction(
+                            label: 'Check now',
+                            busy: _checkingUpdate,
+                            onPressed: _checkForUpdate,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 26),
+                      _About(
+                        open: _aboutOpen,
+                        onToggle: () =>
+                            setState(() => _aboutOpen = !_aboutOpen),
+                      ),
+                      const SizedBox(height: 64),
+                      _MakerDoor(pull: _pull, onOpen: _openMaker),
                     ],
                   ),
-                  const SizedBox(height: 28),
-                  Row(
-                    children: [
-                      const Expanded(child: _Caption('Guide')),
-                      TextAction(
-                        label: 'Run the tour again',
-                        onPressed: () {
-                          GuideScope.maybeOf(context)?.replay();
-                          Navigator.of(context).maybePop();
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 26),
-                  Row(
-                    children: [
-                      const Expanded(child: _Caption('Updates')),
-                      TextAction(
-                        label: 'Check now',
-                        busy: _checkingUpdate,
-                        onPressed: _checkForUpdate,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 26),
-                  _About(
-                    open: _aboutOpen,
-                    onToggle: () => setState(() => _aboutOpen = !_aboutOpen),
-                  ),
-                ],
+                ),
+              ],
+            ),
+          ),
+          // The grain sits over the whole page while the pill is pulled. It
+          // takes no pointer, so the pull itself stays on the pill.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: MakerGrainLayer(
+                intensity: _pull,
+                ghost: MakerProfile.name,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// The little door at the foot of the page: a quiet label and the pill.
+class _MakerDoor extends StatelessWidget {
+  const _MakerDoor({required this.pull, required this.onOpen});
+
+  final ValueNotifier<double> pull;
+  final Future<void> Function() onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Column(
+      children: [
+        ValueListenableBuilder<double>(
+          valueListenable: pull,
+          builder: (context, value, _) {
+            final ready = value >= 0.88;
+            final moving = value > 0.04;
+            return Text(
+              ready
+                  ? 'LET GO'
+                  : moving
+                  ? 'PULL UP'
+                  : 'A LITTLE SOMETHING',
+              style: AppText.micro.copyWith(
+                color: ready ? palette.ink : palette.inkSoft,
+                letterSpacing: 2.4,
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        MakerPill(pull: pull, onOpen: onOpen),
+      ],
     );
   }
 }
