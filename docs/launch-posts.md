@@ -8,11 +8,11 @@ The posts use the banner in `docs/banner.png` and the screenshots in
 ### Main post
 
 ```
-EXIFolio 1.0 is out.
+I looked for an Android app that reads a photo's camera data and sets it in a paper frame. I could not find one I could rely on.
 
-Choose a photo. It reads the camera, lens, shutter, date and place from the file, then sets the photo in a paper frame. 16 designs. Your paper. Your words.
+So I built EXIFolio, first for my own photos. It is out now.
 
-Free on Android. No account. Photos never leave your phone.
+Free. No account. Photos stay on your phone.
 https://github.com/Moh23rd/EXIFolio/releases/latest
 ```
 
@@ -21,23 +21,29 @@ Attach `docs/banner.png`.
 ### Reply 1
 
 ```
-It is also a clean-copy tool.
+EXIFolio reads the camera, lens, shutter, date and place from the file, then sets the photo in a paper frame. 16 designs, your paper, your words, your shape.
 
-Remove photo data saves a copy with no camera, no GPS, no date, no hidden tags. Only pixels stay. The original is not changed.
+Every change shows in the frame as you make it.
+```
+
+Attach `docs/screenshots/editor.webp`.
+
+### Reply 2
+
+```
+It also removes photo data. Save a clean copy with no camera, GPS, date or hidden tags. Only pixels stay; the original is not changed.
 
 Share the picture, not your address.
 ```
 
 Attach `docs/screenshots/remove-data.webp`.
 
-### Reply 2
+### Reply 3
 
 ```
 No account. No cloud. No ads. No analytics.
 
-Android 7.0 and newer. One APK for every phone.
-
-https://github.com/Moh23rd/EXIFolio
+Android 7.0 and newer. One APK fits every phone, and the app updates itself.
 ```
 
 ## Discord
@@ -45,13 +51,17 @@ https://github.com/Moh23rd/EXIFolio
 ### Announcement
 
 ```
-📸 **EXIFolio 1.0 is out — put the story behind the photo.**
+📸 **EXIFolio 1.0 is out**
 
-Your photo already holds the story: the camera, the lens, the shutter, the
+I went looking for an Android app that reads the camera data in a photo and
+sets the picture in a paper frame. I did not find one I could count on, so I
+built it for my own photos. It was handy enough that I decided to share it.
+
+**What it does**
+Every photo already holds the story: the camera, the lens, the shutter, the
 date, the place. EXIFolio reads it and sets the photo in a paper frame with
-those words in type.
+those words in type. It looks like a print, not a filter.
 
-**What you get**
 • 16 designs, from a warm paper card to a museum wall
 • Your paper: colours, sliders, a blur of the photo, or a palette read from it
 • Your words: headline, caption, date, place, GPS, signature
@@ -81,6 +91,9 @@ Attach `docs/banner.png`, then `docs/screenshots/editor.webp` and
 
 ```
 📸 **EXIFolio 1.0** — put the story behind the photo.
+
+I could not find an Android app that did this the way I wanted, so I built one
+for my own photos. It is public now.
 
 Pick a photo. The app reads the camera, lens, shutter, date and place, and sets
 it in a paper frame. 16 designs, your paper, your words.
