@@ -67,5 +67,4 @@ the file, the build uses the debug key, so a local test build still works.
 - The CI uses the GitHub run number as the Android version code, so each
   release gets a higher code than the one before it. The `+N` in
   `pubspec.yaml` is the local build number; the two can differ.
-- The first APK with the release key needs one uninstall of an old
-  debug-signed APK. After that, new APKs install over the old app.
+

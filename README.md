@@ -35,9 +35,16 @@ analytics. Your photos never leave the device.
 
 ## See it
 
-| Home | The editor | The details | Remove photo data |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/home.webp" width="220" alt="The home screen in dark mode"> | <img src="docs/screenshots/editor.webp" width="220" alt="The editor with the Instax design in dark mode"> | <img src="docs/screenshots/details.webp" width="220" alt="The details screen, where the words in the frame are edited by hand"> | <img src="docs/screenshots/remove-data.webp" width="220" alt="Remove photo data, with a file that holds 31 tags"> |
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.webp" width="220" alt="The home screen in dark mode"><br><strong>Home</strong></td>
+    <td align="center"><img src="docs/screenshots/editor.webp" width="220" alt="The editor with the Instax design in dark mode"><br><strong>The editor</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/details.webp" width="220" alt="The details screen, where the words in the frame are edited by hand"><br><strong>The details</strong></td>
+    <td align="center"><img src="docs/screenshots/remove-data.webp" width="220" alt="Remove photo data, with a file that holds 31 tags"><br><strong>Remove photo data</strong></td>
+  </tr>
+</table>
 
 ## The sixteen designs
 
@@ -48,24 +55,32 @@ the shape and the words.
   <tr>
     <td align="center"><img src="docs/screenshots/frames/paper.webp" width="170" alt="Paper design"><br><strong>Paper</strong><br><sub>Warm card, short rule.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/gallery.webp" width="170" alt="Gallery design"><br><strong>Gallery</strong><br><sub>White mount, cut mat.</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/screenshots/frames/polaroid.webp" width="170" alt="Polaroid design"><br><strong>Polaroid</strong><br><sub>Instant print, deep lip.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/instax.webp" width="170" alt="Instax design"><br><strong>Instax</strong><br><sub>Small square, round edge.</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/frames/editorial.webp" width="170" alt="Editorial design"><br><strong>Editorial</strong><br><sub>Full-bleed photo, wide serif.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/phone.webp" width="170" alt="Phone design"><br><strong>Phone</strong><br><sub>Near full frame, dark band.</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/screenshots/frames/haze.webp" width="170" alt="Haze design"><br><strong>Haze</strong><br><sub>Blurred border, hairline edge.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/journal.webp" width="170" alt="One Day design"><br><strong>One Day</strong><br><sub>Wide blur, header and footer.</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/frames/four.webp" width="170" alt="Four design"><br><strong>Four</strong><br><sub>Four photos, blurred page.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/optical-mat.webp" width="170" alt="Optical Mat design"><br><strong>Optical Mat</strong><br><sub>Warm mat, floated hairline.</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/screenshots/frames/wall-placard.webp" width="170" alt="Wall Placard design"><br><strong>Wall Placard</strong><br><sub>Alabaster page, three lines.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/monograph.webp" width="170" alt="Monograph design"><br><strong>Monograph</strong><br><sub>Serif and mono row.</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/frames/obsidian-loupe.webp" width="170" alt="Obsidian Loupe design"><br><strong>Obsidian Loupe</strong><br><sub>Charcoal page, white keyline.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/proof-sheet.webp" width="170" alt="Proof Sheet design"><br><strong>Proof Sheet</strong><br><sub>Archival paper, tabular strip.</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/screenshots/frames/ambient-glass.webp" width="170" alt="Ambient Glass design"><br><strong>Ambient Glass</strong><br><sub>Heavy blur, white keyline.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/adaptive.webp" width="170" alt="Adaptive design"><br><strong>Adaptive</strong><br><sub>Full-bleed, palette strip.</sub></td>
   </tr>
@@ -117,14 +132,9 @@ the phone, or copy it to the phone.
    or Drive). Allow it for this one app.
 2. Tap **Install**, then **Open**.
 
-The APK is signed with the Frames release key. Android may warn that the app
-comes from an unknown developer when you install it from a file. That warning
-is expected. Play Protect may also ask to scan the file.
-
-The release key is stable, so a newer APK installs over an older one. The old
-debug-signed APK needs one uninstall before the first release-key install.
-Your saved photos stay in the gallery. The brightness setting and the guide
-flag are app data; an uninstall removes them.
+Android may warn that the app comes from an unknown developer when you install
+it from a file. That warning is expected. Play Protect may also ask to scan the
+file.
 
 Android 7.0 (API 24) and newer.
 
