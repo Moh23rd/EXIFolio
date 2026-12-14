@@ -95,14 +95,16 @@ class _MakerGrainLayerState extends State<MakerGrainLayer>
         if (value <= 0.001) return const SizedBox.shrink();
         final p = Curves.easeOutCubic.transform(value);
         // A sheet of paper over the page: the blur keeps the words under it
-        // soft, and the veil hides them while the wash lifts it away.
-        final veil = math.pow(p, 1.5).toDouble() * 0.88;
+        // soft, and the veil hides them while the wash lifts it away. A small
+        // blur radius costs far less to draw than a wide one, and at this
+        // veil the eye cannot tell the difference, so a slow phone keeps up.
+        final veil = math.pow(p, 1.5).toDouble() * 0.9;
         return Stack(
           fit: StackFit.expand,
           children: [
             Positioned.fill(
               child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                 child: ColoredBox(color: palette.paper.withValues(alpha: veil)),
               ),
             ),

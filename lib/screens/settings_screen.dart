@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
@@ -41,16 +39,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// Opens the page that the door leads to. The grain stays up while the page
-  /// rises over it, so the settings page is never seen bare. The pull rests
-  /// once the page has covered the screen, and again after the page is gone.
+  /// rises over it, so the settings page is never seen bare. The rise of the
+  /// page itself lets the grain go, so the two moves stay in step on any speed.
   Future<void> _openMaker() async {
     if (_makerOpen) return;
     _makerOpen = true;
-    final route = Navigator.of(context).push(makerRoute());
-    Timer(const Duration(milliseconds: 620), () {
-      if (mounted) _pull.value = 0;
-    });
-    await route;
+    final route = makerRoute();
+    final rise = route.animation;
+    final from = _pull.value;
+    void follow() {
+      _pull.value = from * (1 - Curves.easeInOutCubic.transform(rise!.value));
+    }
+
+    rise?.addListener(follow);
+    await Navigator.of(context).push(route);
+    rise?.removeListener(follow);
     if (!mounted) return;
     _makerOpen = false;
     _pull.value = 0;

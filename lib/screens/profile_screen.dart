@@ -17,7 +17,7 @@ import '../widgets/scroll_fade.dart';
 /// Opens the maker page like a sheet: it rises a little and fades in, so the
 /// page feels opened and not cut to. The route is clear while it moves, so the
 /// settings page stays under it for the length of the rise.
-Route<void> makerRoute() {
+PageRouteBuilder<void> makerRoute() {
   return PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: const Duration(milliseconds: 680),
