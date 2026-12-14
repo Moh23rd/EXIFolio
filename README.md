@@ -72,7 +72,7 @@ the shape and the words.
 </table>
 
 The previews use a photograph of the Tokyo skyline at night. See the
-[photo credit](#photo-credit).
+[credits](#credits).
 
 ## From photo to frame
 
