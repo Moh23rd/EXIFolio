@@ -25,6 +25,10 @@ and place set in type. Edit the words, choose a paper colour, a blur or the
 photo's own palette, pick a shape, then save the frame in the photo's own
 format.
 
+It is also a clean-copy tool. **Remove photo data** saves a copy of any photo
+with no camera, date, place or other hidden data. Only pixels stay, so the copy
+is safe to share.
+
 Everything runs on the phone. There is no account, no server, no ad and no
 analytics. Your photos never leave the device.
 
@@ -95,7 +99,7 @@ The gallery photo is [Landscape in Val d’Orcia](https://commons.wikimedia.org/
 | **Look** | System, Light or Dark. The shell is black and white in both looks: black on white, or white on black. The wordmark rule is the one spot of colour. The choice is saved. |
 | **Save** | JPEG, PNG, WebP, GIF or HEIC, at the photo's own pixels. HEIC uses the phone's HEIF encoder when it has one; otherwise the app saves a JPEG and says so. |
 | **Privacy** | Your photos never leave the phone. |
-| **Remove data** | Saves a clean copy of a photo with no EXIF, XMP, comment, colour profile or any other hidden data. Only pixels stay. The original is not changed. |
+| **Remove photo data** | Save a clean copy of any photo with no EXIF, XMP, comment, colour profile or any other hidden data. Only pixels stay. The original is not changed. |
 
 ## Get the APK
 
