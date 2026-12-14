@@ -1,9 +1,9 @@
-/// Facts about the app for the About section. Keep [appVersion] in step with
+/// Facts about the app for the About section. Keep [version] in step with
 /// `version` in `pubspec.yaml`.
 abstract final class AppInfo {
   static const name = 'EXIFolio';
-  static const version = '0.6.0';
-  static const build = 6;
+  static const version = '0.6.1';
+  static const build = 7;
 
   static const summary =
       'EXIFolio reads the camera, lens, settings, date and place from a photo, '

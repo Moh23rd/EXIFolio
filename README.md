@@ -295,4 +295,4 @@ their licence texts.
 ---
 
 <p align="center"><em>A photo is the story. The frame is the setting.</em><br>
-Version 0.6.0 (6).</p>
+Version 0.6.1 (7).</p>
