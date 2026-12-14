@@ -101,7 +101,11 @@ jobs:
       - name: Test
         run: flutter test
 
+      # Release files come from a version tag only. A push to main still
+      # runs the icon, analyze and test steps, but it builds no APK and
+      # cannot touch a published release.
       - name: Restore release signing key
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -129,6 +133,7 @@ jobs:
       # One APK per processor type, for testing. Each file takes the app name,
       # never the Flutter default of app-.
       - name: Build release APKs
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           build=$((GITHUB_RUN_NUMBER + 100000))
           flutter build apk --release --split-per-abi \
@@ -143,6 +148,7 @@ jobs:
       # One universal APK for the release and the in-app update. It installs on
       # every phone, so the release does not need the split builds.
       - name: Build the update APK
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           build=$((GITHUB_RUN_NUMBER + 100000))
           flutter build apk --release --build-number=$build \
@@ -186,6 +192,7 @@ jobs:
             --latest
 
       - name: Upload APKs
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v7
         with:
           name: EXIFolio-apk

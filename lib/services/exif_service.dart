@@ -232,8 +232,11 @@ class ExifMapper {
     final numbers = _numbers(tag);
     if (numbers == null || numbers.isEmpty) return null;
     final degrees = numbers[0];
-    final minutes = numbers.length > 1 ? numbers[1] : 0;
-    final seconds = numbers.length > 2 ? numbers[2] : 0;
+    if (!degrees.isFinite) return null;
+    // Some cameras write 0/0 in a minute or second they do not know. Treat
+    // that part as zero, so the rest of the coordinate is still read.
+    final minutes = numbers.length > 1 && numbers[1].isFinite ? numbers[1] : 0;
+    final seconds = numbers.length > 2 && numbers[2].isFinite ? numbers[2] : 0;
     final value = degrees + minutes / 60 + seconds / 3600;
     if (!value.isFinite || value == 0) return null;
     final ref = (refTag?.printable ?? '').trim().toUpperCase();

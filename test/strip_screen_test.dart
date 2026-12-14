@@ -112,4 +112,40 @@ void main() {
     // Let the snackbar timer expire before the test ends.
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('a photo with GPS shows its place and coordinates', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        home: StripScreen(
+          importer: _FakeImporter(photo.path),
+          cleaner: const _FakeCleaner(),
+          releaseFile: (_) async {},
+          readExif: (_) async => PhotoExif(
+            make: 'Google',
+            model: 'Pixel 10',
+            dateTaken: DateTime(2026, 12, 13, 17, 56),
+            latitude: 35.681236,
+            longitude: 139.767125,
+            tagCount: 31,
+          ),
+          resolvePlace: (latitude, longitude) async => 'Tokyo, Japan',
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('CHOOSE A PHOTO'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PLACE'), findsOneWidget);
+    expect(find.text('Tokyo, Japan'), findsOneWidget);
+    expect(find.text('GPS'), findsOneWidget);
+    expect(find.textContaining('35.6812'), findsOneWidget);
+  });
 }

@@ -7,6 +7,7 @@ import '../models/photo_exif.dart';
 import '../services/exif_service.dart';
 import '../services/metadata_cleaner.dart';
 import '../services/photo_importer.dart';
+import '../services/place_lookup.dart';
 import '../services/temp_storage.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
@@ -26,6 +27,7 @@ class StripScreen extends StatefulWidget {
     this.cleaner = const MetadataCleaner(),
     this.releaseFile,
     this.readExif,
+    this.resolvePlace,
   });
 
   final PhotoImporter importer;
@@ -33,6 +35,11 @@ class StripScreen extends StatefulWidget {
 
   /// Reads the tags of the picked file. A test can answer without a file.
   final Future<PhotoExif> Function(String path)? readExif;
+
+  /// Turns the GPS coordinates into a place name. A test can answer without
+  /// the phone geocoder.
+  final Future<String?> Function(double latitude, double longitude)?
+  resolvePlace;
 
   /// Deletes the picked cache copy. The app uses
   /// [TempStorage.releasePickedFile]; a test passes its own cache folder.
@@ -68,6 +75,13 @@ class _StripScreenState extends State<StripScreen> {
       final exif = await (widget.readExif ?? const ExifService().readFile)(
         path,
       );
+      final place = exif.hasGps
+          ? await (widget.resolvePlace ?? const PlaceLookup().resolve)(
+              exif.latitude!,
+              exif.longitude!,
+            )
+          : null;
+      final enriched = exif.withPlace(place);
       if (!mounted) {
         unawaited(_release(path));
         return;
@@ -75,7 +89,7 @@ class _StripScreenState extends State<StripScreen> {
       final old = _path;
       setState(() {
         _path = path;
-        _exif = exif;
+        _exif = enriched;
         _saved = false;
       });
       if (old != null && old != path) {
@@ -180,13 +194,10 @@ class _StripScreenState extends State<StripScreen> {
                                 _row(palette, 'Camera', exif.cameraName),
                               if (exif.dateTaken != null)
                                 _row(palette, 'Date', _date(exif.dateTaken!)),
+                              if (exif.placeName?.trim().isNotEmpty ?? false)
+                                _row(palette, 'Place', exif.placeName!),
                               if (exif.hasGps)
-                                _row(
-                                  palette,
-                                  'Place',
-                                  '${exif.latitude!.toStringAsFixed(4)}, '
-                                      '${exif.longitude!.toStringAsFixed(4)}',
-                                ),
+                                _row(palette, 'GPS', exif.coordinatesLabel!),
                               _row(
                                 palette,
                                 'Tags',

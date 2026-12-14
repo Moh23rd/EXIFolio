@@ -69,6 +69,23 @@ void main() {
     expect(exif.hasGps, isTrue);
   });
 
+  test('reads GPS when a minute or second divides by zero', () {
+    final exif = mapper.map({
+      'GPS GPSLatitude': _rationals([Ratio(35, 1), Ratio(41, 1), Ratio(0, 0)]),
+      'GPS GPSLatitudeRef': _ascii('N'),
+      'GPS GPSLongitude': _rationals([
+        Ratio(139, 1),
+        Ratio(46, 1),
+        Ratio(2, 1),
+      ]),
+      'GPS GPSLongitudeRef': _ascii('E'),
+    });
+
+    expect(exif.hasGps, isTrue);
+    expect(exif.latitude, closeTo(35 + 41 / 60, 0.0001));
+    expect(exif.longitude, closeTo(139.7672, 0.0001));
+  });
+
   test('ignores a GPS tag that is not a number', () {
     final exif = mapper.map({
       'GPS GPSLatitude': _ascii('NaN, 0, 0'),
