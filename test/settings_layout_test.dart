@@ -28,8 +28,9 @@ void main() {
 
     final label = find.text('Appearance');
     expect(label, findsOneWidget);
-    // One line of the 20 px title style is about 27 px tall. Two lines are
-    // more than twice that, so the height shows the label did not wrap.
+    // One line of the 20 px title style is under 30 px tall. Two lines are
+    // more than 40 px, so the height shows the label did not wrap. Before the
+    // fix the row gave the label a narrow width and it wrapped.
     expect(tester.getSize(label).height, lessThan(30));
     expect(tester.takeException(), isNull);
   });

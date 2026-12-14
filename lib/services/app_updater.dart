@@ -171,9 +171,7 @@ class AppUpdater {
     AppUpdate update, {
     void Function(int received, int total)? onProgress,
   }) async {
-    final folder = Directory(
-      '${(await TempStorage.cacheDirectory()).path}/$folderName',
-    );
+    final folder = await _downloadFolder();
     await folder.create(recursive: true);
     final file = File('${folder.path}/EXIFolio-${update.version}.apk');
     final partial = File('${file.path}.part');
@@ -246,12 +244,14 @@ class AppUpdater {
   /// the user cancelled.
   static Future<void> cleanDownloads() async {
     try {
-      final folder = Directory(
-        '${(await TempStorage.cacheDirectory()).path}/$folderName',
-      );
+      final folder = await _downloadFolder();
       if (await folder.exists()) await folder.delete(recursive: true);
     } on Object {
       // A cache clean is best effort.
     }
   }
+
+  /// The cache folder that holds a downloaded update APK.
+  static Future<Directory> _downloadFolder() async =>
+      Directory('${(await TempStorage.cacheDirectory()).path}/$folderName');
 }

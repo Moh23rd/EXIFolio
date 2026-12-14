@@ -15,8 +15,7 @@ class ExifolioApp extends StatefulWidget {
   State<ExifolioApp> createState() => _ExifolioAppState();
 }
 
-class _ExifolioAppState extends State<ExifolioApp>
-    with WidgetsBindingObserver {
+class _ExifolioAppState extends State<ExifolioApp> with WidgetsBindingObserver {
   final SettingsController _settings = SettingsController();
   final GuideController _guide = GuideController();
   final GlobalKey<ScaffoldMessengerState> _messenger =

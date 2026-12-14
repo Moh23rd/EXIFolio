@@ -763,9 +763,8 @@ class _EditorScreenState extends State<EditorScreen> {
     }
     setState(() => _exporting = true);
     try {
-      final folder = await (await TempStorage.cacheDirectory()).createTemp(
-        'exifolio_share',
-      );
+      final cache = await TempStorage.cacheDirectory();
+      final folder = await cache.createTemp('exifolio_share');
       final files = <XFile>[];
       for (var index = 0; index < jobs.length; index++) {
         final result = await _render(jobs[index]);
