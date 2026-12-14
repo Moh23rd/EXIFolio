@@ -24,7 +24,6 @@ class MakerProject {
 /// the links live in one place and not in the middle of the layout.
 abstract final class MakerProfile {
   static const name = 'Moh23rd';
-  static const place = 'Canada';
   static const tagline = 'I build pretty much anything fun.';
 
   /// The portrait on the page. The card falls back to a monogram if the asset
@@ -34,19 +33,19 @@ abstract final class MakerProfile {
   static const email = 'mohrd9685@gmail.com';
   static const github = 'https://github.com/Moh23rd';
   static const x = 'https://x.com/Moh23rd';
+  static const pexels = 'https://www.pexels.com/@MOH23rd-2154063191';
   static const allProjects = 'https://github.com/Moh23rd?tab=repositories';
 
   static const about = [
-    'I build pretty much anything fun. I live in Canada.',
+    'I build pretty much anything fun.',
     'Right now I am building EXIFolio, the app you are in: a paper frame for '
         'the story behind a photo.',
-    'Away from the keyboard I play soccer and read.',
+    'Away from the keyboard I take photos, play soccer and read.',
   ];
 
   static const facts = [
     ('NOW', 'EXIFolio, a paper frame for photos'),
-    ('OFF THE CLOCK', 'Soccer and reading'),
-    ('BASED IN', place),
+    ('OFF THE CLOCK', 'Photography, soccer and reading'),
   ];
 
   static const projects = [
@@ -76,7 +75,12 @@ abstract final class MakerProfile {
   static const links = [
     MakerLink(label: 'GitHub', value: '@Moh23rd', glyph: 'GH', url: github),
     MakerLink(label: 'X', value: '@Moh23rd', glyph: 'X', url: x),
-    MakerLink(label: 'Email', value: email, glyph: '@', url: 'mailto:$email'),
+    MakerLink(
+      label: 'Pexels',
+      value: '@MOH23rd-2154063191',
+      glyph: 'PX',
+      url: pexels,
+    ),
   ];
 }
 

@@ -66,7 +66,6 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   late final AnimationController _arrive;
   late final AnimationController _wash;
-  late final AnimationController _pulse;
   late final Animation<double> _portraitIn;
   late final Animation<double> _wordsIn;
   late final Animation<double> _ruleIn;
@@ -86,11 +85,6 @@ class _ProfileScreenState extends State<ProfileScreen>
     _wash.addListener(() {
       _washEnergy.value = 1 - Curves.easeInCubic.transform(_wash.value);
     });
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2400),
-    )..repeat(reverse: true);
-
     _portraitIn = CurvedAnimation(
       parent: _arrive,
       curve: const Interval(0.08, 0.55, curve: Curves.easeOutCubic),
@@ -119,7 +113,6 @@ class _ProfileScreenState extends State<ProfileScreen>
       ..dispose();
     _arrive.dispose();
     _wash.dispose();
-    _pulse.dispose();
     _washEnergy.dispose();
     super.dispose();
   }
@@ -324,23 +317,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                     ),
               ),
             ),
-            const SizedBox(height: 16),
-            FadeTransition(
-              opacity: _metaIn,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _PulseDot(animation: _pulse),
-                  const SizedBox(width: 9),
-                  Text(
-                    'BUILDER IN ${MakerProfile.place.toUpperCase()}',
-                    style: AppText.micro.copyWith(
-                      color: context.palette.inkSoft,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         );
 
@@ -464,7 +440,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         Container(height: 1, color: palette.hairline),
         const SizedBox(height: 13),
         _Marquee(
-          text: 'SOCCER  ·  READING  ·  MAKING THINGS  ·  CANADA  ·  ',
+          text: 'SOCCER  ·  READING  ·  MAKING THINGS  ·  UI/UX  ·  ',
           style: AppText.micro.copyWith(
             color: palette.inkSoft,
             letterSpacing: 2.6,
@@ -552,7 +528,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
         const SizedBox(height: 5),
         Text(
-          'EXIFolio ${AppInfo.version} · ${MakerProfile.place} · 2026',
+          'EXIFolio ${AppInfo.version} · 2026',
           style: AppText.micro.copyWith(color: palette.inkSoft),
         ),
       ],
@@ -790,8 +766,7 @@ class _Plate extends StatelessWidget {
           ),
           const SizedBox(width: 7),
           Text(
-            '${MakerProfile.name.toUpperCase()} · '
-            '${MakerProfile.place.toUpperCase()}',
+            MakerProfile.name.toUpperCase(),
             style: AppText.micro.copyWith(
               color: palette.ink,
               letterSpacing: 1.2,
@@ -1136,47 +1111,6 @@ class _SectionHead extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(child: Container(height: 1, color: palette.hairline)),
       ],
-    );
-  }
-}
-
-class _PulseDot extends StatelessWidget {
-  const _PulseDot({required this.animation});
-
-  final Animation<double> animation;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 12,
-      height: 12,
-      child: AnimatedBuilder(
-        animation: animation,
-        builder: (context, _) {
-          final t = Curves.easeInOut.transform(animation.value);
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 6 + 6 * t,
-                height: 6 + 6 * t,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppPalette.marker.withValues(alpha: 0.22 * (1 - t)),
-                ),
-              ),
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                  color: AppPalette.marker,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          );
-        },
-      ),
     );
   }
 }
