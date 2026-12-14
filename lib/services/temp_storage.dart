@@ -20,11 +20,12 @@ abstract final class TempStorage {
   /// The app cache folder, read from the Android app.
   ///
   /// [Directory.systemTemp] is not the app cache on Android, so the app asks
-  /// the platform once and keeps the answer.
+  /// the platform once and keeps the answer. The update download and the share
+  /// folder use this same folder.
   static const MethodChannel _storage = MethodChannel('app.exifframe/storage');
   static String? _androidCache;
 
-  static Future<Directory> _cacheDirectory() async {
+  static Future<Directory> cacheDirectory() async {
     if (!Platform.isAndroid) return Directory.systemTemp;
     final known = _androidCache;
     if (known != null) return Directory(known);
@@ -51,7 +52,7 @@ abstract final class TempStorage {
     Set<String> keep = const {},
   }) async {
     if (!Platform.isAndroid) return;
-    await cleanPickerCacheIn(await _cacheDirectory(), age: age, keep: keep);
+    await cleanPickerCacheIn(await cacheDirectory(), age: age, keep: keep);
   }
 
   /// The testable form of [cleanPickerCache]. [keep] holds source files that
@@ -88,7 +89,7 @@ abstract final class TempStorage {
   /// share copy from a past run stays behind.
   static Future<void> cleanShareCache({Duration age = Duration.zero}) async {
     if (!Platform.isAndroid) return;
-    await cleanShareCacheIn(await _cacheDirectory(), age: age);
+    await cleanShareCacheIn(await cacheDirectory(), age: age);
   }
 
   /// The testable form of [cleanShareCache].
@@ -117,7 +118,7 @@ abstract final class TempStorage {
   /// closes. A path outside the app cache is left alone.
   static Future<void> releasePickedFile(String path) async {
     if (!Platform.isAndroid) return;
-    await releasePickedFileIn(await _cacheDirectory(), path);
+    await releasePickedFileIn(await cacheDirectory(), path);
   }
 
   /// The testable form of [releasePickedFile].

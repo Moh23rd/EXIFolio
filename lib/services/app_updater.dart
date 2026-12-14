@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../app_info.dart';
+import 'temp_storage.dart';
 
 /// A newer build of the app, as the GitHub release describes it.
 class AppUpdate {
@@ -170,7 +171,9 @@ class AppUpdater {
     AppUpdate update, {
     void Function(int received, int total)? onProgress,
   }) async {
-    final folder = Directory('${Directory.systemTemp.path}/$folderName');
+    final folder = Directory(
+      '${(await TempStorage.cacheDirectory()).path}/$folderName',
+    );
     await folder.create(recursive: true);
     final file = File('${folder.path}/EXIFolio-${update.version}.apk');
     final partial = File('${file.path}.part');
@@ -243,7 +246,9 @@ class AppUpdater {
   /// the user cancelled.
   static Future<void> cleanDownloads() async {
     try {
-      final folder = Directory('${Directory.systemTemp.path}/$folderName');
+      final folder = Directory(
+        '${(await TempStorage.cacheDirectory()).path}/$folderName',
+      );
       if (await folder.exists()) await folder.delete(recursive: true);
     } on Object {
       // A cache clean is best effort.
