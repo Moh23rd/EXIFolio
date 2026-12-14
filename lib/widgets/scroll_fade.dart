@@ -7,12 +7,11 @@ import '../theme/app_palette.dart';
 /// Softens the edge of a scroll area while more content lies past it.
 ///
 /// The fade is made of paper, so it hides the cut edge of the content instead
-/// of showing a hard line. Its depth follows the scroll: one pixel of scroll
-/// gives a one pixel band, and the band grows to [extent] as the content
-/// moves. The band always starts at full paper at the screen edge, so no
-/// half-faded line can show at the top or the bottom, and nothing pops on or
-/// off. A short list keeps clean edges. An optional chevron shows that another
-/// direction holds more.
+/// of showing a hard line. Its depth follows the scroll and grows to [extent]
+/// as the content moves. The band starts at full paper at the screen edge and
+/// thins out over a smooth curve, so no hard edge and no thin line can show at
+/// the top or the bottom. A short list keeps clean edges. An optional chevron
+/// shows that another direction holds more.
 class ScrollFade extends StatefulWidget {
   const ScrollFade({
     super.key,
@@ -85,15 +84,30 @@ class _ScrollFadeState extends State<ScrollFade> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final vertical = widget.axis == Axis.vertical;
+    final extent = widget.extent <= 0 ? 1.0 : widget.extent;
     final lead = _lead;
     final trail = _trail;
 
+    // A band that started at one pixel drew as a thin line over the content
+    // until the scroll grew. The band now opens at [minDepth] and grows to
+    // [extent], so it always reads as a fade.
+    const minDepth = 8.0;
+    final leadDepth = lead <= 0.5 ? 0.0 : math.min(extent, math.max(lead, minDepth));
+    final trailDepth = trail <= 0.5
+        ? 0.0
+        : math.min(extent, math.max(trail, minDepth));
+
     Widget band({required bool leading}) {
       final solid = palette.paper;
-      final clear = palette.paper.withValues(alpha: 0);
-      // A solid head at the screen edge is what hides the cut line. Below it
-      // the paper thins out over the rest of the band.
-      final colors = leading ? [solid, solid, clear] : [clear, solid, solid];
+      // A smooth curve from full paper at the screen edge to nothing at the
+      // inner edge. A solid head with a straight fade below it left a kink
+      // that showed as a line over a dark page.
+      const alphas = [1.0, 0.82, 0.62, 0.44, 0.27, 0.12, 0.0];
+      const stops = [0.0, 0.18, 0.36, 0.54, 0.72, 0.88, 1.0];
+      final ramp = [
+        for (final alpha in alphas) solid.withValues(alpha: alpha),
+      ];
+      final colors = leading ? ramp : ramp.reversed.toList();
       return IgnorePointer(
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -101,7 +115,7 @@ class _ScrollFadeState extends State<ScrollFade> {
               begin: vertical ? Alignment.topCenter : Alignment.centerLeft,
               end: vertical ? Alignment.bottomCenter : Alignment.centerRight,
               colors: colors,
-              stops: const [0.0, 0.36, 1.0],
+              stops: stops,
             ),
           ),
         ),
@@ -115,13 +129,13 @@ class _ScrollFadeState extends State<ScrollFade> {
           // Not positioned, so the area takes the height of its content and a
           // short page needs no empty paper under it.
           widget.child,
-          if (lead > 0.5)
+          if (leadDepth > 0)
             if (vertical)
               Positioned(
                 left: 0,
                 right: 0,
                 top: 0,
-                height: math.min(lead, widget.extent),
+                height: leadDepth,
                 child: band(leading: true),
               )
             else
@@ -129,16 +143,16 @@ class _ScrollFadeState extends State<ScrollFade> {
                 left: 0,
                 top: 0,
                 bottom: 0,
-                width: math.min(lead, widget.extent),
+                width: leadDepth,
                 child: band(leading: true),
               ),
-          if (trail > 0.5)
+          if (trailDepth > 0)
             if (vertical)
               Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
-                height: math.min(trail, widget.extent),
+                height: trailDepth,
                 child: band(leading: false),
               )
             else
@@ -146,7 +160,7 @@ class _ScrollFadeState extends State<ScrollFade> {
                 right: 0,
                 top: 0,
                 bottom: 0,
-                width: math.min(trail, widget.extent),
+                width: trailDepth,
                 child: band(leading: false),
               ),
           if (widget.trailingHint)

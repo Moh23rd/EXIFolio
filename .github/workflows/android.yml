@@ -119,19 +119,26 @@ jobs:
           storeType=PKCS12
           EOF
 
+      # One APK per processor type, for testing. Each file takes the app name,
+      # never the Flutter default of app-.
       - name: Build release APKs
         run: |
           flutter build apk --release --split-per-abi \
             --build-number=${{ github.run_number }}
-          ls -lh build/app/outputs/flutter-apk/*.apk
+          cd build/app/outputs/flutter-apk
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mv "app-$abi-release.apk" "EXIFolio-$abi.apk"
+          done
+          ls -lh *.apk
 
-      # One universal APK for the in-app update, under a fixed asset name.
+      # One universal APK for the release and the in-app update. It installs on
+      # every phone, so the release does not need the split builds.
       - name: Build the update APK
         run: |
           flutter build apk --release --build-number=${{ github.run_number }}
-          cp build/app/outputs/flutter-apk/app-release.apk \
-            build/app/outputs/flutter-apk/EXIFolio.apk
-          ls -lh build/app/outputs/flutter-apk/EXIFolio.apk
+          cd build/app/outputs/flutter-apk
+          mv app-release.apk EXIFolio.apk
+          ls -lh EXIFolio.apk
 
       # The app reads the latest release, so main always has one. A version
       # bump in pubspec.yaml makes the tag, and the app then offers it. The
@@ -157,7 +164,7 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: exifframe-release-apk
+          name: EXIFolio-apk
           path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
           retention-days: 30

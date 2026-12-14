@@ -2,7 +2,7 @@
 //
 //   flutter test tool/render_banner_test.dart
 //
-// Writes preview/banner/frame-paper.png. This is a tool, not part of the app.
+// Writes preview/banner/frame-instax.png. This is a tool, not part of the app.
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -70,7 +70,9 @@ void main() {
     Directory(_outDir).createSync(recursive: true);
 
     await tester.runAsync(() async {
-      final template = frameTemplates.firstWhere((item) => item.id == 'paper');
+      final template = frameTemplates.firstWhere(
+        (item) => item.id == 'instax',
+      );
       final composition = FrameComposition(
         template: template,
         caption: _caption,
@@ -86,7 +88,7 @@ void main() {
         final picture = recorder.endRecording();
         final image = await picture.toImage(width, height);
         final data = await image.toByteData(format: ui.ImageByteFormat.png);
-        File('$_outDir/frame-paper.png')
+        File('$_outDir/frame-instax.png')
             .writeAsBytesSync(data!.buffer.asUint8List());
         image.dispose();
         picture.dispose();
