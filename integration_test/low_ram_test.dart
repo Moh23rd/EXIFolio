@@ -9,7 +9,7 @@
 // the app sandbox with `adb run-as` before the test. The test needs a device:
 //
 //   flutter test integration_test/low_ram_test.dart -d <device> \
-//     --dart-define=PHOTO=/data/user/0/app.exifframe/files/photo12mp.jpg
+//     --dart-define=PHOTO=/data/user/0/app.exifframe.debug/files/photo12mp.jpg
 //
 // The Android low RAM workflow runs this on a 2 GB emulator.
 
@@ -24,7 +24,7 @@ import 'package:material_ui/material_ui.dart';
 
 const _photoPath = String.fromEnvironment(
   'PHOTO',
-  defaultValue: '/data/user/0/app.exifframe/files/photo12mp.jpg',
+  defaultValue: '/data/user/0/app.exifframe.debug/files/photo12mp.jpg',
 );
 
 void main() {

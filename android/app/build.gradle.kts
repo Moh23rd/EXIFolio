@@ -51,6 +51,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Install next to the release app on a test phone.
+            applicationIdSuffix = ".debug"
+        }
+
         release {
             // Use the release key when android/key.properties exists. CI writes
             // it from the repository secrets. A local build without the key

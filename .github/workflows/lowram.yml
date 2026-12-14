@@ -167,7 +167,7 @@ jobs:
             adb shell cat /proc/meminfo | head -2
 
             rm -f /tmp/mem.log /tmp/sampler.pid
-            ( while true; do pid=$(adb shell pidof app.exifframe 2>/dev/null | tr -d '\r' || true); if [ -n "$pid" ]; then line=$(adb shell "grep -E 'VmHWM|VmRSS' /proc/$pid/status" 2>/dev/null | tr -d '\r' | tr '\n' ' ' || true); echo "pid=$pid $line" >> /tmp/mem.log; fi; sleep 0.25; done ) & echo $! > /tmp/sampler.pid
+            ( while true; do pid=$(adb shell pidof app.exifframe.debug 2>/dev/null | tr -d '\r' || true); if [ -n "$pid" ]; then line=$(adb shell "grep -E 'VmHWM|VmRSS' /proc/$pid/status" 2>/dev/null | tr -d '\r' | tr '\n' ' ' || true); echo "pid=$pid $line" >> /tmp/mem.log; fi; sleep 0.25; done ) & echo $! > /tmp/sampler.pid
 
             adb logcat -c
             rm -f /tmp/test_exit
@@ -177,7 +177,7 @@ jobs:
 
             kill $(cat /tmp/sampler.pid) 2>/dev/null || true
 
-            adb exec-out run-as app.exifframe cat cache/memory_report.txt > lowram-report.txt || true
+            adb exec-out run-as app.exifframe.debug cat cache/memory_report.txt > lowram-report.txt || true
             cp /tmp/mem.log lowram-mem.log || true
 
             echo "== memory report from the app =="
