@@ -63,3 +63,6 @@ dist/
 /android/key.properties
 /android/app/frames-release.p12
 /android/signing/
+
+# Local GitHub token for pushes. Never commit it.
+/GITHUB_TOKEN*
