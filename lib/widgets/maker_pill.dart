@@ -92,7 +92,7 @@ class _MakerPillState extends State<MakerPill>
     if (_opening) return;
     _opening = true;
     _spring.stop();
-    widget.pull.value = 0;
+    // The page keeps the grain up while it rises, then rests the pull itself.
     unawaited(HapticFeedback.mediumImpact());
     await widget.onOpen();
     if (mounted) setState(() => _opening = false);

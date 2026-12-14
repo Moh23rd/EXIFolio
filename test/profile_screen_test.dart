@@ -42,5 +42,14 @@ void main() {
     expect(find.text('Melo'), findsOneWidget);
     expect(find.text('EXIFolio'), findsWidgets);
     expect(find.text('MOHRD9685@GMAIL.COM'), findsOneWidget);
+
+    // The country must not creep back, and the photo page must be listed.
+    final copy = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '')
+        .join(' ')
+        .toLowerCase();
+    expect(copy, isNot(contains('canada')));
+    expect(find.text('Pexels'), findsOneWidget);
   });
 }

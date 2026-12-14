@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
@@ -38,14 +40,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  /// Opens the page that the door leads to, and rests the pull while it is
-  /// away, so the page is whole when the user comes back.
+  /// Opens the page that the door leads to. The grain stays up while the page
+  /// rises over it, so the settings page is never seen bare. The pull rests
+  /// once the page has covered the screen, and again after the page is gone.
   Future<void> _openMaker() async {
     if (_makerOpen) return;
     _makerOpen = true;
+    final route = Navigator.of(context).push(makerRoute());
+    Timer(const Duration(milliseconds: 620), () {
+      if (mounted) _pull.value = 0;
+    });
+    await route;
+    if (!mounted) return;
+    _makerOpen = false;
     _pull.value = 0;
-    await Navigator.of(context).push(makerRoute());
-    if (mounted) _makerOpen = false;
   }
 
   Future<void> _checkForUpdate() async {

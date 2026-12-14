@@ -83,7 +83,10 @@ class _ProfileScreenState extends State<ProfileScreen>
       duration: const Duration(milliseconds: 1100),
     )..forward();
     _wash.addListener(() {
-      _washEnergy.value = 1 - Curves.easeInCubic.transform(_wash.value);
+      // The wash holds a moment, then lifts away. A square keeps the sheet up
+      // at the start and drops it fast at the end of the rise.
+      final left = 1 - _wash.value;
+      _washEnergy.value = left * left;
     });
     _portraitIn = CurvedAnimation(
       parent: _arrive,

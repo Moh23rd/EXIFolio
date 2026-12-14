@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
@@ -92,9 +93,19 @@ class _MakerGrainLayerState extends State<MakerGrainLayer>
       builder: (context, _) {
         final value = widget.intensity.value.clamp(0.0, 1.0);
         if (value <= 0.001) return const SizedBox.shrink();
+        final p = Curves.easeOutCubic.transform(value);
+        // A sheet of paper over the page: the blur keeps the words under it
+        // soft, and the veil hides them while the wash lifts it away.
+        final veil = math.pow(p, 1.5).toDouble() * 0.88;
         return Stack(
           fit: StackFit.expand,
           children: [
+            Positioned.fill(
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: ColoredBox(color: palette.paper.withValues(alpha: veil)),
+              ),
+            ),
             if (widget.ghost != null)
               Center(
                 child: Opacity(
@@ -151,13 +162,39 @@ class _GrainPainter extends CustomPainter {
         center: const Alignment(0, 1.08),
         radius: 1.1,
         colors: [
-          color.withValues(alpha: 0.055 * p),
+          color.withValues(alpha: 0.07 * p),
           color.withValues(alpha: 0),
         ],
       ).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, glow);
 
-    for (var i = 0; i < 150; i++) {
+    // A dust of soft specks under the fine grain. It gives the sheet its
+    // depth, so the wash is a blur that lifts and not a flat grey cover.
+    final haze = Paint()
+      ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 4);
+    for (var i = 0; i < 64; i++) {
+      final a = makerHash(i * 5 + 11);
+      final b = makerHash(i * 5 + 12);
+      final c = makerHash(i * 5 + 13);
+      final rise = (c + time * 0.0035) % 1.2;
+      final alpha = (p * (0.02 + c * 0.05) * (1 - rise / 1.2))
+          .clamp(0.0, 1.0)
+          .toDouble();
+      if (alpha < 0.004) continue;
+      haze.color = color.withValues(alpha: alpha);
+      canvas.drawCircle(
+        Offset(a * size.width, size.height * (1.12 - rise)),
+        3 + b * 9,
+        haze,
+      );
+    }
+
+    // The fine grain: small specks over the whole page, more of them on a
+    // bigger screen. They travel up on their own, so the wash keeps moving
+    // while the page is still hidden.
+    final count = (size.width * size.height / 420).clamp(240, 2200).toInt();
+    final speck = Paint();
+    for (var i = 0; i < count; i++) {
       final a = makerHash(i * 7 + 1);
       final b = makerHash(i * 7 + 2);
       final c = makerHash(i * 7 + 3);
@@ -166,24 +203,24 @@ class _GrainPainter extends CustomPainter {
 
       final speed = 0.35 + b * 1.1;
       const span = 1.35;
-      final flow =
-          (c + time * (0.06 + 0.10 * speed) + p * (0.28 + 0.55 * speed)) % span;
-      final x = a * size.width + math.sin(time * 0.5 + d * 6.283) * 5;
+      final flow = (c + time * 0.0055 * (0.5 + speed)) % span;
+      final x = a * size.width + math.sin(time * 0.03 + d * 6.283) * 6;
       final y = size.height * (1.06 - flow);
       final fade = ((span - flow) / span).clamp(0.0, 1.0);
-      final alpha = (p * (0.05 + e * 0.22) * math.pow(fade, 1.4).toDouble())
+      final alpha = (p * (0.05 + e * 0.30) * math.pow(fade, 1.2).toDouble())
           .clamp(0.0, 1.0)
           .toDouble();
       if (alpha < 0.004) continue;
 
-      final width = 0.7 + d * 1.6;
-      final height = 1.0 + e * 3.4;
+      final width = 0.6 + d * 1.4;
+      final height = 0.9 + e * 2.6;
+      speck.color = color.withValues(alpha: alpha);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(x, y, width, height),
           const Radius.circular(1),
         ),
-        Paint()..color = color.withValues(alpha: alpha),
+        speck,
       );
     }
   }
