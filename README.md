@@ -186,6 +186,11 @@ The app shell uses Plus Jakarta Sans by Tokotype, under the SIL Open Font
 License. The frame designs use Instrument Serif and Instrument Sans, plus the
 other open fonts in `assets/fonts`. Each licence text sits next to its font.
 
+## License
+
+EXIFolio is released under the [MIT License](LICENSE). You can use, change
+and share the code, with the licence text and the copyright notice.
+
 ## Build it
 
 ```sh
@@ -202,4 +207,4 @@ Flutter 3.50.2 and Dart 3.14.
 ---
 
 <p align="center"><em>A photo is the story. The frame is the setting.</em><br>
-Version 1.0.0 (8).</p>
+Version 1.0.1 (9).</p>
