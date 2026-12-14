@@ -61,8 +61,8 @@ class PrimaryButton extends StatelessWidget {
                               height: 13,
                               child: CircularProgressIndicator(
                                 strokeWidth: 1.4,
-                                valueColor: AlwaysStoppedAnimation(
-                                  palette.paper,
+                                valueColor: const AlwaysStoppedAnimation(
+                                  AppPalette.marker,
                                 ),
                               ),
                             ),
@@ -123,10 +123,14 @@ class TextAction extends StatelessWidget {
           shape: corners.shape(corners.tile),
         ),
         child: busy
-            ? const SizedBox(
+            ? SizedBox(
                 width: 14,
                 height: 14,
-                child: CircularProgressIndicator(strokeWidth: 1.4),
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.4,
+                  valueColor: const AlwaysStoppedAnimation(AppPalette.marker),
+                  backgroundColor: palette.ink.withValues(alpha: 0.15),
+                ),
               )
             : Text(
                 label.toUpperCase(),

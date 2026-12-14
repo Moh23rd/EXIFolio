@@ -38,10 +38,7 @@ Future<_Screen> _capture(WidgetTester tester) async {
     try {
       final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (data == null) return null;
-      return data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     } finally {
       image.dispose();
     }
@@ -55,45 +52,48 @@ Future<_Screen> _capture(WidgetTester tester) async {
 /// may jump from one colour to the other. A one pixel line fails both the
 /// count and the step.
 void _expectSmoothBand(_Screen screen, String label, {required int minRows}) {
-  final x = screen.width ~/ 2;
-  // The gradient resolves at the centre of each pixel, so the first row of a
-  // short band is near paper, not exactly paper. A cut edge would be far off.
-  final top = screen.at(x, 0);
-  expect(
-    _distance(top, _paper),
-    lessThanOrEqualTo(30),
-    reason: '$label: the top row is not near paper ($top)',
-  );
+  // A line at the edge would run across the width, so the whole top edge is
+  // checked, not only one column. Both corners must be clean too.
+  for (final x in [8, screen.width ~/ 2, screen.width - 9]) {
+    // The gradient resolves at the centre of each pixel, so the first row of a
+    // short band is near paper, not exactly paper. A cut edge would be far off.
+    final top = screen.at(x, 0);
+    expect(
+      _distance(top, _paper),
+      lessThanOrEqualTo(30),
+      reason: '$label at x=$x: the top row is not near paper ($top)',
+    );
 
-  var fading = 0;
-  var maxStep = 0;
-  var previous = top;
-  for (var y = 1; y <= 30; y++) {
-    final color = screen.at(x, y);
-    final step = _distance(color, previous);
-    if (step > maxStep) maxStep = step;
-    final offPaper = _distance(color, _paper);
-    final offContent = _distance(color, _content);
-    if (offPaper > 6 && offContent > 6) fading++;
-    previous = color;
+    var fading = 0;
+    var maxStep = 0;
+    var previous = top;
+    for (var y = 1; y <= 30; y++) {
+      final color = screen.at(x, y);
+      final step = _distance(color, previous);
+      if (step > maxStep) maxStep = step;
+      final offPaper = _distance(color, _paper);
+      final offContent = _distance(color, _content);
+      if (offPaper > 6 && offContent > 6) fading++;
+      previous = color;
+    }
+
+    final bottom = screen.at(x, 30);
+    expect(
+      _distance(bottom, _content),
+      lessThanOrEqualTo(6),
+      reason: '$label at x=$x: the band does not end in the content ($bottom)',
+    );
+    expect(
+      fading,
+      greaterThanOrEqualTo(minRows),
+      reason: '$label at x=$x: only $fading rows fade; the band is a line',
+    );
+    expect(
+      maxStep,
+      lessThan(80),
+      reason: '$label at x=$x: a hard edge jumps $maxStep in one row',
+    );
   }
-
-  final bottom = screen.at(x, 30);
-  expect(
-    _distance(bottom, _content),
-    lessThanOrEqualTo(6),
-    reason: '$label: the band does not end in the content ($bottom)',
-  );
-  expect(
-    fading,
-    greaterThanOrEqualTo(minRows),
-    reason: '$label: only $fading rows fade; the band is a line',
-  );
-  expect(
-    maxStep,
-    lessThan(80),
-    reason: '$label: a hard edge jumps $maxStep in one row',
-  );
 }
 
 void main() {

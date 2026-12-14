@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
+import '../services/device_name.dart';
 import 'frame_caption.dart';
 import 'frame_look.dart';
 import 'frame_palette.dart';
@@ -1259,8 +1260,8 @@ class FrameComposition {
     _fitToFrame(ui.Size(width, blockTop + blockHeight + bottomPad));
   }
 
-  /// One sharp photo in a wide margin, with a title and year above it and the
-  /// date and weekday below it.
+  /// One sharp photo in a wide margin, with the phone name and the year above
+  /// it and the date and weekday below it.
   void _layoutJournal() {
     final width = referenceWidth;
     final side = width * template.pageMargin;
@@ -1282,7 +1283,7 @@ class FrameComposition {
       fontVariations: const [ui.FontVariation('wght', 500)],
     );
 
-    final title = template.headerTitle ?? '';
+    final title = DeviceName.name;
     final year = caption.year ?? '';
     final monthDay = caption.monthDay ?? caption.dateLine ?? '';
     final weekday = caption.weekday ?? '';

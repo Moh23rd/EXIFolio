@@ -20,6 +20,18 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Android copies the APK into its install session, so a file from the
+        // last run is never needed again. Remove it at every start: this also
+        // holds when the install failed and the app came back.
+        cleanUpdateCache()
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "deviceName") {
+                    result.success(deviceName())
+                    return@setMethodCallHandler
+                }
+                result.notImplemented()
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -165,6 +177,36 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /// The name of the phone: the name in the phone settings, or the model.
+    /// The One Day frame prints it in its header.
+    private fun deviceName(): String {
+        val fromSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                Settings.Global.getString(
+                    contentResolver,
+                    Settings.Global.DEVICE_NAME,
+                )
+            } catch (_: Throwable) {
+                null
+            }
+        } else {
+            null
+        }
+        val name = fromSettings?.trim().orEmpty()
+        if (name.isNotEmpty()) return name
+        return Build.MODEL?.trim().orEmpty()
+    }
+
+    /// Removes the update APK of an earlier run. The app cache then holds no
+    /// copy of a large file, even when an install was cancelled or refused.
+    private fun cleanUpdateCache() {
+        try {
+            File(cacheDir, "exiffolio_update").deleteRecursively()
+        } catch (_: Throwable) {
+            // A cache clean is best effort.
+        }
+    }
+
     /// True when Android lets this app open the package installer. Android 8
     /// added the per-app permission; older phones use one global switch.
     private fun canInstall(): Boolean =
@@ -222,5 +264,6 @@ class MainActivity : FlutterActivity() {
         const val CHANNEL = "app.exifframe/heif"
         const val UPDATE_CHANNEL = "app.exifframe/updater"
         const val STORAGE_CHANNEL = "app.exifframe/storage"
+        const val DEVICE_CHANNEL = "app.exifframe/device"
     }
 }

@@ -133,15 +133,26 @@ ThemeData buildAppTheme(Brightness brightness, {double screenRadius = 24}) {
     brightness: brightness,
     fontFamily: AppFonts.ui,
     scaffoldBackgroundColor: palette.paper,
+    // The shell has one ink and one paper, in both themes. The seed alone
+    // gives a tinted primary (a black seed carries a red hue), which showed on
+    // text buttons; the primary is set here to the ink itself.
     colorScheme: ColorScheme.fromSeed(
       seedColor: palette.ink,
       brightness: brightness,
+      primary: palette.ink,
+      onPrimary: palette.paper,
+      secondary: palette.inkSoft,
       surface: palette.paper,
     ),
     extensions: [palette, corners],
     splashFactory: NoSplash.splashFactory,
     highlightColor: palette.ink.withValues(alpha: 0.06),
     dividerTheme: DividerThemeData(color: palette.hairline, thickness: 1),
+    // The one spot of colour in the shell marks every wait: the update
+    // download, the update check and a busy action.
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppPalette.marker,
+    ),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: palette.ink,
       selectionColor: palette.ink.withValues(alpha: 0.18),

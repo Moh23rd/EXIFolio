@@ -4,7 +4,7 @@
 
 # EXIFolio 1.0.2 is here
 
-**The update installs again.**
+**The update installs again, and the cache stays small.**
 
 Android said **App not installed** for some updates. The cause: a small APK for
 one processor type carries a higher Android build number than the full APK, so
@@ -13,6 +13,22 @@ the phone refused the full APK as a downgrade.
 1.0.2 downloads the APK that matches your phone. Its build number also sits
 above the 1.0.0 and 1.0.1 APKs, so a phone with either build can take it as a
 normal update. You do not need to uninstall anything.
+
+## Also in this build
+
+- **The downloaded APK deletes itself.** When the installer closes, the app
+  removes the file. The cache goes from tens of megabytes back to a few
+  kilobytes, and the next start clears anything left behind.
+- **The update popup waits for you.** If you open Settings or a photo while
+  the app checks for a release, the popup shows when the home page comes back.
+- **The update speaks the same colour as the wordmark.** The UPDATE button and
+  both progress bars use the highlighter yellow.
+- **One Day shows your phone.** The frame header prints the phone name, not a
+  fixed line.
+- **The home page fits in landscape.** The headline fills its column and
+  shrinks as one block only when the window is too short.
+- **The scroll edge is clean.** The fade is a mask on the content now, with no
+  band laid over it, so no line can sit on the top edge.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/editor.webp" width="220" alt="The editor"><br>
@@ -28,14 +44,6 @@ Install the right APK by hand one time, then the update in the app works again:
 
 Open the file and tap **Install**. Your frames and settings stay.
 
-The update popup now also waits for you. If you open Settings or a photo while
-the app checks for a release, the popup shows when you come back to the home
-page.
-
-EXIFolio is now free software under the **GNU General Public License v3.0**.
-The licence covers the code only. The preview photo and the fonts keep their
-own licences.
-
 ## New to EXIFolio?
 
 EXIFolio reads the camera, lens, shutter, ISO, date and place from a photo, and
@@ -44,7 +52,9 @@ paper, your words, your shape. It also saves a clean copy of any photo with no
 camera, date, place or other hidden data.
 
 There is no account, no cloud, no ad and no analytics. Photos stay on the
-phone.
+phone. EXIFolio is free software under the GNU General Public License v3.0.
+The licence covers the code only; the preview photo and the fonts keep their
+own licences.
 
 ## Install
 

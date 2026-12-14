@@ -110,7 +110,6 @@ class FrameTemplate {
     this.photoBorderWidth = 0.0024,
     this.photoBorderOffset = 0,
     this.photoBorderInside = false,
-    this.headerTitle,
     this.captionStyle = CaptionStyle.classic,
     this.marginTop,
     this.marginLeft,
@@ -237,9 +236,6 @@ class FrameTemplate {
 
   /// Draws [photoBorder] just inside the photo edge instead of outside it.
   final bool photoBorderInside;
-
-  /// Fixed title in the journal header, for example `One Day, One Frame`.
-  final String? headerTitle;
 
   /// How the caption block is set. The museum presets use their own styles.
   final CaptionStyle captionStyle;

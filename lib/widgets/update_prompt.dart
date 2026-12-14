@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -40,6 +41,7 @@ Future<void> showUpdatePrompt(
           ),
           TextButton(
             onPressed: () => Navigator.of(dialog).pop(true),
+            style: _primaryAction(dialog),
             child: const Text('UPDATE'),
           ),
         ],
@@ -150,7 +152,10 @@ class _AllowInstallsDialogState extends State<_AllowInstallsDialog>
             Text(text, style: AppText.note.copyWith(color: palette.inkSoft)),
             if (_waiting) ...[
               const SizedBox(height: 16),
-              const LinearProgressIndicator(),
+              LinearProgressIndicator(
+                color: AppPalette.marker,
+                backgroundColor: palette.soft,
+              ),
             ],
           ],
         ),
@@ -161,6 +166,7 @@ class _AllowInstallsDialogState extends State<_AllowInstallsDialog>
           ),
           TextButton(
             onPressed: _openSettings,
+            style: _primaryAction(context),
             child: Text(_tried ? 'OPEN SETTINGS AGAIN' : 'OPEN SETTINGS'),
           ),
         ],
@@ -190,7 +196,14 @@ Future<void> _downloadAndInstall(
         if (total > 0) progress.value = received / total;
       },
     );
-    await updater.install(apk);
+    final cleaner = _UpdateFileCleaner(apk);
+    try {
+      await updater.install(apk);
+    } on Object {
+      await cleaner.removeNow();
+      rethrow;
+    }
+    cleaner.watch();
     if (context.mounted) {
       _message(context, 'Follow the Android prompt to finish the update.');
     }
@@ -204,10 +217,69 @@ Future<void> _downloadAndInstall(
   }
 }
 
+/// The one strong choice in a dialog: the marker yellow with ink on it. The
+/// yellow is the same spot of colour as the wordmark rule, so the update is
+/// the only action in the shell that glows.
+ButtonStyle _primaryAction(BuildContext context) {
+  return TextButton.styleFrom(
+    // Black stays readable on the yellow in both themes.
+    foregroundColor: const Color(0xFF000000),
+    backgroundColor: AppPalette.marker,
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+    shape: const StadiumBorder(),
+    textStyle: AppText.button,
+  );
+}
+
 void _message(BuildContext context, String message) {
   ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// Deletes the downloaded APK as soon as the Android installer closes.
+///
+/// A finished install restarts the app, so this observer never sees it: the
+/// clean at start removes the file. When Android refuses the APK and the user
+/// comes back, the file is stale, so it goes now. The cache then holds no
+/// large file, even after a failed update.
+class _UpdateFileCleaner with WidgetsBindingObserver {
+  _UpdateFileCleaner(this.apk);
+
+  final File apk;
+  bool _watching = false;
+  bool _removed = false;
+
+  void watch() {
+    if (_watching) return;
+    _watching = true;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_watching) return;
+    unawaited(removeNow());
+  }
+
+  Future<void> removeNow() async {
+    if (_removed) return;
+    _removed = true;
+    if (_watching) {
+      WidgetsBinding.instance.removeObserver(this);
+      _watching = false;
+    }
+    try {
+      final folder = apk.parent;
+      if (await folder.exists()) {
+        await folder.delete(recursive: true);
+      } else if (await apk.exists()) {
+        await apk.delete();
+      }
+    } on Object {
+      // A cache clean is best effort.
+    }
+  }
 }
 
 /// The small download sheet: one line and a bar. It cannot be dismissed while
@@ -241,7 +313,11 @@ class _DownloadDialog extends StatelessWidget {
                 style: AppText.note.copyWith(color: palette.inkSoft),
               ),
               const SizedBox(height: 14),
-              LinearProgressIndicator(value: value),
+              LinearProgressIndicator(
+                value: value,
+                color: AppPalette.marker,
+                backgroundColor: palette.soft,
+              ),
             ],
           ),
         ),

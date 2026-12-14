@@ -6,12 +6,11 @@ import '../theme/app_palette.dart';
 
 /// Softens the edge of a scroll area while more content lies past it.
 ///
-/// The fade is made of paper, so it hides the cut edge of the content instead
-/// of showing a hard line. Its depth follows the scroll and grows to [extent]
-/// as the content moves. The band starts at full paper at the screen edge and
-/// thins out over a smooth curve, so no hard edge and no thin line can show at
-/// the top or the bottom. A short list keeps clean edges. An optional chevron
-/// shows that another direction holds more.
+/// The content fades out itself, through a mask. Nothing is laid over the
+/// content, so no second surface covers a page colour, leaves a seam at the
+/// top edge, or draws a short line before the scroll grows. The fade is clear
+/// at the edge and reaches full content after [extent]. A short list keeps cut
+/// edges. An optional chevron shows that another direction holds more.
 class ScrollFade extends StatefulWidget {
   const ScrollFade({
     super.key,
@@ -35,7 +34,10 @@ class ScrollFade extends StatefulWidget {
 }
 
 class _ScrollFadeState extends State<ScrollFade> {
-  /// The depth of each band, in logical pixels.
+  /// The shortest fade, in logical pixels. A band that opened at one pixel
+  /// looked like a line over the content; the fade now opens at this depth.
+  static const _minDepth = 8.0;
+
   double _lead = 0;
   double _trail = 0;
 
@@ -43,7 +45,7 @@ class _ScrollFadeState extends State<ScrollFade> {
   bool _scheduled = false;
 
   void _read(ScrollMetrics metrics) {
-    // A list inside this area can scroll on the other axis. It must not hide
+    // A list inside this area can scroll on the other axis. It must not change
     // this fade.
     if (metrics.axis != widget.axis) return;
     _latest = metrics;
@@ -80,111 +82,106 @@ class _ScrollFadeState extends State<ScrollFade> {
     return false;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final vertical = widget.axis == Axis.vertical;
-    final extent = widget.extent <= 0 ? 1.0 : widget.extent;
-    final lead = _lead;
-    final trail = _trail;
+  /// The depth of one edge: zero when the list ends there, otherwise between
+  /// [_minDepth] and [extent].
+  double _depth(double value, double extent) {
+    if (value <= 0.5) return 0.0;
+    return math.min(extent, math.max(value, _minDepth));
+  }
 
-    // A band that started at one pixel drew as a thin line over the content
-    // until the scroll grew. The band now opens at [minDepth] and grows to
-    // [extent], so it always reads as a fade.
-    const minDepth = 8.0;
-    final leadDepth = lead <= 0.5 ? 0.0 : math.min(extent, math.max(lead, minDepth));
-    final trailDepth = trail <= 0.5
-        ? 0.0
-        : math.min(extent, math.max(trail, minDepth));
+  /// A clear edge that reaches full content after [lead] pixels, and fades out
+  /// again over the last [trail] pixels.
+  Shader _mask(Rect bounds, double lead, double trail, bool vertical) {
+    final size = vertical ? bounds.height : bounds.width;
+    final leadStop = size <= 0 ? 0.0 : (lead / size).clamp(0.0, 1.0);
+    final trailStop = size <= 0 ? 0.0 : (trail / size).clamp(0.0, 1.0);
+    const clear = Color(0x00FFFFFF);
+    const solid = Color(0xFFFFFFFF);
 
-    Widget band({required bool leading}) {
-      final solid = palette.paper;
-      // A smooth curve from full paper at the screen edge to nothing at the
-      // inner edge. A solid head with a straight fade below it left a kink
-      // that showed as a line over a dark page.
-      const alphas = [1.0, 0.82, 0.62, 0.44, 0.27, 0.12, 0.0];
-      const stops = [0.0, 0.18, 0.36, 0.54, 0.72, 0.88, 1.0];
-      final ramp = [
-        for (final alpha in alphas) solid.withValues(alpha: alpha),
-      ];
-      final colors = leading ? ramp : ramp.reversed.toList();
-      return IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: vertical ? Alignment.topCenter : Alignment.centerLeft,
-              end: vertical ? Alignment.bottomCenter : Alignment.centerRight,
-              colors: colors,
-              stops: stops,
-            ),
-          ),
-        ),
-      );
+    final colors = <Color>[];
+    final stops = <double>[];
+    if (leadStop > 0) {
+      colors.add(clear);
+      stops.add(0);
+    }
+    if (leadStop > 0 && trailStop > 0) {
+      // Both edges fade. A tiny area clamps the middle, so the stops stay in
+      // order and the two short ramps meet without a line.
+      final middle = math.max(leadStop, 1 - trailStop);
+      colors
+        ..add(solid)
+        ..add(solid)
+        ..add(clear);
+      stops
+        ..add(leadStop)
+        ..add(middle)
+        ..add(1);
+    } else if (leadStop > 0) {
+      colors.add(solid);
+      stops.add(leadStop);
+    } else {
+      colors
+        ..add(solid)
+        ..add(clear);
+      stops
+        ..add(1 - trailStop)
+        ..add(1);
     }
 
-    return NotificationListener<Notification>(
+    return LinearGradient(
+      begin: vertical ? Alignment.topCenter : Alignment.centerLeft,
+      end: vertical ? Alignment.bottomCenter : Alignment.centerRight,
+      colors: colors,
+      stops: stops,
+    ).createShader(bounds);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vertical = widget.axis == Axis.vertical;
+    final extent = widget.extent <= 0 ? 1.0 : widget.extent;
+    final lead = _depth(_lead, extent);
+    final trail = _depth(_trail, extent);
+
+    Widget content = widget.child;
+    if (lead > 0 || trail > 0) {
+      content = ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => _mask(bounds, lead, trail, vertical),
+        child: content,
+      );
+    }
+    content = NotificationListener<Notification>(
       onNotification: _onNotification,
-      child: Stack(
-        children: [
-          // Not positioned, so the area takes the height of its content and a
-          // short page needs no empty paper under it.
-          widget.child,
-          if (leadDepth > 0)
-            if (vertical)
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: leadDepth,
-                child: band(leading: true),
-              )
-            else
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: leadDepth,
-                child: band(leading: true),
-              ),
-          if (trailDepth > 0)
-            if (vertical)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: trailDepth,
-                child: band(leading: false),
-              )
-            else
-              Positioned(
-                right: 0,
-                top: 0,
-                bottom: 0,
-                width: trailDepth,
-                child: band(leading: false),
-              ),
-          if (widget.trailingHint)
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              width: 24,
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 160),
-                  opacity: trail > 1 ? 1 : 0,
-                  child: Center(
-                    child: Icon(
-                      Icons.chevron_right_rounded,
-                      size: 17,
-                      color: palette.inkSoft,
-                    ),
-                  ),
+      child: content,
+    );
+    if (!widget.trailingHint) return content;
+
+    final palette = context.palette;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        content,
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: 24,
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 160),
+              opacity: _trail > 1 ? 1 : 0,
+              child: Center(
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 17,
+                  color: palette.inkSoft,
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

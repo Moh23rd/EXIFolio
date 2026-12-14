@@ -225,7 +225,6 @@ const journalTemplate = FrameTemplate(
   blurInk: Color(0xFFF7F2E8),
   blurInkMuted: Color(0xFFD8D0C2),
   blurAccent: Color(0xCCF7F2E8),
-  headerTitle: 'One Day, One Frame',
 );
 
 /// The contact sheet: four photos in a two by two grid on a blurred page,

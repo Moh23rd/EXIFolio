@@ -230,23 +230,21 @@ class _HomeScreenState extends State<HomeScreen>
   /// with the height so it never clips.
   Widget _landscape(BoxConstraints constraints) {
     final stacked = constraints.maxWidth < 760 || constraints.maxHeight < 300;
-    // A short window keeps the two columns but sets the type smaller, so the
-    // second tool still fits under the headline.
-    final compactType = constraints.maxHeight < 420;
     final gutter = constraints.maxWidth >= 1000 ? 48.0 : 32.0;
-    // The type is sized to the column it sits in, so the headline stays on
-    // three lines and never pushes the page over its height.
+    // The headline fills the column it sits in, and the body follows it. Both
+    // shrink with the window height, so a phone held sideways keeps the same
+    // poster scale as the upright page and never clips the foot of the column.
     final columnWidth = (constraints.maxWidth - gutter * 2 - 44) / 2;
     final titleSize = math.min(
-      (constraints.maxHeight * 0.115).clamp(26.0, 52.0),
-      (columnWidth * 0.105).clamp(24.0, 52.0),
+      (constraints.maxHeight * 0.12).clamp(28.0, 52.0),
+      (columnWidth * 0.115).clamp(26.0, 52.0),
     );
-    final bodySize = (constraints.maxHeight * 0.041).clamp(12.5, 16.5);
+    final bodySize = (titleSize * 0.36).clamp(12.5, 16.5);
     final intro = _intro(
       dense: true,
-      compact: stacked || compactType,
-      titleSize: stacked || compactType ? null : titleSize,
-      bodySize: stacked || compactType ? null : bodySize,
+      compact: stacked,
+      titleSize: stacked ? null : titleSize,
+      bodySize: stacked ? null : bodySize,
       maxWidth: 560,
     );
     final reads = _reads(dense: true, compact: stacked, width: 440);
@@ -289,7 +287,17 @@ class _HomeScreenState extends State<HomeScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      intro,
+                      // The type is measured at the column width and shrinks
+                      // as one block only when the window is too short for
+                      // it. A long name, a large system font or a short
+                      // landscape phone then never clips the words.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(width: columnWidth, child: intro),
+                        ),
+                      ),
                       // The right column has no room for a third block on a
                       // short screen, so the second tool sits under the type.
                       const SizedBox(height: 12),

@@ -218,6 +218,9 @@ class AppUpdater {
     void Function(int received, int total)? onProgress,
   }) async {
     final folder = await _downloadFolder();
+    // One APK at a time. A file from an earlier attempt, or from a release the
+    // user left on the shelf, must not stack up in the cache.
+    if (await folder.exists()) await folder.delete(recursive: true);
     await folder.create(recursive: true);
     final file = File('${folder.path}/EXIFolio-${update.version}.apk');
     final partial = File('${file.path}.part');

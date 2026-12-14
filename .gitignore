@@ -56,6 +56,9 @@ dist/
 /downloads/
 /preview/
 
+# Kotlin build session files from a Gradle build.
+/android/.kotlin/
+
 # Release signing. Keep the key and the passwords out of Git.
 /android/key.properties
 /android/app/frames-release.p12
