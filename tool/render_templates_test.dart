@@ -13,11 +13,11 @@ import 'package:exifframe/services/image_decoding.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _photo = '/tmp/exifsample/val-dorcia.jpg';
+const _photo = '/tmp/exifsample/tokyo-photo.jpg';
 const _quadPhotos = [
-  '/tmp/exifsample/val-dorcia-left.jpg',
-  '/tmp/exifsample/val-dorcia-house.jpg',
-  '/tmp/exifsample/val-dorcia-valley.jpg',
+  '/tmp/exifsample/tokyo-left.jpg',
+  '/tmp/exifsample/tokyo-mid.jpg',
+  '/tmp/exifsample/tokyo-right.jpg',
 ];
 const _outDir = 'preview/templates';
 
@@ -52,12 +52,12 @@ Future<void> _loadFonts() async {
 }
 
 const _caption = FrameCaption(
-  headline: 'Val d’Orcia, Italy',
-  details: 'Canon EOS 7D Mark II · 105mm · f/11 · 2s · ISO 100',
-  dateLine: '14 April 2018 · 06:12',
-  monthDay: 'April 14',
-  weekday: 'Saturday',
-  year: '2018',
+  headline: 'Tokyo, Japan',
+  details: 'Google Pixel 10 · 14.2mm · f/3 · 1/120 · ISO 107',
+  dateLine: '13 December 2026 · 17:56',
+  monthDay: 'December 13',
+  weekday: 'Sunday',
+  year: '2026',
 );
 
 void main() {
