@@ -118,12 +118,18 @@ class _Caption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: AppText.title.copyWith(
-        color: context.palette.ink,
-        fontSize: 20,
-        letterSpacing: -0.4,
+    // A narrow phone has room for the label and the theme switch only when
+    // the label shrinks a little. It stays on one line instead of wrapping.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        label,
+        style: AppText.title.copyWith(
+          color: context.palette.ink,
+          fontSize: 20,
+          letterSpacing: -0.4,
+        ),
       ),
     );
   }
