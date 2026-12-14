@@ -104,6 +104,44 @@ void main() {
     expect(AppUpdate.fromLatestRelease('not a release'), isNull);
   });
 
+  test('finds a rebuild of the same version', () {
+    expect(isNewerBuild('1.0.2', '1.0.2', 143, 141), isTrue);
+    expect(isNewerBuild('v1.0.2', '1.0.2', 143, 143), isFalse);
+    expect(isNewerBuild('1.0.2', '1.0.2', 141, 143), isFalse);
+    expect(isNewerBuild('1.0.2', '1.0.2', null, 0), isFalse);
+    expect(isNewerBuild('1.0.3', '1.0.2', 500, 0), isFalse);
+  });
+
+  test('reads the build number from the release version file', () {
+    expect(releaseNumber('1.0.2 143\n'), 143);
+    expect(releaseNumber('143'), 143);
+    expect(releaseNumber('1.0.2\n144'), 144);
+    expect(releaseNumber('1.0.2'), isNull);
+    expect(releaseNumber(''), isNull);
+  });
+
+  test('keeps the APK when the release also holds version.txt', () {
+    final update = AppUpdate.fromLatestRelease(
+      _release(assets: ['EXIFolio.apk', 'version.txt']),
+      release: 143,
+    );
+    expect(update!.apkUrl, 'https://example.com/EXIFolio.apk');
+    expect(update.release, 143);
+    expect(update.rebuilt, isFalse);
+    expect(update.asRebuild(144).rebuilt, isTrue);
+    expect(update.asRebuild(144).release, 144);
+  });
+
+  test('finds the version file in the release assets', () {
+    final assets = [
+      {'name': 'EXIFolio.apk', 'browser_download_url': 'https://a/APK'},
+      {'name': 'version.txt', 'browser_download_url': 'https://a/v'},
+    ];
+    expect(AppUpdate.assetUrl(assets, 'version.txt'), 'https://a/v');
+    expect(AppUpdate.assetUrl(assets, 'notes.txt'), isNull);
+    expect(AppUpdate.assetUrl('nope', 'version.txt'), isNull);
+  });
+
   test('compares versions by number, not by text', () {
     expect(isNewerVersion('0.10.0', '0.9.9'), isTrue);
     expect(isNewerVersion('0.6.0', '0.6.0'), isFalse);

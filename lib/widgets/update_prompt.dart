@@ -30,8 +30,12 @@ Future<void> showUpdatePrompt(
           style: AppText.title.copyWith(color: palette.ink, fontSize: 22),
         ),
         content: Text(
-          'Version ${update.version} is ready. You have ${AppInfo.version}. '
-          'The phone installs it over this copy, so your frames stay.',
+          update.rebuilt
+              ? 'A newer build of version ${update.version} is ready. '
+                    'The phone installs it over this copy, so your frames stay.'
+              : 'Version ${update.version} is ready. You have '
+                    '${AppInfo.version}. The phone installs it over this copy, '
+                    'so your frames stay.',
           style: AppText.note.copyWith(color: palette.inkSoft),
         ),
         actions: [

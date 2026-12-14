@@ -5,6 +5,13 @@ abstract final class AppInfo {
   static const version = '1.0.2';
   static const build = 10;
 
+  /// The CI build of this APK: the GitHub run number, from
+  /// `--dart-define=EXIFOLIO_RELEASE`. A local build is 0.
+  static const release = int.fromEnvironment(
+    'EXIFOLIO_RELEASE',
+    defaultValue: 0,
+  );
+
   static const summary =
       'EXIFolio reads the camera, lens, settings, date and place from a photo, '
       'then sets them in a paper frame you can save and post.';

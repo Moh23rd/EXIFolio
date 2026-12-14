@@ -14,6 +14,8 @@ class AppUpdate {
     required this.notes,
     required this.apkUrl,
     required this.pageUrl,
+    this.release,
+    this.rebuilt = false,
   });
 
   /// The release version with no `v` and no build number, for example `0.6.0`.
@@ -22,12 +24,32 @@ class AppUpdate {
   final String apkUrl;
   final String pageUrl;
 
+  /// The CI build number of the release, from its `version.txt`. Null when
+  /// the release has no such file.
+  final int? release;
+
+  /// True when the release has the version of this app but a later build, so
+  /// it is a rebuild of the same version, not a new version.
+  final bool rebuilt;
+
+  /// The same update, marked as a rebuild of [build].
+  AppUpdate asRebuild(int build) => AppUpdate(
+    version: version,
+    notes: notes,
+    apkUrl: apkUrl,
+    pageUrl: pageUrl,
+    release: build,
+    rebuilt: true,
+  );
+
   /// Reads the `latest` release of the public repository. [abis] are the
   /// processor types of the phone, best first. A release without an APK that
-  /// fits the phone is not an update, so it gives null.
+  /// fits the phone is not an update, so it gives null. [release] is the CI
+  /// build number that the release's `version.txt` gives.
   static AppUpdate? fromLatestRelease(
     Object? json, {
     List<String> abis = const [],
+    int? release,
   }) {
     if (json is! Map) return null;
     final tag = json['tag_name'];
@@ -41,7 +63,19 @@ class AppUpdate {
       notes: notes is String ? notes : '',
       apkUrl: apkUrl,
       pageUrl: page is String ? page : '',
+      release: release,
     );
+  }
+
+  /// The download link of a release file called [name], or null.
+  static String? assetUrl(Object? assets, String name) {
+    if (assets is! List) return null;
+    for (final asset in assets) {
+      if (asset is! Map) continue;
+      final url = asset['browser_download_url'];
+      if (asset['name'] == name && url is String) return url;
+    }
+    return null;
   }
 
   /// The download link of the update APK, if the release has one.
@@ -119,6 +153,31 @@ bool isNewerVersion(String candidate, String current) {
   return false;
 }
 
+bool _sameVersion(String candidate, String current) =>
+    normalizeVersion(candidate) == normalizeVersion(current);
+
+/// True when a release has the same version as the app but a later build.
+/// A release with no `version.txt` gives false, as does an older build.
+bool isNewerBuild(
+  String releaseVersion,
+  String current,
+  int? releaseBuild,
+  int currentBuild,
+) =>
+    _sameVersion(releaseVersion, current) &&
+    releaseBuild != null &&
+    releaseBuild > currentBuild;
+
+/// The CI build number in a `version.txt`, for example `1.0.2 143` or `143`.
+/// A file with no number gives null.
+int? releaseNumber(String text) {
+  for (final word in text.trim().split(RegExp(r'\s+')).reversed) {
+    final number = int.tryParse(word);
+    if (number != null && number >= 0) return number;
+  }
+  return null;
+}
+
 List<int>? _versionParts(String version) {
   final text = normalizeVersion(version);
   if (text.isEmpty) return null;
@@ -179,20 +238,63 @@ class AppUpdater {
         throw const AppUpdateException('The update server did not answer.');
       }
       final body = await response.transform(utf8.decoder).join();
+      final feed = jsonDecode(body);
       final update = AppUpdate.fromLatestRelease(
-        jsonDecode(body),
+        feed,
         abis: await _supportedAbis(),
       );
       if (update == null) {
         throw const AppUpdateException('The release has no APK.');
       }
-      return isNewerVersion(update.version, AppInfo.version) ? update : null;
+      if (isNewerVersion(update.version, AppInfo.version)) return update;
+      // The same version can be rebuilt and published again. The release then
+      // keeps its tag, and a small version.txt holds the new CI build number,
+      // so the phone can tell the two builds apart. Old releases have no such
+      // file: for them, the version number is the only test.
+      if (!_sameVersion(update.version, AppInfo.version)) return null;
+      final buildUrl = AppUpdate.assetUrl(
+        feed is Map ? feed['assets'] : null,
+        'version.txt',
+      );
+      if (buildUrl == null) return null;
+      final build = await _releaseNumber(client, buildUrl);
+      if (!isNewerBuild(
+        update.version,
+        AppInfo.version,
+        build,
+        AppInfo.release,
+      )) {
+        return null;
+      }
+      return update.asRebuild(build!);
     } on AppUpdateException {
       rethrow;
     } on Object catch (error) {
       throw AppUpdateException('The update check failed: $error');
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// The build number in the release's `version.txt`, or null when the file
+  /// is missing or unreadable. A failed read must not fail the update check.
+  Future<int?> _releaseNumber(HttpClient client, String url) async {
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'EXIFolio ${AppInfo.version}',
+      );
+      final response = await request.close().timeout(
+        const Duration(seconds: 10),
+      );
+      if (response.statusCode != HttpStatus.ok) {
+        await response.drain<void>();
+        return null;
+      }
+      return releaseNumber(await response.transform(utf8.decoder).join());
+    } on Object {
+      return null;
     }
   }
 

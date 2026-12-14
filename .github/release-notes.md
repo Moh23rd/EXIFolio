@@ -21,6 +21,8 @@ normal update. You do not need to uninstall anything.
   kilobytes, and the next start clears anything left behind.
 - **The update popup waits for you.** If you open Settings or a photo while
   the app checks for a release, the popup shows when the home page comes back.
+- **A rebuilt release still reaches you.** The app reads a small build file
+  next to the APK, so a new build under the same version number is found.
 - **The update speaks the same colour as the wordmark.** The UPDATE button and
   both progress bars use the highlighter yellow.
 - **One Day shows your phone.** The frame header prints the phone name, not a

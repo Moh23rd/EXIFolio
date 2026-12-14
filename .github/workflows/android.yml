@@ -132,7 +132,8 @@ jobs:
         run: |
           build=$((GITHUB_RUN_NUMBER + 100000))
           flutter build apk --release --split-per-abi \
-            --build-number=$build
+            --build-number=$build \
+            --dart-define=EXIFOLIO_RELEASE=$GITHUB_RUN_NUMBER
           cd build/app/outputs/flutter-apk
           for abi in arm64-v8a armeabi-v7a x86_64; do
             mv "app-$abi-release.apk" "EXIFolio-$abi.apk"
@@ -144,7 +145,8 @@ jobs:
       - name: Build the update APK
         run: |
           build=$((GITHUB_RUN_NUMBER + 100000))
-          flutter build apk --release --build-number=$build
+          flutter build apk --release --build-number=$build \
+            --dart-define=EXIFOLIO_RELEASE=$GITHUB_RUN_NUMBER
           cd build/app/outputs/flutter-apk
           mv app-release.apk EXIFolio.apk
           ls -lh EXIFolio.apk
@@ -169,10 +171,15 @@ jobs:
             exit 1
           fi
           dir=build/app/outputs/flutter-apk
+          # A small file next to the APKs holds the CI build number, so a
+          # phone can tell a rebuild of the same version from the old one:
+          # the version name alone cannot show it.
+          printf '%s %s\n' "$version" "$GITHUB_RUN_NUMBER" > "$dir/version.txt"
           assets=("$dir/EXIFolio.apk" \
             "$dir/EXIFolio-arm64-v8a.apk" \
             "$dir/EXIFolio-armeabi-v7a.apk" \
-            "$dir/EXIFolio-x86_64.apk")
+            "$dir/EXIFolio-x86_64.apk" \
+            "$dir/version.txt")
           gh release create "$tag" "${assets[@]}" \
             --title "EXIFolio $version" \
             --notes-file .github/release-notes.md \

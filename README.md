@@ -14,8 +14,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 7.0 or newer">
-  <img src="https://img.shields.io/badge/download-free-2E7D32" alt="Free to download">
-  <img src="https://img.shields.io/badge/photos-on%20the%20phone-F0E24C?labelColor=111111" alt="Photos stay on the phone">
+  <a href="https://github.com/Moh23rd/EXIFolio/releases/latest"><img src="https://img.shields.io/badge/download-latest-2E7D32" alt="Download the latest version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-F0E24C?labelColor=111111" alt="GNU General Public License v3.0"></a>
 </p>
 
 ---
@@ -66,7 +66,7 @@ the shape and the words.
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/frames/haze.webp" width="170" alt="Haze design"><br><strong>Haze</strong><br><sub>Blurred border, hairline edge.</sub></td>
-    <td align="center"><img src="docs/screenshots/frames/journal.webp" width="170" alt="One Day design"><br><strong>One Day</strong><br><sub>Wide blur, header and footer.</sub></td>
+    <td align="center"><img src="docs/screenshots/frames/journal.webp" width="170" alt="One Day design"><br><strong>One Day</strong><br><sub>Wide blur, your phone's name at the top.</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/frames/four.webp" width="170" alt="Four design"><br><strong>Four</strong><br><sub>Four photos, blurred page.</sub></td>
@@ -141,9 +141,10 @@ Android 7.0 (API 24) and newer.
 ## Updates
 
 The app checks the newest public GitHub release when it starts. If the release
-is newer, a small popup offers the update. If you are on another screen when
-the check ends, the popup waits for the home page. **Settings → Updates →
-Check now** does the same check by hand.
+is newer, a small popup offers the update. A release that is rebuilt with the
+same version is found too: the app reads a small build file next to the APK.
+If you are on another screen when the check ends, the popup waits for the home
+page. **Settings → Updates → Check now** does the same check by hand.
 
 Tap **Update**. The app downloads the release APK that fits the phone's
 processor type, then gives it to the Android installer. A phone that installed
@@ -192,8 +193,8 @@ other open fonts in `assets/fonts`. Each licence text sits next to its font.
 ## License
 
 EXIFolio is free software under the [GNU General Public License v3.0
-(GPLv3)](LICENSE). You can use, change and share the code. A copy you share,
-changed or not, stays under the same licence.
+(GPLv3)](LICENSE). Copyright (C) 2026 Moh23rd. You can use, change and share
+the code. A copy you share, changed or not, stays under the same licence.
 
 The licence covers the app's source code only. The photos and the fonts keep
 their own licences; see [Credits](#credits).
