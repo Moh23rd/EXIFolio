@@ -645,6 +645,20 @@ class _PortraitState extends State<_Portrait> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _warmNext();
+  }
+
+  /// Decodes the next photo before its turn, so the fade always opens on a
+  /// photo and never on an empty card.
+  void _warmNext() {
+    final photos = MakerProfile.portraits;
+    final next = photos[(_index + 1) % photos.length];
+    unawaited(precacheImage(AssetImage(next.asset), context));
+  }
+
+  @override
   void dispose() {
     _clock?.cancel();
     super.dispose();
@@ -655,6 +669,7 @@ class _PortraitState extends State<_Portrait> {
     setState(() {
       _index = (_index + 1) % MakerProfile.portraits.length;
     });
+    _warmNext();
   }
 
   @override
