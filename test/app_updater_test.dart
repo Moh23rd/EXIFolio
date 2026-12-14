@@ -25,14 +25,35 @@ void main() {
 
   test('picks the update APK out of a list of assets', () {
     final update = AppUpdate.fromLatestRelease(
-      _release(assets: ['app-arm64-v8a-release.apk', 'EXIFolio.apk']),
+      _release(
+        assets: [
+          'EXIFolio-arm64-v8a.apk',
+          'EXIFolio-armeabi-v7a.apk',
+          'EXIFolio-x86_64.apk',
+          'EXIFolio.apk',
+        ],
+      ),
     );
     expect(update!.apkUrl, 'https://example.com/EXIFolio.apk');
 
-    final single = AppUpdate.fromLatestRelease(
-      _release(assets: ['app-release.apk']),
+    final older = AppUpdate.fromLatestRelease(
+      _release(assets: ['app-arm64-v8a-release.apk', 'app-release.apk']),
     );
-    expect(single!.apkUrl, 'https://example.com/app-release.apk');
+    expect(older!.apkUrl, 'https://example.com/app-release.apk');
+  });
+
+  test('the device APKs alone are not an update', () {
+    final update = AppUpdate.fromLatestRelease(
+      _release(
+        assets: [
+          'EXIFolio-arm64-v8a.apk',
+          'EXIFolio-armeabi-v7a.apk',
+          'EXIFolio-x86_64.apk',
+          'notes.txt',
+        ],
+      ),
+    );
+    expect(update, isNull);
   });
 
   test('a release with no APK is not an update', () {

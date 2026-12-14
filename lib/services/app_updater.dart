@@ -49,13 +49,22 @@ class AppUpdate {
       final name = asset['name'];
       final url = asset['browser_download_url'];
       if (name is! String || url is! String) continue;
-      if (!name.toLowerCase().endsWith('.apk')) continue;
-      fallback ??= url;
       final lower = name.toLowerCase();
+      if (!lower.endsWith('.apk')) continue;
       if (lower == 'exifolio.apk' || lower == 'app-release.apk') return url;
+      // A device build fits one processor type. Never use one as the fallback:
+      // it would fail on another phone and the updater cannot choose the right
+      // one for the device.
+      if (_isDeviceBuild(lower)) continue;
+      fallback ??= url;
     }
     return fallback;
   }
+
+  /// True for `EXIFolio-arm64-v8a.apk` and the older `app-*-release.apk`
+  /// names. Each of those installs on one processor type only.
+  static bool _isDeviceBuild(String name) =>
+      name.startsWith('exifolio-') || name.startsWith('app-');
 }
 
 /// A failed update check or download. The text is for the log: the screens
