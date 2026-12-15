@@ -505,22 +505,38 @@ class EditorContentPanel extends StatelessWidget {
     required this.signature,
     required this.textBox,
     required this.alignment,
+    required this.noExif,
     required this.onEdit,
     required this.onAlignment,
+    required this.onHideNoExif,
   });
 
   final FrameText text;
   final String? signature;
   final String? textBox;
   final CaptionAlignment alignment;
+
+  /// True when the file has no camera data and the frame prints the
+  /// "No EXIF camera data" line in its place.
+  final bool noExif;
+
   final ValueChanged<EditorTextField> onEdit;
   final ValueChanged<CaptionAlignment> onAlignment;
 
+  /// Takes the "No EXIF camera data" line off the frame, or puts it back.
+  final VoidCallback onHideNoExif;
+
   @override
   Widget build(BuildContext context) {
+    final hidden = text.details != null && text.details!.trim().isEmpty;
+    final typed = text.details != null && text.details!.trim().isNotEmpty;
     final rows = <(EditorTextField, String?, String)>[
       (EditorTextField.headline, text.headline, 'From the file'),
-      (EditorTextField.details, text.details, 'From the file'),
+      (
+        EditorTextField.details,
+        text.details,
+        hidden ? 'Hidden' : (noExif ? FrameCaption.noExif : 'From the file'),
+      ),
       (EditorTextField.date, text.date, 'From the file'),
       (EditorTextField.signature, signature, 'Add a signature'),
       (EditorTextField.textBox, textBox, 'Add a text box'),
@@ -567,7 +583,7 @@ class EditorContentPanel extends StatelessWidget {
                 spacing: gap,
                 runSpacing: gap,
                 children: [
-                  for (var index = 0; index < rows.length; index++)
+                  for (var index = 0; index < rows.length; index++) ...[
                     SizedBox(
                       width: index == rows.length - 1
                           ? constraints.maxWidth
@@ -579,11 +595,106 @@ class EditorContentPanel extends StatelessWidget {
                         onTap: () => onEdit(rows[index].$1),
                       ),
                     ),
+                    // A photo with no camera data prints a stand-in line. The
+                    // switch sits under the Caption tile, so it is in reach
+                    // the moment the tab opens; a typed caption replaces it.
+                    if (index == 1 && noExif && !typed)
+                      SizedBox(
+                        width: constraints.maxWidth,
+                        child: _OptionTile(
+                          key: const Key('no-exif-option'),
+                          label: "Hide '${FrameCaption.noExif}'",
+                          value: hidden,
+                          onTap: onHideNoExif,
+                        ),
+                      ),
+                  ],
                 ],
               );
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One on/off option, in the same soft tile as the text lines. The switch
+/// shows the state, and the whole tile is the target.
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final corners = context.corners;
+    return Semantics(
+      button: true,
+      toggled: value,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: ShapeDecoration(
+            color: palette.soft,
+            shape: corners.shape(11),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.value.copyWith(
+                    color: palette.ink,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOut,
+                width: 38,
+                height: 22,
+                padding: const EdgeInsets.all(3),
+                alignment: value
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
+                decoration: ShapeDecoration(
+                  color: value
+                      ? palette.ink
+                      : palette.ink.withValues(alpha: 0.16),
+                  shape: const StadiumBorder(),
+                ),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: value
+                        ? palette.paper
+                        : palette.ink.withValues(alpha: 0.55),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -622,6 +733,12 @@ class EditorColourPanel extends StatefulWidget {
   State<EditorColourPanel> createState() => _EditorColourPanelState();
 }
 
+/// The three pages of the colour panel. The page stays where the user put it:
+/// a photo colour picked on the Adaptive page leaves that page open, so the
+/// next colour is one tap away. The Colour tab holds the hue, saturation and
+/// lightness sliders for the chosen colour.
+enum _ColourView { colour, blur, adaptive }
+
 class _EditorColourPanelState extends State<EditorColourPanel> {
   /// The panel's own scroll, so a mode change can start from the top.
   final ScrollController _scroll = ScrollController();
@@ -630,19 +747,35 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
   final TextEditingController _hex = TextEditingController();
 
   late HSLColor _hsl;
-  late bool _blur;
-  late bool _adaptive;
+  late _ColourView _view;
   late double _strength;
+
+  /// True while the next [widget.paper] update is the echo of this panel's
+  /// own change. The panel keeps its page and its values then; a paper changed
+  /// from outside, by undo, reset or another template, brings its own page.
+  bool _own = false;
 
   Color get _color => _hsl.toColor();
 
   FramePaper? get _templatePaper => widget.templatePaper;
 
-  FramePaper get _value => _adaptive
-      ? const FramePaper.adaptive()
-      : (_blur
-            ? FramePaper.blur(strength: _strength)
-            : FramePaper.color(_color));
+  FramePaper get _value => switch (_view) {
+    _ColourView.adaptive => const FramePaper.adaptive(),
+    _ColourView.blur => FramePaper.blur(strength: _strength),
+    _ColourView.colour => FramePaper.color(_color),
+  };
+
+  /// The solid paper colour the user picked. Null for the template, blur and
+  /// adaptive papers, which print none of the swatches as chosen.
+  Color? get _solid {
+    final paper = widget.paper;
+    return paper != null && !paper.adaptive && !paper.blur ? paper.color : null;
+  }
+
+  /// The page a paper belongs to.
+  static _ColourView _viewFor(FramePaper? paper) => paper?.adaptive == true
+      ? _ColourView.adaptive
+      : (paper?.blur == true ? _ColourView.blur : _ColourView.colour);
 
   @override
   void initState() {
@@ -660,6 +793,9 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
   @override
   void didUpdateWidget(covariant EditorColourPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final own = _own;
+    _own = false;
+    if (own) return;
     if (oldWidget.paper != widget.paper ||
         oldWidget.templatePaper != widget.templatePaper) {
       _sync();
@@ -668,47 +804,51 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
 
   void _sync() {
     final paper = widget.paper ?? _templatePaper;
-    _adaptive = paper?.adaptive ?? false;
+    _view = _viewFor(paper);
     _hsl = HSLColor.fromColor(widget.paper?.color ?? widget.templateColour);
-    _blur = !_adaptive && (paper?.blur ?? false);
     _strength = paper?.blur == true
         ? paper!.strength
         : FramePaper.defaultBlurStrength;
     _hex.text = _hexText(_color);
   }
 
-  void _pick(FramePaper? paper) {
+  /// Sends a paper to the editor and marks the update as this panel's own.
+  void _send(FramePaper? paper) {
+    _own = true;
+    widget.onChanged(paper);
+  }
+
+  /// Uses [paper] as the paper. [samePage] keeps the Adaptive page open when
+  /// the paper is one of the photo colours picked there.
+  void _pick(FramePaper? paper, {bool samePage = false}) {
     widget.onStart();
     // The pages differ in height. Start at the top, so a shorter page can
     // never clamp the scroll and shift under the thumb.
-    final nextBlur = paper == null
-        ? (_templatePaper?.blur ?? false)
-        : paper.blur;
-    final nextAdaptive = paper == null
-        ? (_templatePaper?.adaptive ?? false)
-        : paper.adaptive;
-    if ((nextBlur != _blur || nextAdaptive != _adaptive) &&
-        _scroll.hasClients) {
+    final next = samePage && _view == _ColourView.adaptive
+        ? _ColourView.adaptive
+        : _viewFor(paper ?? _templatePaper);
+    if (next != _view && _scroll.hasClients) {
       _scroll.jumpTo(0);
     }
+    HSLColor? hsl;
+    double? strength;
+    if (paper == null) {
+      hsl = HSLColor.fromColor(widget.templateColour);
+      strength = _templatePaper?.strength ?? FramePaper.defaultBlurStrength;
+    } else if (paper.adaptive) {
+      hsl = HSLColor.fromColor(widget.photoPalette.paper);
+    } else if (paper.blur) {
+      strength = paper.strength;
+    } else {
+      hsl = HSLColor.fromColor(paper.color!);
+    }
     setState(() {
-      _adaptive = nextAdaptive;
-      if (paper == null) {
-        _hsl = HSLColor.fromColor(widget.templateColour);
-        _blur = _templatePaper?.blur ?? false;
-        _strength = _templatePaper?.strength ?? FramePaper.defaultBlurStrength;
-      } else if (paper.adaptive) {
-        _blur = false;
-        _hsl = HSLColor.fromColor(widget.photoPalette.paper);
-      } else if (paper.blur) {
-        _blur = true;
-        _strength = paper.strength;
-      } else {
-        _blur = false;
-        _hsl = HSLColor.fromColor(paper.color!);
-      }
+      _view = next;
+      if (hsl != null) _hsl = hsl;
+      if (strength != null) _strength = strength;
+      _hex.text = _hexText(_color);
     });
-    widget.onChanged(paper);
+    _send(paper);
     widget.onEnd();
   }
 
@@ -716,22 +856,22 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
     widget.onStart();
     if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {
-      _adaptive = true;
-      _blur = false;
+      _view = _ColourView.adaptive;
       _hsl = HSLColor.fromColor(widget.photoPalette.paper);
+      _hex.text = _hexText(_color);
     });
-    widget.onChanged(const FramePaper.adaptive());
+    _send(const FramePaper.adaptive());
     widget.onEnd();
   }
 
   void _drag(double value, HSLColor Function(HSLColor, double) apply) {
     setState(() => _hsl = apply(_hsl, value));
-    widget.onChanged(_value);
+    _send(_value);
   }
 
   void _dragStrength(double value) {
     setState(() => _strength = value);
-    widget.onChanged(FramePaper.blur(strength: value));
+    _send(FramePaper.blur(strength: value));
   }
 
   static String _hexText(Color colour) =>
@@ -745,7 +885,8 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
     final value = int.tryParse(text, radix: 16);
     if (value == null) return;
     final colour = Color(0xFF000000 | value);
-    if (!_blur && !_adaptive && colour.toARGB32() == _color.toARGB32()) {
+    if (_view == _ColourView.colour &&
+        colour.toARGB32() == _color.toARGB32()) {
       return;
     }
     _pick(FramePaper.color(colour));
@@ -832,10 +973,10 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
               Expanded(
                 child: _Segment(
                   label: 'Colour',
-                  selected: !_blur && !_adaptive,
-                  onTap: _blur || _adaptive
-                      ? () => _pick(FramePaper.color(_color))
-                      : null,
+                  selected: _view == _ColourView.colour,
+                  onTap: _view == _ColourView.colour
+                      ? null
+                      : () => _pick(FramePaper.color(_color)),
                   dim: false,
                 ),
               ),
@@ -843,8 +984,8 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
               Expanded(
                 child: _Segment(
                   label: 'Blur',
-                  selected: _blur,
-                  onTap: _blur
+                  selected: _view == _ColourView.blur,
+                  onTap: _view == _ColourView.blur
                       ? null
                       : () => _pick(FramePaper.blur(strength: _strength)),
                   dim: false,
@@ -854,8 +995,14 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
               Expanded(
                 child: _Segment(
                   label: 'Adaptive',
-                  selected: _adaptive,
-                  onTap: _adaptive ? null : _pickAdaptive,
+                  selected: _view == _ColourView.adaptive,
+                  // A photo colour picked on this page keeps it open, so the
+                  // next one is a tap away. Tapping Adaptive again brings the
+                  // adaptive paper itself back.
+                  onTap: _view == _ColourView.adaptive &&
+                          ((widget.paper ?? _templatePaper)?.adaptive ?? false)
+                      ? null
+                      : _pickAdaptive,
                   dim: false,
                 ),
               ),
@@ -874,13 +1021,13 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
               alignment: Alignment.topCenter,
               children: [...previous, ?current],
             ),
-            child: _adaptive
+            child: _view == _ColourView.adaptive
                 ? _adaptivePage()
                 : AnimatedCrossFade(
                     key: const ValueKey('colour-blur'),
                     duration: const Duration(milliseconds: 220),
                     sizeCurve: Curves.easeOutCubic,
-                    crossFadeState: _blur
+                    crossFadeState: _view == _ColourView.blur
                         ? CrossFadeState.showSecond
                         : CrossFadeState.showFirst,
                     alignment: Alignment.topCenter,
@@ -888,7 +1035,7 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
                     // and the panel can close the gap under it.
                     layoutBuilder: _modeStack,
                     firstChild: IgnorePointer(
-                      ignoring: _blur,
+                      ignoring: _view != _ColourView.colour,
                       child: Column(
                         key: const Key('colour-page'),
                         mainAxisSize: MainAxisSize.min,
@@ -976,7 +1123,7 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
                       ),
                     ),
                     secondChild: IgnorePointer(
-                      ignoring: !_blur,
+                      ignoring: _view != _ColourView.blur,
                       child: Column(
                         key: const Key('blur-page'),
                         mainAxisSize: MainAxisSize.min,
@@ -1019,8 +1166,8 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
   /// The adaptive paper: the five colours of the photo, and how they are used.
   Widget _adaptivePage() {
     final palette = context.palette;
-    final corners = context.corners;
     final colours = widget.photoPalette.swatches;
+    final solid = _solid?.toARGB32();
     return Column(
       key: const ValueKey('adaptive'),
       mainAxisSize: MainAxisSize.min,
@@ -1031,20 +1178,12 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
           children: [
             for (var index = 0; index < colours.length; index++) ...[
               if (index > 0) const SizedBox(width: 6),
-              Semantics(
-                button: true,
+              _ColourDot(
+                color: colours[index],
+                selected: solid == colours[index].toARGB32(),
                 label: 'Use photo colour ${index + 1}',
-                child: GestureDetector(
-                  onTap: () => _pick(FramePaper.color(colours[index])),
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: ShapeDecoration(
-                      color: colours[index],
-                      shape: corners.shape(8),
-                    ),
-                  ),
-                ),
+                onTap: () =>
+                    _pick(FramePaper.color(colours[index]), samePage: true),
               ),
             ],
           ],
@@ -1052,7 +1191,8 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
         const SizedBox(height: 10),
         Text(
           'Tap a photo colour to use it as the paper. The Adaptive design '
-          'prints these five colours at its foot.',
+          'prints these five colours at its foot. Stay here to pick another, '
+          'or open Colour for hue, saturation and lightness.',
           style: AppText.note.copyWith(
             color: palette.inkSoft,
             fontSize: 12,
@@ -1110,11 +1250,7 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
             for (final color in frameColorPresets) ...[
               _ColourDot(
                 color: color,
-                selected:
-                    widget.paper != null &&
-                    !_blur &&
-                    !_adaptive &&
-                    color.toARGB32() == _color.toARGB32(),
+                selected: _solid?.toARGB32() == color.toARGB32(),
                 onTap: () => _pick(FramePaper.color(color)),
               ),
               const SizedBox(width: 10),

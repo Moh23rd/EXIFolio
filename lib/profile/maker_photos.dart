@@ -20,12 +20,31 @@ abstract final class MakerPhotos {
   /// The list the last visit read, so a phone with no network still turns.
   static const _storeKey = 'maker_photos';
 
+  /// The list read in this run, so the maker card can start on it at once.
+  static List<String>? _remembered;
+
+  /// The list already read, if any. A page reads this on its first frame, so
+  /// it never opens on the photos inside the app when a real list is known.
+  static List<String> get remembered => _remembered ?? const [];
+
   /// The photo links. An empty list means the app uses its own photos.
   static Future<List<String>> load() async {
     final fresh = await _fetch();
-    if (fresh == null) return _parse(await _stored());
+    if (fresh == null) return cached();
+    _remembered = fresh;
     await _store(jsonEncode(fresh));
     return fresh;
+  }
+
+  /// The list the last visit saw: from memory first, then from the phone.
+  /// It answers without the network, so the right photo is on hand before the
+  /// page opens. An empty list means there is no saved list yet.
+  static Future<List<String>> cached() async {
+    final known = _remembered;
+    if (known != null) return known;
+    final links = _parse(await _stored());
+    if (links.isNotEmpty) _remembered = links;
+    return links;
   }
 
   /// Reads the list. Null when the file cannot be read, so the caller keeps

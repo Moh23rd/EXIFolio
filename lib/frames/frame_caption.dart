@@ -59,6 +59,9 @@ class FrameCaption {
   /// Serif line, normally the place: `Kamakura, Japan`.
   final String? headline;
 
+  /// The line a frame shows when the photo has no camera data at all.
+  static const noExif = 'No EXIF camera data';
+
   /// Settings line: `SONY A7 III · FE 35MM F1.8 · 35MM · F/1.8 · 1/250 · ISO 400`.
   final String details;
 
@@ -84,7 +87,7 @@ class FrameCaption {
     final details = exif.detailsLine;
     return FrameCaption(
       headline: exif.placeName,
-      details: details.isEmpty ? 'No EXIF camera data' : details,
+      details: details.isEmpty ? noExif : details,
       dateLine: exif.captionDate,
       monthDay: exif.monthDay,
       weekday: exif.weekday,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -259,40 +260,48 @@ class _ProfileScreenState extends State<ProfileScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            FadeTransition(
-              opacity: _wordsIn,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.09),
-                  end: Offset.zero,
-                ).animate(_wordsIn),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text.rich(
-                      TextSpan(
-                        style: AppText.display.copyWith(
-                          fontSize: wide ? 50 : 54,
-                          letterSpacing: -2.2,
-                          color: context.palette.ink,
-                        ),
-                        children: [
-                          const TextSpan(text: 'Moh'),
-                          TextSpan(
-                            text: '23rd',
-                            style: AppText.display.copyWith(
-                              fontSize: wide ? 50 : 54,
-                              letterSpacing: -2.2,
-                              fontStyle: FontStyle.italic,
-                              color: context.palette.ink,
-                            ),
+            SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.09),
+                end: Offset.zero,
+              ).animate(_wordsIn),
+              // The name fades through its own ink, not an Opacity layer: on
+              // Android an opacity layer can cut a pixel off the top of the
+              // glyphs while the name is still showing.
+              child: AnimatedBuilder(
+                animation: _wordsIn,
+                builder: (context, _) {
+                  final ink = context.palette.ink.withValues(
+                    alpha: _wordsIn.value,
+                  );
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text.rich(
+                        TextSpan(
+                          style: AppText.display.copyWith(
+                            fontSize: wide ? 50 : 54,
+                            letterSpacing: -2.2,
+                            color: ink,
                           ),
-                        ],
+                          children: [
+                            const TextSpan(text: 'Moh'),
+                            TextSpan(
+                              text: '23rd',
+                              style: AppText.display.copyWith(
+                                fontSize: wide ? 50 : 54,
+                                letterSpacing: -2.2,
+                                fontStyle: FontStyle.italic,
+                                color: ink,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 14),
@@ -305,9 +314,9 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 18),
-            FadeTransition(
-              opacity: _metaIn,
-              child: Text(
+            AnimatedBuilder(
+              animation: _metaIn,
+              builder: (context, _) => Text(
                 MakerProfile.tagline,
                 style:
                     const TextStyle(
@@ -317,9 +326,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                       height: 1.2,
                       color: AppPalette.marker,
                     ).copyWith(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFFF0E24C)
-                          : context.palette.ink,
+                      color: (Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFFF0E24C)
+                              : context.palette.ink)
+                          .withValues(alpha: _metaIn.value),
                     ),
               ),
             ),
@@ -591,19 +601,20 @@ class _ProfileScreenState extends State<ProfileScreen>
                         children: [
                           const BackArrow(),
                           Expanded(
-                            child: Opacity(
-                              opacity: title.clamp(0.0, 1.0),
-                              // The word glides up as the bar takes it in,
-                              // so it arrives instead of blinking on.
-                              child: Transform.translate(
-                                offset: Offset(0, 9 * (1 - title)),
-                                child: Center(
-                                  child: Text(
-                                    MakerProfile.name.toUpperCase(),
-                                    style: AppText.micro.copyWith(
-                                      color: palette.ink,
-                                      letterSpacing: 2.4,
+                            // The word glides up as the bar takes it in, and
+                            // fades through its own ink, not an Opacity layer:
+                            // on Android an opacity layer can cut the top of
+                            // the glyphs while the word is still showing.
+                            child: Transform.translate(
+                              offset: Offset(0, 9 * (1 - title)),
+                              child: Center(
+                                child: Text(
+                                  MakerProfile.name.toUpperCase(),
+                                  style: AppText.micro.copyWith(
+                                    color: palette.ink.withValues(
+                                      alpha: title.clamp(0.0, 1.0),
                                     ),
+                                    letterSpacing: 2.4,
                                   ),
                                 ),
                               ),
@@ -646,9 +657,12 @@ class _PortraitState extends State<_Portrait> {
   Timer? _clock;
   int _index = 0;
 
-  /// The photos on the card. They start as the files inside the app, and the
-  /// list in the repository takes over once it arrives.
-  List<String> _photos = MakerProfile.portraits;
+  /// The photos on the card. The card starts on the list this run already
+  /// knows, so it never opens on the bundled shots before the real ones. The
+  /// files inside the app stand in only when no list has ever loaded.
+  List<String> _photos = MakerPhotos.remembered.isNotEmpty
+      ? MakerPhotos.remembered
+      : MakerProfile.portraits;
 
   @override
   void initState() {
@@ -663,11 +677,19 @@ class _PortraitState extends State<_Portrait> {
     _warmNext();
   }
 
-  /// Takes the links from the list when it has any. The photo inside the app
-  /// stays on screen until then, so the card is never empty.
+  /// Takes the links from the list when it has any and they differ from the
+  /// photos on the card. The same list changes nothing, so the first photo is
+  /// not shown again. A new list waits until its first photo is decoded, so
+  /// the card never drops to a bare sheet while the list takes over.
   Future<void> _readList() async {
     final links = await MakerPhotos.load();
     if (!mounted || links.isEmpty) return;
+    if (listEquals(links, _photos)) {
+      _warmNext();
+      return;
+    }
+    await precacheImage(_imageFor(links.first), context, onError: (_, _) {});
+    if (!mounted) return;
     setState(() {
       _photos = links;
       _index = 0;

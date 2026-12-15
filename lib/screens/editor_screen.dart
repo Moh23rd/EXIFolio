@@ -493,6 +493,17 @@ class _EditorScreenState extends State<EditorScreen> {
     });
   }
 
+  /// Takes the "No EXIF camera data" line off the frame, or puts it back.
+  /// A photo with no camera data gets a clean caption when the user asks.
+  void _toggleNoExif() {
+    final hidden = _text.details != null && _text.details!.trim().isEmpty;
+    _commit(() {
+      _text = hidden
+          ? _text.copyWith(clearDetails: true)
+          : _text.copyWith(details: '');
+    });
+  }
+
   Future<void> _openAspect() async {
     final session = _current;
     if (session == null) return;
@@ -1136,8 +1147,10 @@ class _EditorScreenState extends State<EditorScreen> {
         signature: _signature,
         textBox: _textBox,
         alignment: _alignment ?? _template.captionAlignment,
+        noExif: _baseCaption(session).details == FrameCaption.noExif,
         onEdit: _openText,
         onAlignment: (alignment) => _commit(() => _alignment = alignment),
+        onHideNoExif: _toggleNoExif,
       ),
       EditorTab.colour => EditorColourPanel(
         paper: _paper,

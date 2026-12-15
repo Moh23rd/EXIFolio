@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
 import '../guide/guide_controller.dart';
+import '../profile/maker_photos.dart';
 import '../profile/maker_profile.dart';
 import '../services/app_updater.dart';
 import '../settings/settings_controller.dart';
@@ -31,6 +34,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// The pull of the maker door, shared with the grain above the page.
   final ValueNotifier<double> _pull = ValueNotifier(0);
   bool _makerOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_warmMaker());
+  }
+
+  /// Reads the maker photo list and decodes its first photos while the user is
+  /// still on this page, so the maker page opens on the real photo and never
+  /// shows a bundled one for a moment. A failed read stays quiet: the maker
+  /// page falls back to the app photos on its own.
+  Future<void> _warmMaker() async {
+    var links = await MakerPhotos.cached();
+    if (links.isEmpty) links = await MakerPhotos.load();
+    if (links.isEmpty) return;
+    for (final link in links.take(2)) {
+      if (!mounted) return;
+      if (!link.startsWith('https:')) continue;
+      await precacheImage(NetworkImage(link), context, onError: (_, _) {});
+    }
+  }
 
   @override
   void dispose() {

@@ -98,7 +98,9 @@ class _MakerGrainLayerState extends State<MakerGrainLayer>
         // soft, and the veil hides them while the wash lifts it away. A small
         // blur radius costs far less to draw than a wide one, and at this
         // veil the eye cannot tell the difference, so a slow phone keeps up.
-        final veil = math.pow(p, 1.5).toDouble() * 0.9;
+        // At full pull the veil is the paper itself, so the fade is solid
+        // black in the dark theme and solid white in the light one.
+        final veil = math.pow(p, 1.5).toDouble();
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -110,18 +112,18 @@ class _MakerGrainLayerState extends State<MakerGrainLayer>
             ),
             if (widget.ghost != null)
               Center(
-                child: Opacity(
-                  opacity: value * 0.06,
-                  child: Transform.translate(
-                    offset: Offset(0, 26.0 * (1 - value)),
-                    child: Text(
-                      widget.ghost!,
-                      maxLines: 1,
-                      style: AppText.display.copyWith(
-                        fontSize: 58,
-                        letterSpacing: -2,
-                        color: palette.ink,
-                      ),
+                child: Transform.translate(
+                  offset: Offset(0, 26.0 * (1 - value)),
+                  child: Text(
+                    widget.ghost!,
+                    maxLines: 1,
+                    // The faint word fades through its own ink, not an
+                    // Opacity layer: on Android an opacity layer can cut a
+                    // pixel off the top and bottom of the glyphs.
+                    style: AppText.display.copyWith(
+                      fontSize: 58,
+                      letterSpacing: -2,
+                      color: palette.ink.withValues(alpha: value * 0.06),
                     ),
                   ),
                 ),

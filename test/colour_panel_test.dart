@@ -175,17 +175,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(paper()?.adaptive, isTrue);
 
-    // Each swatch is a button that makes that photo colour the paper.
+    // Each swatch is a button that makes that photo colour the paper. The
+    // adaptive page stays open and marks the chosen swatch, so the user can
+    // pick another photo colour at once, or go to Colour for the sliders.
     final swatches = find.byKey(const Key('adaptive-swatches'));
     expect(swatches, findsOneWidget);
-    await tester.tap(
-      find
-          .descendant(of: swatches, matching: find.byType(GestureDetector))
-          .first,
-    );
+    Finder swatch(int index) => find
+        .descendant(of: swatches, matching: find.byType(GestureDetector))
+        .at(index);
+    bool chosen(int index) => tester
+        .widget<Semantics>(
+          find.ancestor(of: swatch(index), matching: find.byType(Semantics)).first,
+        )
+        .properties
+        .selected!;
+    final colours = session.palette.swatches;
+    expect(chosen(0), isFalse);
+
+    await tester.tap(swatch(0));
     await tester.pumpAndSettle();
     expect(paper()?.adaptive, isFalse);
-    expect(paper()?.color, isNotNull);
+    expect(paper()?.color, colours[0]);
+    expect(find.textContaining('Tap a photo colour'), findsOneWidget);
+    expect(find.text('Lightness'), findsNothing);
+    expect(chosen(0), isTrue);
+    expect(chosen(1), isFalse);
+
+    await tester.tap(swatch(1));
+    await tester.pumpAndSettle();
+    expect(paper()?.color, colours[1]);
+    expect(chosen(0), isFalse);
+    expect(chosen(1), isTrue);
+
+    // The Colour tab opens the sliders on the colour picked here.
+    await tester.tap(
+      find.descendant(of: colourPanel, matching: find.text('Colour')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Lightness'), findsOneWidget);
+    expect(paper()?.color, colours[1]);
 
     // A typed hex code applies as soon as six digits are present.
     await tester.ensureVisible(find.byKey(const Key('colour-hex')));
