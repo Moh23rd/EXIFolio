@@ -21,7 +21,7 @@ Attach `docs/banner.png`.
 ### Reply 1
 
 ```
-EXIFolio reads the camera, lens, shutter, date and place from the file, then sets the photo in a paper frame. 16 designs, your paper, your words, your shape.
+EXIFolio reads the camera, lens, shutter, date and place from the file, then sets the photo in a paper frame. 17 designs, your paper, your words, your shape. Handwritten adds a pen caption and signature you can edit.
 
 Every change shows in the frame as you make it.
 ```
@@ -62,7 +62,7 @@ Every photo already holds the story: the camera, the lens, the shutter, the
 date, the place. EXIFolio reads it and sets the photo in a paper frame with
 those words in type. It looks like a print, not a filter.
 
-• 16 designs, from a warm paper card to a museum wall
+• 17 designs, from a warm paper card to a museum wall, plus Handwritten with an editable caption and signature
 • Your paper: colours, sliders, a blur of the photo, or a palette read from it
 • Your words: headline, caption, date, place, GPS, signature
 • 1:1, 4:5, 3:2, 9:16, or the photo's own shape
@@ -96,7 +96,7 @@ I could not find an Android app that did this the way I wanted, so I built one
 for my own photos. It is public now.
 
 Pick a photo. The app reads the camera, lens, shutter, date and place, and sets
-it in a paper frame. 16 designs, your paper, your words.
+it in a paper frame. 17 designs, including Handwritten, your paper, your words.
 
 It also saves clean copies with no photo data: no hidden tags, only pixels.
 

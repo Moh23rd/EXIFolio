@@ -46,9 +46,9 @@ analytics. Your photos never leave the device.
   </tr>
 </table>
 
-## The sixteen designs
+## The seventeen designs
 
-One photo, one caption, sixteen settings. Pick a design, then change the paper,
+One photo, one caption, seventeen designs. Pick a design, then change the paper,
 the shape and the words.
 
 <table>
@@ -84,6 +84,9 @@ the shape and the words.
     <td align="center"><img src="docs/screenshots/frames/ambient-glass.webp" width="170" alt="Ambient Glass design"><br><strong>Ambient Glass</strong><br><sub>Heavy blur, white keyline.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/adaptive.webp" width="170" alt="Adaptive design"><br><strong>Adaptive</strong><br><sub>Full-bleed, palette strip.</sub></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/frames/handwritten.webp" width="170" alt="Handwritten design"><br><strong>Handwritten</strong><br><sub>Handwritten caption, script signature.</sub></td>
+  </tr>
 </table>
 
 The previews use a photograph of the Tokyo skyline at night. See the
@@ -93,7 +96,7 @@ The previews use a photograph of the Tokyo skyline at night. See the
 
 1. **Choose a photo.** The app reads the file on the phone: the camera, the
    lens, the exposure, the date and the GPS.
-2. **Make it yours.** Pick one of sixteen designs. Change the paper, the shape,
+2. **Make it yours.** Pick one of seventeen designs. Change the paper, the shape,
    the words and the caption position. The frame shows every change at once.
 3. **Save it.** The frame is saved at the photo's own pixels, in the photo's
    own format, capped at 5000 px on the long edge and 28 million pixels.
@@ -102,7 +105,7 @@ The previews use a photograph of the Tokyo skyline at night. See the
 
 | Feature | What it does |
 | --- | --- |
-| **Sixteen designs** | From a warm paper card to a museum wall. See the gallery above. |
+| **Seventeen designs** | From a warm paper card to a museum wall. See the gallery above. |
 | **Paper** | Hue, saturation and lightness sliders, a row of paper colours, a **Blur** of the photo, or an **Adaptive** page colour and five swatches read from the photo. The ink follows a dark paper so the words stay readable. |
 | **Shape** | Auto, 1:1, 4:5, 3:2 or 9:16. The frame grows around the photo, so no part of it is lost. The extra space takes the paper or the blur. |
 | **Preview** | In portrait the frame stays above the controls. On a landscape screen 560 px wide or more, it sits beside them. The full-preview button shows it on a dark page. |

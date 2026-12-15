@@ -50,6 +50,8 @@ Future<void> _loadFonts() async {
   await load('Oswald', ['assets/fonts/Oswald-300.ttf']);
   await load('Archivo', ['assets/fonts/Archivo-400.ttf']);
   await load('JetBrainsMono', ['assets/fonts/JetBrainsMono-400.ttf']);
+  await load('IndieFlower', ['assets/fonts/IndieFlower-Regular.ttf']);
+  await load('Sacramento', ['assets/fonts/Sacramento-Regular.ttf']);
 }
 
 const _caption = FrameCaption(

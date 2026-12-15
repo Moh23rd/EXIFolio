@@ -49,8 +49,9 @@ Open the file and tap **Install**. Your frames and settings stay.
 ## New to EXIFolio?
 
 EXIFolio reads the camera, lens, shutter, ISO, date and place from a photo, and
-sets the photo in a paper frame with those words in type. Sixteen designs, your
-paper, your words, your shape. It also saves a clean copy of any photo with no
+sets the photo in a paper frame with those words in type. Seventeen designs,
+including Handwritten with an editable caption and signature, your paper, your
+words, your shape. It also saves a clean copy of any photo with no
 camera, date, place or other hidden data.
 
 There is no account, no cloud, no ad and no analytics. Photos stay on the
