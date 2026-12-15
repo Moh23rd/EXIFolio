@@ -345,6 +345,11 @@ class MainActivity : FlutterActivity() {
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // Android reuses the installer task when one is still open. A
+                // success screen left in the background would then come back
+                // instead of the installer for the new APK. Clear that task
+                // so every update starts at the install screen.
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
             startActivity(intent)
             result.success(true)
         } catch (error: Throwable) {
