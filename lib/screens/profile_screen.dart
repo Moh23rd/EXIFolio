@@ -356,6 +356,7 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   Widget _reveal(int index, {required Key key, required Widget child}) {
     final shown = _shown.contains(index);
+    final ground = context.palette.paper.withValues(alpha: 1 / 255);
     return KeyedSubtree(
       key: key,
       child: TweenAnimationBuilder<double>(
@@ -367,7 +368,26 @@ class _ProfileScreenState extends State<ProfileScreen>
           opacity: value,
           child: Transform.translate(
             offset: Offset(0, 26 * (1 - value)),
-            child: child,
+            // An opacity layer clips to the box it paints. On Android a text
+            // blob can report bounds a pixel too small, so the top of the
+            // glyphs gets cut while the section fades. A ground in the paper
+            // colour, three points past the section on every side, gives the
+            // layer a box wider than the text; at one part in 255 the ground
+            // cannot be seen on the paper.
+            child: Stack(
+              fit: StackFit.passthrough,
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: -3,
+                  right: -3,
+                  top: -3,
+                  bottom: -3,
+                  child: ColoredBox(color: ground),
+                ),
+                ?child,
+              ],
+            ),
           ),
         ),
       ),
