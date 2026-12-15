@@ -128,4 +128,17 @@ fetch "$BASE/archivo/OFL.txt" "$DEST/ARCHIVO-LICENSE.txt" \
 fetch "$BASE/jetbrainsmono/OFL.txt" "$DEST/JETBRAINSMONO-LICENSE.txt" \
   "b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d"
 
+# The handwritten note: an upright pen hand for the caption and a thin script
+# for the signature.
+fetch "$BASE/indieflower/IndieFlower-Regular.ttf" \
+  "$DEST/IndieFlower-Regular.ttf" \
+  "ccc94b22b156e9c5dfe50fd051f01b097600b252c24473e624bb43a143140a94"
+fetch "$BASE/sacramento/Sacramento-Regular.ttf" \
+  "$DEST/Sacramento-Regular.ttf" \
+  "9341fda10adbfeb7efc94302b34507a3e227d7e7f5c432df3f5ac8753ff73d24"
+fetch "$BASE/indieflower/OFL.txt" "$DEST/INDIE-FLOWER-LICENSE.txt" \
+  "d9cdb075679d15a99bab2a8541b9c4fdc71347502111fbe9affd1d462219d96b"
+fetch "$BASE/sacramento/OFL.txt" "$DEST/SACRAMENTO-LICENSE.txt" \
+  "2e2cb5a98da665f2ab82a9fd01fb18c2337f845761b0c163f690ed65f3b94677"
+
 echo "Fonts ready."

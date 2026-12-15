@@ -33,7 +33,9 @@ Future<ui.Image> _photo() async {
 void main() {
   test('the museum presets are appended in order', () {
     final ids = frameTemplates.map((template) => template.id).toList();
-    expect(ids.sublist(ids.length - 7), [
+    // The handwritten note sits after the museum presets.
+    expect(ids.last, 'handwritten');
+    expect(ids.sublist(ids.length - 8, ids.length - 1), [
       'optical-mat',
       'wall-placard',
       'monograph',
@@ -61,7 +63,7 @@ void main() {
     final photo = await _photo();
     addTearDown(photo.dispose);
 
-    for (final template in frameTemplates.skip(9)) {
+    for (final template in frameTemplates.skip(9).take(7)) {
       expect(template.captionStyle, isNot(CaptionStyle.classic));
       final composition = FrameComposition(
         template: template,
@@ -95,6 +97,7 @@ void main() {
 
     final labelled = frameTemplates
         .skip(9)
+        .take(7)
         .where((template) => template.captionStyle != CaptionStyle.adaptive);
     for (final template in labelled) {
       // Primary text is about 1.5% of the width, secondary 80–85% of it.

@@ -29,13 +29,18 @@ Future<String?> showEditorTextSheet(
   required EditorTextField field,
   required String? value,
   required String fromFile,
+  bool fromTemplate = false,
 }) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (context) =>
-        _TextSheet(field: field, value: value, fromFile: fromFile),
+    builder: (context) => _TextSheet(
+      field: field,
+      value: value,
+      fromFile: fromFile,
+      fromTemplate: fromTemplate,
+    ),
   );
 }
 
@@ -44,11 +49,15 @@ class _TextSheet extends StatefulWidget {
     required this.field,
     required this.value,
     required this.fromFile,
+    required this.fromTemplate,
   });
 
   final EditorTextField field;
   final String? value;
   final String fromFile;
+
+  /// True when [fromFile] is the template's own caption, not a file field.
+  final bool fromTemplate;
 
   @override
   State<_TextSheet> createState() => _TextSheetState();
@@ -106,7 +115,9 @@ class _TextSheetState extends State<_TextSheet> {
                       ),
                       if (fromFile)
                         Text(
-                          'FROM THE FILE',
+                          widget.fromTemplate
+                              ? 'TEMPLATE CAPTION'
+                              : 'FROM THE FILE',
                           style: AppText.micro.copyWith(color: palette.inkSoft),
                         ),
                     ],
@@ -169,7 +180,9 @@ class _TextSheetState extends State<_TextSheet> {
                     children: [
                       Expanded(
                         child: TextAction(
-                          label: fromFile ? 'Use the file' : 'Clear',
+                          label: fromFile && !widget.fromTemplate
+                              ? 'Use the file'
+                              : 'Clear',
                           onPressed: () => Navigator.of(context).pop(''),
                         ),
                       ),

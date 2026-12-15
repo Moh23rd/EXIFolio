@@ -117,15 +117,24 @@ class _MakerGrainLayerState extends State<MakerGrainLayer>
                   child: Text(
                     widget.ghost!,
                     maxLines: 1,
-                    // The faint word is the marker yellow, so the sheet
-                    // carries the one warm spot of the shell.
+                    // The word is yellow on both papers: the marker yellow on
+                    // the dark paper, and a deeper gold on the white paper,
+                    // where the light yellow would vanish. The pull drives
+                    // the alpha so the word rises with the sheet, and it is
+                    // strong enough to read on both.
                     // It fades through its own ink, not an Opacity layer: on
                     // Android an opacity layer can cut a pixel off the top
                     // and bottom of the glyphs.
                     style: AppText.display.copyWith(
                       fontSize: 58,
                       letterSpacing: -2,
-                      color: AppPalette.marker.withValues(alpha: value * 0.06),
+                      color:
+                          (palette.isDark
+                                  ? AppPalette.marker
+                                  : const Color(0xFF9A7A00))
+                              .withValues(
+                                alpha: value * (palette.isDark ? 0.36 : 0.55),
+                              ),
                     ),
                   ),
                 ),

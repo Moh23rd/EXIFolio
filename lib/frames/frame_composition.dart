@@ -474,6 +474,8 @@ class FrameComposition {
         _museumGlass(width, left, textWidth, matTop, parts);
       case CaptionStyle.adaptive:
         _layoutAdaptive(width, left, textWidth, matTop, bottom, parts);
+      case CaptionStyle.handwritten:
+        _handwritten(width, left, textWidth, top, matTop);
       case CaptionStyle.classic:
         break;
     }
@@ -496,9 +498,12 @@ class FrameComposition {
 
   /// The signature and the text box of the museum presets. The signature keeps
   /// the app's italic serif; the text box uses the template's detail font.
+  /// A handwritten template draws its own script signature, so only the text
+  /// box is built here, and it writes in the hand of the caption.
   void _buildMuseumNotes(double width, double textWidth) {
+    final handwritten = template.captionStyle == CaptionStyle.handwritten;
     final signature = caption.signature?.trim() ?? '';
-    if (signature.isNotEmpty) {
+    if (signature.isNotEmpty && !handwritten) {
       _signature = _painter(
         signature,
         TextStyle(
@@ -521,14 +526,80 @@ class FrameComposition {
         _museumStyle(
           width,
           inkColor,
-          family: template.detailFont,
+          family: handwritten ? template.headlineFont : template.detailFont,
           size: 0.0134,
           weight: 450,
           tracking: 0.01,
         ),
         textWidth - width * 0.024,
         maxLines: 4,
-        textAlign: _museumAlign,
+        textAlign: handwritten ? ui.TextAlign.left : _museumAlign,
+      );
+    }
+  }
+
+  /// The handwritten note: a pen caption in the top margin, just above the
+  /// photo, and a script signature in the bottom margin, just below it. A
+  /// null line shows the template's own words; a typed empty line clears it.
+  void _handwritten(
+    double width,
+    double left,
+    double textWidth,
+    double top,
+    double matTop,
+  ) {
+    final captionText = (caption.headline ?? template.defaultHeadline ?? '')
+        .trim();
+    if (captionText.isNotEmpty) {
+      _headline = _painter(
+        captionText,
+        TextStyle(
+          fontFamily: template.headlineFont,
+          fontSize: width * template.headlineSize,
+          height: 1.15,
+          color: inkColor,
+        ),
+        textWidth,
+        maxLines: 2,
+        textAlign: ui.TextAlign.left,
+      );
+      final gap = width * 0.007;
+      final y = math.max(width * 0.02, top - gap - _headline!.height);
+      _headlineOffset = ui.Offset(left, y);
+    }
+
+    final signatureText = (caption.signature ?? template.defaultSignature ?? '')
+        .trim();
+    var signatureBottom = matTop;
+    if (signatureText.isNotEmpty) {
+      _signature = _painter(
+        signatureText,
+        TextStyle(
+          fontFamily: template.detailFont,
+          fontSize: width * template.detailSize,
+          height: 1.0,
+          color: inkColor,
+        ),
+        textWidth,
+        maxLines: 1,
+        textAlign: ui.TextAlign.left,
+      );
+      // The script sweeps a little past its box, so it is pulled back the
+      // same width to sit right under the photo's right edge.
+      final gap = width * 0.007;
+      _signatureOffset = ui.Offset(
+        left + math.max(0, textWidth - _signature!.width - width * 0.002),
+        matTop + gap,
+      );
+      signatureBottom = _signatureOffset.dy + _signature!.height;
+    }
+
+    if (_textBox != null) {
+      _museumBottom = _museumNotes(
+        width,
+        left,
+        textWidth,
+        signatureBottom + width * 0.01,
       );
     }
   }

@@ -511,11 +511,19 @@ class EditorContentPanel extends StatelessWidget {
     required this.onEdit,
     required this.onAlignment,
     required this.onHideNoExif,
+    this.defaultHeadline,
+    this.defaultSignature,
   });
 
   final FrameText text;
   final String? signature;
   final String? textBox;
+
+  /// The words a handwritten template writes when the user has not typed
+  /// over them.
+  final String? defaultHeadline;
+  final String? defaultSignature;
+
   final CaptionAlignment alignment;
 
   /// True when the file has no camera data and the frame prints the
@@ -532,15 +540,29 @@ class EditorContentPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final hidden = text.details != null && text.details!.trim().isEmpty;
     final typed = text.details != null && text.details!.trim().isNotEmpty;
+    final headline = text.headline ?? defaultHeadline;
+    final script = signature ?? defaultSignature;
     final rows = <(EditorTextField, String?, String)>[
-      (EditorTextField.headline, text.headline, 'From the file'),
+      (
+        EditorTextField.headline,
+        headline,
+        text.headline != null && text.headline!.trim().isEmpty
+            ? 'Cleared'
+            : (defaultHeadline != null ? 'Template caption' : 'From the file'),
+      ),
       (
         EditorTextField.details,
         text.details,
         hidden ? 'Hidden' : (noExif ? FrameCaption.noExif : 'From the file'),
       ),
       (EditorTextField.date, text.date, 'From the file'),
-      (EditorTextField.signature, signature, 'Add a signature'),
+      (
+        EditorTextField.signature,
+        script,
+        signature != null && signature!.trim().isEmpty
+            ? 'Cleared'
+            : 'Add a signature',
+      ),
       (EditorTextField.textBox, textBox, 'Add a text box'),
     ];
     return _PanelScroll(

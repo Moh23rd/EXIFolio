@@ -96,24 +96,29 @@ class FrameCaption {
   }
 
   /// This caption with the user's text on top. A null field keeps the file
-  /// text; an empty string takes the line out.
+  /// text; an empty string takes the line out. The headline and the signature
+  /// keep the empty string, so a template with its own words can tell a
+  /// cleared line from an untouched one.
   FrameCaption withText(FrameText text) {
     String? line(String? typed, String? current) =>
         typed == null ? current : (typed.trim().isEmpty ? null : typed);
 
     return FrameCaption(
-      headline: line(text.headline, headline),
+      headline: text.headline == null
+          ? headline
+          : (text.headline!.trim().isEmpty ? '' : text.headline),
       details: line(text.details, details) ?? '',
       dateLine: line(text.date, dateLine),
       monthDay: monthDay,
       weekday: weekday,
       year: year,
-      signature: _clean(signature),
+      signature: signature,
       textBox: _clean(textBox),
     );
   }
 
-  /// This caption with a signature and a text box. Null or blank removes one.
+  /// This caption with a signature and a text box. A null signature is an
+  /// untouched line; an empty one clears it. The text box drops a blank.
   FrameCaption withNotes({String? signature, String? textBox}) {
     return FrameCaption(
       headline: headline,
@@ -122,7 +127,9 @@ class FrameCaption {
       monthDay: monthDay,
       weekday: weekday,
       year: year,
-      signature: _clean(signature),
+      signature: signature == null
+          ? null
+          : (signature.trim().isEmpty ? '' : signature),
       textBox: _clean(textBox),
     );
   }

@@ -464,18 +464,32 @@ class _EditorScreenState extends State<EditorScreen> {
     final session = _current;
     if (session == null) return;
     final base = _baseCaption(session);
+    // A handwritten template has its own caption and signature. They stand in
+    // for the file text and start in the field, ready to type over.
+    final templateHeadline = _template.defaultHeadline;
     final (value, fromFile) = switch (field) {
-      EditorTextField.headline => (_text.headline, base.headline ?? ''),
+      EditorTextField.headline => (
+        _text.headline ?? templateHeadline,
+        base.headline ?? templateHeadline ?? '',
+      ),
       EditorTextField.details => (_text.details, base.details),
       EditorTextField.date => (_text.date, base.dateLine ?? ''),
-      EditorTextField.signature => (_signature, ''),
+      EditorTextField.signature => (
+        _signature ?? _template.defaultSignature,
+        '',
+      ),
       EditorTextField.textBox => (_textBox, ''),
     };
+    final fromTemplate =
+        field == EditorTextField.headline &&
+        base.headline == null &&
+        (templateHeadline?.trim().isNotEmpty ?? false);
     final result = await showEditorTextSheet(
       context,
       field: field,
       value: value,
       fromFile: fromFile,
+      fromTemplate: fromTemplate,
     );
     if (result == null || !mounted) return;
     _commit(() {
@@ -487,7 +501,9 @@ class _EditorScreenState extends State<EditorScreen> {
         case EditorTextField.date:
           _text = _text.copyWith(date: result);
         case EditorTextField.signature:
-          _signature = result.trim().isEmpty ? null : result;
+          _signature = result.trim().isEmpty
+              ? (_template.defaultSignature != null ? '' : null)
+              : result;
         case EditorTextField.textBox:
           _textBox = result.trim().isEmpty ? null : result;
       }
@@ -1149,6 +1165,8 @@ class _EditorScreenState extends State<EditorScreen> {
         text: _text,
         signature: _signature,
         textBox: _textBox,
+        defaultHeadline: _template.defaultHeadline,
+        defaultSignature: _template.defaultSignature,
         alignment: _alignment ?? _template.captionAlignment,
         noExif: _baseCaption(session).details == FrameCaption.noExif,
         onEdit: _openText,

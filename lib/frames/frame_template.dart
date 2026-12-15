@@ -52,6 +52,10 @@ enum CaptionStyle {
 
   /// A full-bleed photo and one row in a colour strip at the foot.
   adaptive,
+
+  /// A handwritten caption in the top margin above the photo and a script
+  /// signature in the bottom margin below it.
+  handwritten,
 }
 
 /// The layout family of a template.
@@ -129,6 +133,8 @@ class FrameTemplate {
     this.stripRuleWidth = 0.00046,
     this.tint,
     this.tintOpacity = 0,
+    this.defaultHeadline,
+    this.defaultSignature,
   });
 
   final String id;
@@ -288,6 +294,14 @@ class FrameTemplate {
 
   /// Opacity of [tint], from 0 to 1.
   final double tintOpacity;
+
+  /// The caption a handwritten template writes when the photo has no headline
+  /// and the user has not typed one. A null shows nothing.
+  final String? defaultHeadline;
+
+  /// The signature a handwritten template writes when the user has not typed
+  /// one. A null shows nothing.
+  final String? defaultSignature;
 
   /// How many photos the template shows: four for a quad, one otherwise.
   int get slotCount => layout == FrameLayout.quad ? 4 : 1;

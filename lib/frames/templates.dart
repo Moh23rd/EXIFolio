@@ -521,6 +521,41 @@ const adaptiveTemplate = FrameTemplate(
   defaultPaper: FramePaper.adaptive(),
 );
 
+/// A handwritten note: a warm white print with a pen caption in the margin
+/// above the photo and a script signature in the margin below it. Both lines
+/// start with the template's own words and the user can type over them.
+const handwrittenTemplate = FrameTemplate(
+  id: 'handwritten',
+  name: 'Handwritten',
+  description: 'Warm white print, handwritten caption and signature.',
+  paper: Color(0xFFFEFEF2),
+  ink: Color(0xFF5C2A24),
+  inkMuted: Color(0xFF8A6258),
+  accent: Color(0xFFC9BBA8),
+  pageMargin: 0.2314,
+  marginTop: 0.1416,
+  marginLeft: 0.2314,
+  marginRight: 0.2314,
+  marginBottom: 0.1416,
+  captionGap: 0,
+  captionTrailing: 1,
+  captionPlacement: CaptionPlacement.belowPhoto,
+  captionAlignment: CaptionAlignment.left,
+  headlineSize: 0.028,
+  detailSize: 0.04,
+  dateSize: 0.014,
+  detailTracking: 0,
+  dateTracking: 0,
+  lineGap: 0.012,
+  photoRadius: 0,
+  headlineItalic: false,
+  captionStyle: CaptionStyle.handwritten,
+  headlineFont: 'IndieFlower',
+  detailFont: 'Sacramento',
+  defaultHeadline: 'Typical of Me',
+  defaultSignature: 'hanfey',
+);
+
 /// Every template the editor can show.
 const frameTemplates = <FrameTemplate>[
   paperTemplate,
@@ -539,6 +574,7 @@ const frameTemplates = <FrameTemplate>[
   proofSheetTemplate,
   ambientGlassTemplate,
   adaptiveTemplate,
+  handwrittenTemplate,
 ];
 
 /// A short line about a saved colour for the frame picker.
