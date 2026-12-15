@@ -1,6 +1,8 @@
 package app.exifframe
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.media.MediaCodecList
@@ -18,12 +20,36 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private var pendingNotificationPermission: MethodChannel.Result? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Android copies the APK into its install session, so a file from the
         // last run is never needed again. Remove it at every start: this also
         // holds when the install failed and the app came back.
         cleanUpdateCache()
+        Reminders.createChannel(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REMINDER_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "notificationsAllowed" -> result.success(Reminders.canNotify(this))
+                    "requestPermission" -> requestNotificationPermission(result)
+                    "openSettings" -> {
+                        openNotificationSettings()
+                        result.success(null)
+                    }
+                    "schedule" -> {
+                        val delayMs = call.argument<Number>("delayMs")?.toLong()
+                            ?: 3600000L
+                        result.success(Reminders.schedule(this, delayMs))
+                    }
+                    "cancel" -> {
+                        Reminders.cancel(this)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL)
             .setMethodCallHandler { call, result ->
                 if (call.method == "deviceName") {
@@ -100,6 +126,72 @@ class MainActivity : FlutterActivity() {
                     main.post { result.success(bytes) }
                 }.start()
             }
+    }
+
+    /// Android 13 and newer need a runtime permission before a notification can
+    /// show. Older phones use the app notification switch instead.
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success(Reminders.canNotify(this))
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        pendingNotificationPermission?.success(false)
+        pendingNotificationPermission = result
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            NOTIFICATION_PERMISSION_REQUEST,
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != NOTIFICATION_PERMISSION_REQUEST) return
+        val result = pendingNotificationPermission ?: return
+        pendingNotificationPermission = null
+        val granted = grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        result.success(granted)
+    }
+
+    override fun onDestroy() {
+        pendingNotificationPermission?.success(false)
+        pendingNotificationPermission = null
+        // The activity, and with it the editor, is gone. Drop both the alarm
+        // and any reminder on screen, so it cannot ask for lost work.
+        Reminders.cancel(this)
+        super.onDestroy()
+    }
+
+    /// Opens the phone page where notifications for EXIFolio can be allowed.
+    private fun openNotificationSettings() {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            } else {
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName"),
+                )
+            }
+            startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Throwable) {
+                // The user can still open the phone settings by hand.
+            }
+        }
     }
 
     /// The radius of the top left glass corner, in pixels. Android 12 and later
@@ -266,6 +358,8 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val CHANNEL = "app.exifframe/heif"
+        const val REMINDER_CHANNEL = "app.exifframe/reminders"
+        const val NOTIFICATION_PERMISSION_REQUEST = 4103
         const val DISPLAY_CHANNEL = "app.exifframe/display"
         const val UPDATE_CHANNEL = "app.exifframe/updater"
         const val STORAGE_CHANNEL = "app.exifframe/storage"

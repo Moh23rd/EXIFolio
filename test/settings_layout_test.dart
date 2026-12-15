@@ -32,6 +32,8 @@ void main() {
     // more than 40 px, so the height shows the label did not wrap. Before the
     // fix the row gave the label a narrow width and it wrapped.
     expect(tester.getSize(label).height, lessThan(30));
+    expect(find.byKey(const Key('notifications-switch')), findsOneWidget);
+    expect(find.byKey(const Key('notifications-help')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

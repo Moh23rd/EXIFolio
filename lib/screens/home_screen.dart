@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../changelog.dart';
 import '../guide/guide_controller.dart';
 import '../guide/guide_overlay.dart';
 import '../services/app_updater.dart';
@@ -14,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_route.dart';
 import '../widgets/padded_fade.dart';
 import '../widgets/pixel_scroll.dart';
+import '../widgets/changelog_dialog.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/update_prompt.dart';
 import '../widgets/wordmark.dart';
@@ -38,6 +40,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// the home page to come back, so a check is never lost.
   AppUpdate? _pendingUpdate;
 
+  /// Changes after an update that could not show yet because another screen
+  /// was open. They show when the home page comes back.
+  List<ChangelogEntry>? _pendingChangelog;
+
   /// True when the phone can open HEIC. The footer shows HEIC only then.
   bool _canDecodeHeif = false;
 
@@ -52,7 +58,43 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     unawaited(_checkHeif());
+    unawaited(_start());
+  }
+
+  /// Shows the changes of a new version first, then checks for the next
+  /// release. Awaiting the popup keeps two dialogs from stacking on a phone
+  /// that updated and still finds a newer release.
+  Future<void> _start() async {
+    await _maybeShowChangelog();
     unawaited(_checkForUpdate());
+  }
+
+  Future<void> _maybeShowChangelog() async {
+    final entries = await ChangelogStore.pending();
+    if (entries.isEmpty || !mounted) return;
+    // Let the cold-start page leave before the sheet asks for attention.
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+      _pendingChangelog = entries;
+      return;
+    }
+    await ChangelogStore.markSeen();
+    if (!mounted) return;
+    await showChangelogDialog(context, entries);
+  }
+
+  Future<void> _showPendingChangelog() async {
+    final entries = _pendingChangelog;
+    if (entries == null || !mounted) return;
+    _pendingChangelog = null;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+      _pendingChangelog = entries;
+      return;
+    }
+    await ChangelogStore.markSeen();
+    if (!mounted) return;
+    await showChangelogDialog(context, entries);
   }
 
   /// Checks for a release once per run, a moment after the first screen shows.
@@ -144,6 +186,7 @@ class _HomeScreenState extends State<HomeScreen>
       _guide?.tapped('choose-photo');
       await Navigator.of(context)
           .push(appRoute((context) => EditorScreen(photoPath: path)));
+      await _showPendingChangelog();
       await _showPendingUpdate();
     } on PhotoImportException catch (error) {
       _showMessage(error.message);
@@ -161,12 +204,14 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _openSettings() async {
     await Navigator.of(context)
         .push(appRoute((context) => const SettingsScreen()));
+    await _showPendingChangelog();
     await _showPendingUpdate();
   }
 
   Future<void> _openStrip() async {
     await Navigator.of(context)
         .push(appRoute((context) => const StripScreen()));
+    await _showPendingChangelog();
     await _showPendingUpdate();
   }
 

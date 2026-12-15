@@ -2,8 +2,8 @@
 /// `version` in `pubspec.yaml`.
 abstract final class AppInfo {
   static const name = 'EXIFolio';
-  static const version = '1.0.3';
-  static const build = 11;
+  static const version = '1.0.4';
+  static const build = 12;
 
   /// The CI build of this APK: the GitHub run number, from
   /// `--dart-define=EXIFOLIO_RELEASE`. A local build is 0.
@@ -19,7 +19,8 @@ abstract final class AppInfo {
   static const privacy =
       'Your photos never leave the phone. There is no account, no ad and no '
       'analytics. The app checks GitHub for updates, and the maker page loads '
-      'a public photo list and preview images from GitHub and Pexels.';
+      'a public photo list and preview images from GitHub and Pexels. Unsaved '
+      'work reminders stay on the phone.';
 
   static const credits =
       'Plus Jakarta Sans by Tokotype, under the SIL Open Font License. The '

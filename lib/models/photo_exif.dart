@@ -160,6 +160,39 @@ class PhotoExif {
     tagCount: tagCount,
   );
 
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PhotoExif &&
+          other.make == make &&
+          other.model == model &&
+          other.lens == lens &&
+          other.focalLength == focalLength &&
+          other.aperture == aperture &&
+          other.shutterSpeed == shutterSpeed &&
+          other.iso == iso &&
+          other.dateTaken == dateTaken &&
+          other.latitude == latitude &&
+          other.longitude == longitude &&
+          other.placeName == placeName &&
+          other.tagCount == tagCount;
+
+  @override
+  int get hashCode => Object.hash(
+    make,
+    model,
+    lens,
+    focalLength,
+    aperture,
+    shutterSpeed,
+    iso,
+    dateTaken,
+    latitude,
+    longitude,
+    placeName,
+    tagCount,
+  );
+
   static bool _has(String? value) => value != null && value.trim().isNotEmpty;
   static String? _orNull(String? value) => _has(value) ? value : null;
 }

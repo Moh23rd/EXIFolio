@@ -20,6 +20,8 @@ import '../services/frame_exporter.dart';
 import '../services/photo_importer.dart';
 import '../services/photo_session.dart';
 import '../services/temp_storage.dart';
+import '../services/unsaved_work_reminder.dart';
+import '../settings/settings_controller.dart';
 import '../settings/template_favourites.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
@@ -46,6 +48,7 @@ class EditorScreen extends StatefulWidget {
     this.loader = const PhotoSessionLoader(),
     this.importer = const PhotoImporter(),
     this.favouritesLoader,
+    this.reminder = const UnsavedWorkReminder(),
   });
 
   final String photoPath;
@@ -61,6 +64,9 @@ class EditorScreen extends StatefulWidget {
   /// Tests can hold the read open to check a quick pin made before the saved
   /// pins arrive.
   final Future<Set<String>?> Function()? favouritesLoader;
+
+  /// Schedules or clears the unsaved work reminder. Tests replace it.
+  final UnsavedWorkReminder reminder;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -99,7 +105,8 @@ class _FrameJob {
   final List<PhotoSession> extras;
 }
 
-class _EditorScreenState extends State<EditorScreen> {
+class _EditorScreenState extends State<EditorScreen>
+    with WidgetsBindingObserver {
   /// The photos in slot order. A four-photo frame keeps a place for every box,
   /// so a null is an empty box. Other templates use the first slot only.
   final List<PhotoSession?> _slots = [];
@@ -114,6 +121,20 @@ class _EditorScreenState extends State<EditorScreen> {
   String? _error;
   bool _exporting = false;
   bool _picking = false;
+
+  /// The frame state written by the last finished save. Until then, any
+  /// choice that differs from the first loaded photo is unsaved work.
+  _Snapshot? _savedSnapshot;
+  int _savedRevision = 0;
+
+  /// Counts photo picks after the first photo opens. Replacing or adding a
+  /// photo is unsaved work, also after a save.
+  int _photoRevision = 0;
+
+  /// Counts reminder requests. A cancel makes an older request obsolete, so a
+  /// slow schedule cannot put a reminder back after the user returned.
+  int _reminderJob = 0;
+  SettingsController? _settings;
 
   FrameTemplate _template = paperTemplate;
   FrameText _text = const FrameText();
@@ -230,12 +251,74 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _settings = SettingsScope.maybeOf(context);
     final guide = GuideScope.maybeOf(context);
     if (identical(guide, _guide)) return;
     _guide?.removeListener(_onGuideStep);
     _guide = guide;
     _guide?.addListener(_onGuideStep);
     _onGuideStep();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      unawaited(_scheduleReminder());
+    } else if (state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.detached) {
+      unawaited(_cancelReminder());
+    }
+  }
+
+  bool get _hasUnsavedWork {
+    final saved = _savedSnapshot;
+    if (saved == null) {
+      return _photoRevision > 0 ||
+          _template.id != paperTemplate.id ||
+          _isCustom;
+    }
+    return _photoRevision != _savedRevision ||
+        !_sameFrame(_snapshot(), saved);
+  }
+
+  /// Leaves one reminder when the app goes to the background with changes
+  /// that have not been saved. The phone replaces any older alarm.
+  Future<void> _scheduleReminder() async {
+    final job = ++_reminderJob;
+    if (!_hasUnsavedWork || !(_settings?.notificationsEnabled ?? false)) {
+      return;
+    }
+    try {
+      final scheduled = await widget.reminder.schedule();
+      if (!scheduled) return;
+      // A save, a return or a newer request may have landed while the phone
+      // was scheduling. Do not put the reminder back in that case.
+      if (!mounted ||
+          job != _reminderJob ||
+          !_hasUnsavedWork ||
+          !(_settings?.notificationsEnabled ?? false)) {
+        return;
+      }
+    } on Object {
+      // A missed reminder never breaks the editor.
+    }
+  }
+
+  Future<void> _cancelReminder() async {
+    ++_reminderJob;
+    try {
+      await widget.reminder.cancel();
+    } on Object {
+      // A cancelled reminder is best effort.
+    }
+  }
+
+  /// A finished save clears the reminder and stores the frame it saved, so
+  /// undoing back to that frame is not unsaved work.
+  void _markSaved() {
+    _savedSnapshot = _snapshot();
+    _savedRevision = _photoRevision;
+    unawaited(_cancelReminder());
   }
 
   /// Opens the panel a guide step talks about, so the words match the page.
@@ -360,6 +443,7 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     _loadFavourites();
   }
@@ -391,6 +475,8 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_cancelReminder());
     _guide?.removeListener(_onGuideStep);
     for (final image in _blurCopies.values) {
       image.dispose();
@@ -415,6 +501,26 @@ class _EditorScreenState extends State<EditorScreen> {
     alignment: _alignment,
     exif: Map<String, PhotoExif>.of(_exif),
   );
+
+  /// True when two frame states paint the same result.
+  bool _sameFrame(_Snapshot a, _Snapshot b) {
+    if (a.template.id != b.template.id ||
+        a.text != b.text ||
+        a.signature != b.signature ||
+        a.textBox != b.textBox ||
+        a.look != b.look ||
+        a.paper != b.paper ||
+        a.aspect != b.aspect ||
+        a.alignment != b.alignment ||
+        a.exif.length != b.exif.length) {
+      return false;
+    }
+    for (final entry in a.exif.entries) {
+      final other = b.exif[entry.key];
+      if (other == null || entry.value != other) return false;
+    }
+    return true;
+  }
 
   /// Puts a copy of the state on the undo stack, then changes it.
   void _commit(VoidCallback change) {
@@ -606,7 +712,9 @@ class _EditorScreenState extends State<EditorScreen> {
     final start = _paperEdit;
     _paperEdit = null;
     if (start == null || start.paper == _paper) return;
-    setState(() => _history.add(start));
+    setState(() {
+      _history.add(start);
+    });
     unawaited(_refreshBlur());
   }
 
@@ -686,6 +794,7 @@ class _EditorScreenState extends State<EditorScreen> {
       setState(() {
         // Keep a place for every box before the one tapped, so the chosen
         // photo lands in the box the user touched.
+        _photoRevision++;
         while (_slots.length < slot) {
           _slots.add(null);
         }
@@ -778,7 +887,9 @@ class _EditorScreenState extends State<EditorScreen> {
         last = result;
         saved++;
       }
-      if (!mounted || last == null) return;
+      if (last == null) return;
+      _markSaved();
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(

@@ -135,6 +135,10 @@ jobs:
       - name: Build release APKs
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
+          # A release build starts clean, so no APK from an older build can be
+          # uploaded beside the new files.
+          rm -f build/app/outputs/flutter-apk/*.apk \
+            build/app/outputs/flutter-apk/version.txt
           build=$((GITHUB_RUN_NUMBER + 100000))
           flutter build apk --release --split-per-abi \
             --build-number=$build \
@@ -146,7 +150,7 @@ jobs:
           ls -lh *.apk
 
       # One universal APK for the release and the in-app update. It installs on
-      # every phone, so the release does not need the split builds.
+      # every phone, including a phone whose processor has no split APK.
       - name: Build the update APK
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -161,7 +165,7 @@ jobs:
       # commit on main. The tag must match pubspec.yaml, and its APKs are
       # final: a release that exists is not uploaded to again, so phones that
       # installed it keep the files they read. To publish, push the bump as a
-      # tag: git tag v1.0.2 && git push origin v1.0.2. The words of the release
+      # tag: git tag v1.0.4 && git push origin v1.0.4. The words of the release
       # come from .github/release-notes.md. The release holds the universal
       # APK and the three device APKs, so the page is complete for every
       # phone.
@@ -186,6 +190,30 @@ jobs:
             "$dir/EXIFolio-armeabi-v7a.apk" \
             "$dir/EXIFolio-x86_64.apk" \
             "$dir/version.txt")
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error title=Release already exists::The release $tag already exists. Raise the version and push a new tag instead of publishing over it."
+            exit 1
+          fi
+          for asset in "${assets[@]}"; do
+            if [ ! -f "$asset" ]; then
+              echo "::error title=Missing release file::The release file $asset was not built."
+              exit 1
+            fi
+          done
+          names=$(printf '%s\n' "${assets[@]}" | xargs -n1 basename)
+          if [ "$(printf '%s\n' "$names" | sort | uniq -d)" != "" ]; then
+            echo "::error title=Duplicate release file::Two release files have the same name."
+            exit 1
+          fi
+          extra=$(find "$dir" -maxdepth 1 -name '*.apk' \
+            ! -name 'EXIFolio.apk' \
+            ! -name 'EXIFolio-arm64-v8a.apk' \
+            ! -name 'EXIFolio-armeabi-v7a.apk' \
+            ! -name 'EXIFolio-x86_64.apk')
+          if [ -n "$extra" ]; then
+            echo "::error title=Old APK in the release folder::Remove these files before publishing: $extra"
+            exit 1
+          fi
           gh release create "$tag" "${assets[@]}" \
             --title "EXIFolio $version" \
             --notes-file .github/release-notes.md \

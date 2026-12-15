@@ -112,6 +112,8 @@ The previews use a photograph of the Tokyo skyline at night. See the
 | **Words** | Edit the headline, the caption, the date, the place and the GPS coordinates, and the Handwritten caption and signature. Add a signature and a free text box. The **Details** screen edits the metadata by hand. |
 | **Caption** | Left, centre or right. |
 | **Guide** | Nine short steps explain the home page, the editor tabs, favourites and the bottom bar on first run. Settings can run the tour again. |
+| **Reminders** | Turn on notifications in Settings to get one local reminder 1 hour after you leave a frame unsaved in the editor. A question mark explains how it works. |
+| **What's new** | After an update, a popup lists the recent changes, new features and bug fixes. It shows once for each update. |
 | **Look** | System, Light or Dark. The shell is black and white in both looks: black on white, or white on black. The wordmark rule is the one spot of colour. The choice is saved. |
 | **Save** | JPEG, PNG, WebP, GIF or HEIC, at the photo's own pixels. HEIC uses the phone's HEIF encoder when it has one; otherwise the app saves a JPEG and says so. |
 | **Remove photo data** | Save a clean copy of any photo with no EXIF, XMP, comment, colour profile or any other hidden data. Only pixels stay. The original is not changed. |
@@ -147,7 +149,9 @@ The app checks the newest public GitHub release when it starts. If the release
 is newer, a small popup offers the update. A release that is rebuilt with the
 same version is found too: the app reads a small build file next to the APK.
 If you are on another screen when the check ends, the popup waits for the home
-page. **Settings → Updates → Check now** does the same check by hand.
+page. **Settings → Updates → Check now** does the same check by hand. After an
+update, a **What's new** popup shows the recent changes and fixes once for that
+version.
 
 Tap **Update**. The app downloads the release APK that fits the phone's
 processor type, then gives it to the Android installer. A phone that installed
@@ -181,6 +185,10 @@ release list and update files from GitHub; the Android geocoder, which turns
 coordinates into a place name; and the maker page, which reads a small public
 photo list from GitHub and its preview photos from Pexels. The geocoder goes
 through Android, not to this app.
+
+Unsaved work reminders are local notifications. They are off until you turn them
+on in Settings. Android 13 and newer ask for notification permission at that
+point. The reminder is scheduled on the phone and is never sent to a server.
 
 ## Credits
 
@@ -219,4 +227,4 @@ Flutter 3.50.2 and Dart 3.14.
 ---
 
 <p align="center"><em>A photo is the story. The frame is the setting.</em><br>
-Version 1.0.3 (11).</p>
+Version 1.0.4 (12).</p>

@@ -2,45 +2,48 @@
   <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/banner.png" alt="EXIFolio. Put the story behind the photo.">
 </p>
 
-# EXIFolio 1.0.3 is here
+# EXIFolio 1.0.4 is here
 
-**Handwritten joins the frame, and the editor is steadier.**
+**A reminder for your unsaved frame, and a clear list of what changed.**
 
-The new **Handwritten** design is a warm white square print with a pen caption
-in the top margin and a script signature at the foot. It starts with
-"Typical of Me" and "hanfey"; both lines are yours to edit, clear or reset
-like every other caption in the app.
+## New
 
-## Also in this build
+- **Unsaved work reminders.** Settings now has a **Notifications** switch. Turn
+  it on and EXIFolio sends one reminder 1 hour after you leave the app with
+  unsaved changes in the editor. The reminder stops when you save the frame or
+  come back. It stays on the phone and never goes to a server.
+- **A question mark beside Notifications.** Tap it to read what the reminder is,
+  when it arrives and what it does. Android 13 and newer ask for notification
+  permission when you turn the switch on.
+- **What's new after an update.** When the app opens on a new version, a popup
+  lists the recent changes, new features and bug fixes. It shows once for each
+  update. The list also covers older versions when you skip a release.
 
-- **Your words stay put.** **Use the file** now restores the line from the
-  photo instead of clearing it, and saving a text sheet without typing no
-  longer removes the file text.
-- **The editor shows what the frame shows.** Caption tiles and text sheets
-  start from the value on the frame, including a place name in Handwritten.
-- **Handwritten stays in place.** A text box no longer moves the signature,
-  and the Content tab hides the caption, date and alignment controls that
-  this design does not use.
-- **Remove data is safer.** Save stays locked while the next photo is still
-  loading, so it cannot save the previous photo or erase the new one.
-- **Cleaner details.** The Details screen reports No EXIF after you clear
-  every field, and the date row takes a tap anywhere.
-- **Small fixes.** The Hex field follows the colour sliders, a half pull on
-  the maker pill opens when the label says LET GO, the maker page reveals
-  its sections again after rotation, and the update prompt no longer shows
-  twice.
-- **Honest privacy note.** The app now says that the maker page loads a
-  public photo list from GitHub and its preview photos from Pexels.
+## Fixed and polished
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/editor.webp" width="220" alt="The editor"><br>
-  <sub>The editor</sub>
-</p>
+- **Reminders stay honest.** A reminder is cancelled when the app or its task
+  closes, and an alarm from a closed app is ignored. A reminder never points to
+  work that is gone.
+- **Accurate unsaved state.** Undoing back to the saved frame, or dragging the
+  paper back to its saved colour, no longer counts as unsaved work. Template
+  changes and photo swaps now count as unsaved work.
+- **A complete What's new list.** It now covers every skipped version and a
+  same-version rebuild. A version is recorded as seen only when the popup
+  opens, so a closed app shows it again next time.
+- **Settings stays in step.** If Android blocks the reminder channel, the
+  Notifications switch turns off. The permission prompt finishes cleanly if the
+  activity closes.
+- **A steadier update flow.** The What's new popup shows before any update
+  check, so two dialogs never stack on top of each other.
+- **One release, no duplicate files.** The release job checks for duplicate
+  asset names, removes old APK files from the build folder before the build and
+  refuses to publish over an existing release. The app deletes a downloaded
+  update APK after the install.
 
-## If you have 1.0.2 or older
+## If you have 1.0.3 or older
 
 Open **Settings → Updates → Check now**, or take the prompt when it appears.
-The phone installs 1.0.3 over your copy, so your frames and settings stay.
+The phone installs 1.0.4 over your copy, so your frames and settings stay.
 
 ## New to EXIFolio?
 

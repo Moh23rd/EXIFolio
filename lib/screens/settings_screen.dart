@@ -7,6 +7,7 @@ import '../guide/guide_controller.dart';
 import '../profile/maker_photos.dart';
 import '../profile/maker_profile.dart';
 import '../services/app_updater.dart';
+import '../services/unsaved_work_reminder.dart';
 import '../settings/settings_controller.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
@@ -21,7 +22,13 @@ import '../widgets/update_prompt.dart';
 import 'profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({
+    super.key,
+    this.reminder = const UnsavedWorkReminder(),
+  });
+
+  /// Schedules and clears unsaved work reminders. Tests replace it.
+  final UnsavedWorkReminder reminder;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -30,6 +37,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _aboutOpen = false;
   bool _checkingUpdate = false;
+  bool _changingNotifications = false;
+  bool _checkedNotificationPermission = false;
 
   /// The pull of the maker door, shared with the grain above the page.
   final ValueNotifier<double> _pull = ValueNotifier(0);
@@ -57,9 +66,95 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_checkedNotificationPermission) return;
+    _checkedNotificationPermission = true;
+    final settings = SettingsScope.maybeOf(context);
+    if (settings?.notificationsEnabled ?? false) {
+      unawaited(_dropReminderIfBlocked(settings!));
+    }
+  }
+
+  /// If the phone switch was turned off after EXIFolio asked, the app switch
+  /// goes back to off, so it never claims a reminder can arrive when it cannot.
+  Future<void> _dropReminderIfBlocked(SettingsController settings) async {
+    final allowed = await widget.reminder.notificationsAllowed();
+    if (!mounted || allowed) return;
+    await settings.setNotificationsEnabled(false);
+    await widget.reminder.cancel();
+  }
+
+  @override
   void dispose() {
     _pull.dispose();
     super.dispose();
+  }
+
+  Future<void> _setNotifications(bool on, SettingsController settings) async {
+    if (_changingNotifications) return;
+    if (!on) {
+      await settings.setNotificationsEnabled(false);
+      await widget.reminder.cancel();
+      return;
+    }
+    setState(() => _changingNotifications = true);
+    try {
+      final allowed = await widget.reminder.requestPermission();
+      if (!mounted) return;
+      if (!allowed) {
+        _showNotificationBlocked();
+        return;
+      }
+      await settings.setNotificationsEnabled(true);
+    } finally {
+      if (mounted) setState(() => _changingNotifications = false);
+    }
+  }
+
+  void _showNotificationBlocked() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Allow notifications in your phone settings to get reminders.',
+          ),
+          action: SnackBarAction(
+            label: 'SETTINGS',
+            onPressed: () => unawaited(widget.reminder.openSettings()),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _showNotificationHelp() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) {
+        final palette = dialog.palette;
+        return AlertDialog(
+          backgroundColor: palette.paper,
+          title: Text(
+            'Unsaved work reminders',
+            style: AppText.title.copyWith(color: palette.ink, fontSize: 22),
+          ),
+          content: Text(
+            'When notifications are on, EXIFolio sends one reminder 1 hour '
+            'after you leave the app with unsaved changes in the editor. The '
+            'reminder stops when you save the frame or come back. EXIFolio '
+            'sends no other notifications.',
+            style: AppText.note.copyWith(color: palette.inkSoft),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: const Text('GOT IT'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   /// Opens the page that the door leads to. The grain stays up while the page
@@ -132,7 +227,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 22),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                const Flexible(
+                                  child: _Caption('Notifications'),
+                                ),
+                                const SizedBox(width: 2),
+                                _HelpIcon(
+                                  key: const Key('notifications-help'),
+                                  onTap: _showNotificationHelp,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _NoticeSwitch(
+                            key: const Key('notifications-switch'),
+                            value: settings.notificationsEnabled,
+                            busy: _changingNotifications,
+                            onChanged: (on) => _setNotifications(on, settings),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
                       Row(
                         children: [
                           const Expanded(child: _Caption('Guide')),
@@ -219,6 +340,127 @@ class _MakerDoor extends StatelessWidget {
         const SizedBox(height: 10),
         MakerPill(pull: pull, onOpen: onOpen),
       ],
+    );
+  }
+}
+
+/// The little question mark beside Notifications. It has a full 44 point
+/// touch area, but the glyph stays small and quiet.
+class _HelpIcon extends StatelessWidget {
+  const _HelpIcon({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      label: 'About reminder notifications',
+      child: Tooltip(
+        message: 'About reminders',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Icon(
+                Icons.help_outline_rounded,
+                size: 19,
+                color: palette.inkSoft,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The on/off switch for reminders, drawn like the theme pill: one ink track
+/// and a paper thumb. The 44 point touch area matches the other controls.
+class _NoticeSwitch extends StatelessWidget {
+  const _NoticeSwitch({
+    super.key,
+    required this.value,
+    required this.busy,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final bool busy;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      toggled: value,
+      enabled: !busy,
+      label: 'Notifications',
+      child: Tooltip(
+        message: value ? 'Turn notifications off' : 'Turn notifications on',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: busy ? null : () => onChanged(!value),
+          child: SizedBox(
+            width: 56,
+            height: 44,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                width: 48,
+                height: 28,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: value ? palette.ink : palette.soft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: value
+                        ? palette.ink
+                        : palette.ink.withValues(alpha: 0.14),
+                  ),
+                ),
+                child: AnimatedAlign(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  alignment: value
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  child: busy
+                      ? SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.4,
+                              valueColor: AlwaysStoppedAnimation(
+                                value ? palette.paper : palette.ink,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: value
+                                ? palette.paper
+                                : palette.ink.withValues(alpha: 0.55),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
