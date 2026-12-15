@@ -831,7 +831,9 @@ class _Plate extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
       decoration: ShapeDecoration(
         color: palette.paper.withValues(alpha: 0.9),
-        shape: const StadiumBorder(),
+        // A hairline keeps the plate an edge on a dark photo, where a black
+        // plate on a black sky would otherwise read as loose text.
+        shape: StadiumBorder(side: BorderSide(color: palette.hairline)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
