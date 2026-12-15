@@ -12,6 +12,8 @@ import '../services/photo_importer.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_route.dart';
+import '../widgets/padded_fade.dart';
+import '../widgets/pixel_scroll.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/update_prompt.dart';
 import '../widgets/wordmark.dart';
@@ -38,6 +40,9 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// True when the phone can open HEIC. The footer shows HEIC only then.
   bool _canDecodeHeif = false;
+
+  /// The page scroll. Whole device pixel steps keep the text steady.
+  final PixelScrollController _scroll = PixelScrollController();
 
   /// The tour reads this key to light up the action button.
   final GlobalKey _chooseKey = GlobalKey();
@@ -117,6 +122,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _scroll.dispose();
     _entrance.dispose();
     super.dispose();
   }
@@ -197,6 +203,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// screen when the window has room, and scrolls when it does not.
   Widget _portrait(BoxConstraints constraints, {required bool dense}) {
     return SingleChildScrollView(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(_gutter, 8, _gutter, 24),
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -251,6 +258,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     if (stacked) {
       return SingleChildScrollView(
+        controller: _scroll,
         padding: EdgeInsets.fromLTRB(gutter, 6, gutter, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _header() {
-    return FadeTransition(
+    return PaddedFadeTransition(
       opacity: _type,
       child: Row(
         children: [
@@ -368,7 +376,7 @@ class _HomeScreenState extends State<HomeScreen>
         begin: const Offset(0, 0.05),
         end: Offset.zero,
       ).animate(_type),
-      child: FadeTransition(
+      child: PaddedFadeTransition(
         opacity: _type,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,6 +475,8 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _button() {
+    // The button paints a full pill, so the fade layer already has a box
+    // larger than its label.
     return FadeTransition(
       opacity: _action,
       child: SizedBox(
@@ -485,6 +495,8 @@ class _HomeScreenState extends State<HomeScreen>
   /// The second tool: a quiet action under the frame button, or under the
   /// headline when the landscape columns leave no room on the right.
   Widget _removeData() {
+    // The text action paints a full soft pill, so the fade layer already has a
+    // box larger than its label.
     return FadeTransition(
       opacity: _action,
       child: Align(
@@ -502,7 +514,7 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _footer() {
     final palette = context.palette;
     final style = AppText.micro.copyWith(color: palette.inkSoft);
-    return FadeTransition(
+    return PaddedFadeTransition(
       opacity: _action,
       child: Row(
         children: [
@@ -522,6 +534,6 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _fade(Widget child) {
-    return FadeTransition(opacity: _action, child: child);
+    return PaddedFadeTransition(opacity: _action, child: child);
   }
 }

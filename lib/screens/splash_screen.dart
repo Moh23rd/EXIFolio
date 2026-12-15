@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_palette.dart';
 import '../widgets/app_mark.dart';
+import '../widgets/padded_fade.dart';
 import '../widgets/wordmark.dart';
 
 /// The first page after a cold start.
@@ -93,6 +94,8 @@ class _SplashScreenState extends State<SplashScreen>
     return AnimatedBuilder(
       animation: _run,
       builder: (context, _) {
+        // The layer holds the whole page, and the paper fills all of it, so
+        // its box is larger than any glyph: no ground is needed here.
         return Opacity(
           opacity: 1 - _leave.value,
           // A Material ancestor gives the text its normal style. Without it,
@@ -106,6 +109,8 @@ class _SplashScreenState extends State<SplashScreen>
                 children: [
                   Transform.scale(
                     scale: 0.96 + 0.04 * _markIn.value,
+                    // The mark is drawn shapes that fill its tile, not text,
+                    // so its layer box already covers all of it.
                     child: Opacity(
                       opacity: 0.35 + 0.65 * _markIn.value,
                       child: AppMark(size: 92, dash: _dash.value),
@@ -114,7 +119,7 @@ class _SplashScreenState extends State<SplashScreen>
                   const SizedBox(height: 18),
                   Transform.translate(
                     offset: Offset(0, 8 * (1 - _word.value)),
-                    child: Opacity(
+                    child: PaddedFade(
                       opacity: _word.value,
                       child: const Wordmark(fontSize: 23),
                     ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import 'padded_fade.dart';
 import 'primary_button.dart';
 
 /// The top bar of the inner screens: back, a small eyebrow, a large title and
@@ -51,6 +52,8 @@ class ScreenBar extends StatelessWidget {
                   duration: const Duration(milliseconds: 240),
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) =>
+                      PaddedFadeTransition(opacity: animation, child: child),
                   child: Text(
                     title,
                     key: ValueKey(title),

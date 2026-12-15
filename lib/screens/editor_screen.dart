@@ -26,6 +26,7 @@ import '../theme/app_theme.dart';
 import '../widgets/animated_frame_preview.dart';
 import '../widgets/app_route.dart';
 import '../widgets/editor_panels.dart';
+import '../widgets/padded_fade.dart';
 import '../widgets/full_frame_view.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/scroll_fade.dart';
@@ -865,13 +866,15 @@ class _EditorScreenState extends State<EditorScreen> {
                     alignment: Alignment.centerLeft,
                     children: [...previous, ?current],
                   ),
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, 0.16),
-                        end: Offset.zero,
-                      ).animate(animation),
+                  // The padded fade sits inside the slide, so its ground
+                  // moves with the name while the name is fading.
+                  transitionBuilder: (child, animation) => SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.16),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: PaddedFadeTransition(
+                      opacity: animation,
                       child: child,
                     ),
                   ),
@@ -1171,7 +1174,7 @@ class _EditorScreenState extends State<EditorScreen> {
       switchInCurve: const Interval(0.5, 1, curve: Curves.easeOutCubic),
       switchOutCurve: const Interval(0.5, 1, curve: Curves.easeInCubic),
       transitionBuilder: (child, animation) =>
-          FadeTransition(opacity: animation, child: child),
+          PaddedFadeTransition(opacity: animation, child: child),
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.topCenter,
         children: [...previous, ?current],

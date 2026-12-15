@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'pixel_scroll.dart';
 import 'scroll_fade.dart';
 
 /// A vertical scroll area with one reading column.
@@ -7,7 +8,7 @@ import 'scroll_fade.dart';
 /// The controls stay at a comfortable measure on tablets and in landscape,
 /// instead of stretching across the whole window. The cut edge of the scroll
 /// fades into the page.
-class PageScroll extends StatelessWidget {
+class PageScroll extends StatefulWidget {
   const PageScroll({
     super.key,
     required this.children,
@@ -20,18 +21,32 @@ class PageScroll extends StatelessWidget {
   final double maxWidth;
 
   @override
+  State<PageScroll> createState() => _PageScrollState();
+}
+
+class _PageScrollState extends State<PageScroll> {
+  final PixelScrollController _scroll = PixelScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ScrollFade(
       child: ListView(
-        padding: padding,
+        controller: _scroll,
+        padding: widget.padding,
         children: [
           Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
+              constraints: BoxConstraints(maxWidth: widget.maxWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
+                children: widget.children,
               ),
             ),
           ),

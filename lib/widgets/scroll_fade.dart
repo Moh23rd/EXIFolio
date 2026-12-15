@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_palette.dart';
+import 'padded_fade.dart';
 
 /// Softens the edge of a scroll area while more content lies past it.
 ///
@@ -172,10 +173,15 @@ class _ScrollFadeState extends State<ScrollFade> {
               duration: const Duration(milliseconds: 160),
               opacity: _trail > 1 ? 1 : 0,
               child: Center(
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  size: 17,
-                  color: palette.inkSoft,
+                // The chevron is an icon glyph with no filled box, so its fade
+                // layer needs the ground too.
+                child: PaperGround(
+                  outset: 2,
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 17,
+                    color: palette.inkSoft,
+                  ),
                 ),
               ),
             ),

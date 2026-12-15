@@ -15,6 +15,8 @@ import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'frame_preview.dart';
+import 'padded_fade.dart';
+import 'pixel_scroll.dart';
 import 'pressable.dart';
 import 'scroll_fade.dart';
 
@@ -671,9 +673,7 @@ class _OptionTile extends StatelessWidget {
                 width: 38,
                 height: 22,
                 padding: const EdgeInsets.all(3),
-                alignment: value
-                    ? Alignment.centerRight
-                    : Alignment.centerLeft,
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 decoration: ShapeDecoration(
                   color: value
                       ? palette.ink
@@ -741,7 +741,7 @@ enum _ColourView { colour, blur, adaptive }
 
 class _EditorColourPanelState extends State<EditorColourPanel> {
   /// The panel's own scroll, so a mode change can start from the top.
-  final ScrollController _scroll = ScrollController();
+  final ScrollController _scroll = PixelScrollController();
 
   /// The hex field. It shows the chosen colour and accepts a new one.
   final TextEditingController _hex = TextEditingController();
@@ -885,8 +885,7 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
     final value = int.tryParse(text, radix: 16);
     if (value == null) return;
     final colour = Color(0xFF000000 | value);
-    if (_view == _ColourView.colour &&
-        colour.toARGB32() == _color.toARGB32()) {
+    if (_view == _ColourView.colour && colour.toARGB32() == _color.toARGB32()) {
       return;
     }
     _pick(FramePaper.color(colour));
@@ -999,7 +998,8 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
                   // A photo colour picked on this page keeps it open, so the
                   // next one is a tap away. Tapping Adaptive again brings the
                   // adaptive paper itself back.
-                  onTap: _view == _ColourView.adaptive &&
+                  onTap:
+                      _view == _ColourView.adaptive &&
                           ((widget.paper ?? _templatePaper)?.adaptive ?? false)
                       ? null
                       : _pickAdaptive,
@@ -1017,6 +1017,8 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
             duration: const Duration(milliseconds: 220),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) =>
+                PaddedFadeTransition(opacity: animation, child: child),
             layoutBuilder: (current, previous) => Stack(
               alignment: Alignment.topCenter,
               children: [...previous, ?current],
@@ -1034,125 +1036,131 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
                     // Size to the page in use, so the short blur page takes less room
                     // and the panel can close the gap under it.
                     layoutBuilder: _modeStack,
+                    // The cross fade layers clip to the bounds they paint, so
+                    // each page carries its own ground inside the layer.
                     firstChild: IgnorePointer(
                       ignoring: _view != _ColourView.colour,
-                      child: Column(
-                        key: const Key('colour-page'),
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _InkSlider(
-                            label: 'Hue',
-                            value: '${_hsl.hue.round()}°',
-                            position: _hsl.hue / 360,
-                            gradient: const LinearGradient(
-                              colors: [
-                                Color(0xFFFF0000),
-                                Color(0xFFFFFF00),
-                                Color(0xFF00FF00),
-                                Color(0xFF00FFFF),
-                                Color(0xFF0000FF),
-                                Color(0xFFFF00FF),
-                                Color(0xFFFF0000),
-                              ],
+                      child: PaperGround(
+                        child: Column(
+                          key: const Key('colour-page'),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _InkSlider(
+                              label: 'Hue',
+                              value: '${_hsl.hue.round()}°',
+                              position: _hsl.hue / 360,
+                              gradient: const LinearGradient(
+                                colors: [
+                                  Color(0xFFFF0000),
+                                  Color(0xFFFFFF00),
+                                  Color(0xFF00FF00),
+                                  Color(0xFF00FFFF),
+                                  Color(0xFF0000FF),
+                                  Color(0xFFFF00FF),
+                                  Color(0xFFFF0000),
+                                ],
+                              ),
+                              onStart: widget.onStart,
+                              onEnd: widget.onEnd,
+                              onChanged: (value) => _drag(
+                                value * 360,
+                                (hsl, hue) => hsl.withHue(hue),
+                              ),
                             ),
-                            onStart: widget.onStart,
-                            onEnd: widget.onEnd,
-                            onChanged: (value) => _drag(
-                              value * 360,
-                              (hsl, hue) => hsl.withHue(hue),
+                            const SizedBox(height: 4),
+                            _InkSlider(
+                              label: 'Saturation',
+                              value: '${(_hsl.saturation * 100).round()}%',
+                              position: _hsl.saturation,
+                              gradient: LinearGradient(
+                                colors: [
+                                  HSLColor.fromAHSL(
+                                    1,
+                                    _hsl.hue,
+                                    0,
+                                    _hsl.lightness,
+                                  ).toColor(),
+                                  HSLColor.fromAHSL(
+                                    1,
+                                    _hsl.hue,
+                                    1,
+                                    _hsl.lightness,
+                                  ).toColor(),
+                                ],
+                              ),
+                              onStart: widget.onStart,
+                              onEnd: widget.onEnd,
+                              onChanged: (value) => _drag(
+                                value,
+                                (hsl, sat) => hsl.withSaturation(sat),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          _InkSlider(
-                            label: 'Saturation',
-                            value: '${(_hsl.saturation * 100).round()}%',
-                            position: _hsl.saturation,
-                            gradient: LinearGradient(
-                              colors: [
-                                HSLColor.fromAHSL(
-                                  1,
-                                  _hsl.hue,
-                                  0,
-                                  _hsl.lightness,
-                                ).toColor(),
-                                HSLColor.fromAHSL(
-                                  1,
-                                  _hsl.hue,
-                                  1,
-                                  _hsl.lightness,
-                                ).toColor(),
-                              ],
+                            const SizedBox(height: 4),
+                            _InkSlider(
+                              label: 'Lightness',
+                              value: '${(_hsl.lightness * 100).round()}%',
+                              position: (_hsl.lightness - 0.05) / 0.9,
+                              gradient: LinearGradient(
+                                colors: [
+                                  Colors.black,
+                                  HSLColor.fromAHSL(
+                                    1,
+                                    _hsl.hue,
+                                    _hsl.saturation,
+                                    0.5,
+                                  ).toColor(),
+                                  Colors.white,
+                                ],
+                              ),
+                              onStart: widget.onStart,
+                              onEnd: widget.onEnd,
+                              onChanged: (value) => _drag(
+                                0.05 + value * 0.9,
+                                (hsl, light) => hsl.withLightness(light),
+                              ),
                             ),
-                            onStart: widget.onStart,
-                            onEnd: widget.onEnd,
-                            onChanged: (value) => _drag(
-                              value,
-                              (hsl, sat) => hsl.withSaturation(sat),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          _InkSlider(
-                            label: 'Lightness',
-                            value: '${(_hsl.lightness * 100).round()}%',
-                            position: (_hsl.lightness - 0.05) / 0.9,
-                            gradient: LinearGradient(
-                              colors: [
-                                Colors.black,
-                                HSLColor.fromAHSL(
-                                  1,
-                                  _hsl.hue,
-                                  _hsl.saturation,
-                                  0.5,
-                                ).toColor(),
-                                Colors.white,
-                              ],
-                            ),
-                            onStart: widget.onStart,
-                            onEnd: widget.onEnd,
-                            onChanged: (value) => _drag(
-                              0.05 + value * 0.9,
-                              (hsl, light) => hsl.withLightness(light),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _dots(),
-                          const SizedBox(height: 8),
-                          _hexField(),
-                        ],
+                            const SizedBox(height: 8),
+                            _dots(),
+                            const SizedBox(height: 8),
+                            _hexField(),
+                          ],
+                        ),
                       ),
                     ),
                     secondChild: IgnorePointer(
                       ignoring: _view != _ColourView.blur,
-                      child: Column(
-                        key: const Key('blur-page'),
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _InkSlider(
-                            label: 'Intensity',
-                            value: '${(_strength * 100).round()}%',
-                            position: _strength,
-                            gradient: LinearGradient(
-                              colors: [palette.soft, palette.inkSoft],
+                      child: PaperGround(
+                        child: Column(
+                          key: const Key('blur-page'),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _InkSlider(
+                              label: 'Intensity',
+                              value: '${(_strength * 100).round()}%',
+                              position: _strength,
+                              gradient: LinearGradient(
+                                colors: [palette.soft, palette.inkSoft],
+                              ),
+                              onStart: widget.onStart,
+                              onEnd: widget.onEnd,
+                              onChanged: _dragStrength,
                             ),
-                            onStart: widget.onStart,
-                            onEnd: widget.onEnd,
-                            onChanged: _dragStrength,
-                          ),
-                          const SizedBox(height: 10),
-                          _dots(),
-                          const SizedBox(height: 8),
-                          Text(
-                            'The border is a soft copy of the photo. Drag the '
-                            'intensity to make it softer or sharper.',
-                            style: AppText.note.copyWith(
-                              color: palette.inkSoft,
-                              fontSize: 12,
-                              height: 1.4,
+                            const SizedBox(height: 10),
+                            _dots(),
+                            const SizedBox(height: 8),
+                            Text(
+                              'The border is a soft copy of the photo. Drag the '
+                              'intensity to make it softer or sharper.',
+                              style: AppText.note.copyWith(
+                                color: palette.inkSoft,
+                                fontSize: 12,
+                                height: 1.4,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1264,7 +1272,7 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
 
 /// The body of a controls panel. It keeps one reading width, centres short
 /// content in the panel, and scrolls when the window is short.
-class _PanelScroll extends StatelessWidget {
+class _PanelScroll extends StatefulWidget {
   const _PanelScroll({
     super.key,
     required this.child,
@@ -1277,11 +1285,25 @@ class _PanelScroll extends StatelessWidget {
   final ScrollController? controller;
 
   @override
+  State<_PanelScroll> createState() => _PanelScrollState();
+}
+
+class _PanelScrollState extends State<_PanelScroll> {
+  /// Used when the panel does not pass its own controller.
+  final PixelScrollController _own = PixelScrollController();
+
+  @override
+  void dispose() {
+    _own.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
-          controller: controller,
+          controller: widget.controller ?? _own,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -1290,8 +1312,8 @@ class _PanelScroll extends StatelessWidget {
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth),
-                child: child,
+                constraints: BoxConstraints(maxWidth: widget.maxWidth),
+                child: widget.child,
               ),
             ),
           ),

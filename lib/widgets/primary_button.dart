@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import 'padded_fade.dart';
 import 'pressable.dart';
 
 /// The one strong action on a screen: dark ink block, small letter-spaced label.
@@ -50,6 +51,10 @@ class PrimaryButton extends StatelessWidget {
                 alignment: Alignment.center,
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
+                  // The label is text with no box of its own inside the fade
+                  // layer, so the layer takes the padded ground.
+                  transitionBuilder: (child, animation) =>
+                      PaddedFadeTransition(opacity: animation, child: child),
                   child: busy
                       ? Row(
                           key: const ValueKey('busy'),

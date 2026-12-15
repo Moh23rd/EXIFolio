@@ -12,6 +12,8 @@ import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/maker_grain.dart';
+import '../widgets/padded_fade.dart';
+import '../widgets/pixel_scroll.dart';
 import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart' show BackArrow, TextAction;
 import '../widgets/scroll_fade.dart';
@@ -32,6 +34,8 @@ PageRouteBuilder<void> makerRoute() {
         curve: Curves.easeOutQuint,
         reverseCurve: Curves.easeInCubic,
       );
+      // The fade layer holds the whole page, and the paper fills all of it, so
+      // its box is larger than any glyph: no ground is needed here.
       return SlideTransition(
         position: Tween<Offset>(
           begin: const Offset(0, 0.055),
@@ -58,7 +62,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen>
     with TickerProviderStateMixin {
-  final ScrollController _scroll = ScrollController();
+  final ScrollController _scroll = PixelScrollController();
   final ValueNotifier<double> _washEnergy = ValueNotifier(1);
   final GlobalKey _aboutKey = GlobalKey();
   final GlobalKey _workKey = GlobalKey();
@@ -326,10 +330,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                       height: 1.2,
                       color: AppPalette.marker,
                     ).copyWith(
-                      color: (Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFFF0E24C)
-                              : context.palette.ink)
-                          .withValues(alpha: _metaIn.value),
+                      color:
+                          (Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFFF0E24C)
+                                  : context.palette.ink)
+                              .withValues(alpha: _metaIn.value),
                     ),
               ),
             ),
@@ -356,7 +361,6 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   Widget _reveal(int index, {required Key key, required Widget child}) {
     final shown = _shown.contains(index);
-    final ground = context.palette.paper.withValues(alpha: 1 / 255);
     return KeyedSubtree(
       key: key,
       child: TweenAnimationBuilder<double>(
@@ -368,26 +372,9 @@ class _ProfileScreenState extends State<ProfileScreen>
           opacity: value,
           child: Transform.translate(
             offset: Offset(0, 26 * (1 - value)),
-            // An opacity layer clips to the box it paints. On Android a text
-            // blob can report bounds a pixel too small, so the top of the
-            // glyphs gets cut while the section fades. A ground in the paper
-            // colour, three points past the section on every side, gives the
-            // layer a box wider than the text; at one part in 255 the ground
-            // cannot be seen on the paper.
-            child: Stack(
-              fit: StackFit.passthrough,
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(
-                  left: -3,
-                  right: -3,
-                  top: -3,
-                  bottom: -3,
-                  child: ColoredBox(color: ground),
-                ),
-                ?child,
-              ],
-            ),
+            // The ground sits inside the slide, so it moves with the section
+            // and the fade layer always has a box larger than the text.
+            child: PaperGround(child: child!),
           ),
         ),
       ),
@@ -475,11 +462,18 @@ class _ProfileScreenState extends State<ProfileScreen>
       children: [
         Container(height: 1, color: palette.hairline),
         const SizedBox(height: 13),
-        _Marquee(
-          text: 'SOCCER  ·  READING  ·  MAKING THINGS  ·  UI/UX  ·  ',
-          style: AppText.micro.copyWith(
-            color: palette.inkSoft,
-            letterSpacing: 2.6,
+        // The strip paints eight copies of the words to loop without a seam;
+        // a screen reader hears the list once, not the copies.
+        Semantics(
+          label: 'Soccer, reading, making things, UI/UX',
+          child: ExcludeSemantics(
+            child: _Marquee(
+              text: 'SOCCER  ·  READING  ·  MAKING THINGS  ·  UI/UX  ·  ',
+              style: AppText.micro.copyWith(
+                color: palette.inkSoft,
+                letterSpacing: 2.6,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 13),
@@ -725,7 +719,9 @@ class _PortraitState extends State<_Portrait> {
   /// photo and never on an empty card.
   void _warmNext() {
     final next = _photos[(_index + 1) % _photos.length];
-    unawaited(precacheImage(_imageFor(next), context));
+    // A link that cannot load yet must not raise an error; the card falls
+    // back to its monogram for that turn.
+    unawaited(precacheImage(_imageFor(next), context, onError: (_, _) {}));
   }
 
   @override
@@ -756,61 +752,73 @@ class _PortraitState extends State<_Portrait> {
             ? null
             : widget.scroll.positions.first;
         final offset = position?.pixels ?? 0.0;
-        final shift = (offset * 0.12).clamp(0.0, 54.0);
         return AspectRatio(
           aspectRatio: 4 / 5,
-          child: Material(
-            color: palette.soft,
-            clipBehavior: Clip.antiAlias,
-            shape: corners.shape(26, BorderSide(color: palette.hairline)),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Transform.translate(
-                  offset: Offset(0, -shift),
-                  child: Transform.scale(
-                    scale: 1.14,
-                    child: AnimatedSwitcher(
-                      duration: _fade,
-                      switchInCurve: Curves.easeInOutCubic,
-                      switchOutCurve: Curves.easeInOutCubic,
-                      layoutBuilder: (current, previous) => Stack(
-                        fit: StackFit.expand,
-                        children: [...previous, ?current],
-                      ),
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(
-                          scale: Tween<double>(
-                            begin: 1.05,
-                            end: 1,
-                          ).animate(animation),
-                          child: child,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // The photo is 14% larger than the card, which leaves 7% of the
+              // card above it and below it. The parallax can use that room
+              // and no more, so the soft card never shows at the photo's foot.
+              final reach = box.maxHeight * 0.07;
+              final shift = (offset * 0.12).clamp(0.0, reach);
+              return Material(
+                color: palette.soft,
+                clipBehavior: Clip.antiAlias,
+                shape: corners.shape(26, BorderSide(color: palette.hairline)),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Transform.translate(
+                      offset: Offset(0, -shift),
+                      child: Transform.scale(
+                        scale: 1.14,
+                        child: AnimatedSwitcher(
+                          duration: _fade,
+                          switchInCurve: Curves.easeInOutCubic,
+                          switchOutCurve: Curves.easeInOutCubic,
+                          layoutBuilder: (current, previous) => Stack(
+                            fit: StackFit.expand,
+                            children: [...previous, ?current],
+                          ),
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: Tween<double>(
+                                    begin: 1.05,
+                                    end: 1,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              ),
+                          child: Image(
+                            image: _imageFor(photo),
+                            key: ValueKey(photo),
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            filterQuality: FilterQuality.medium,
+                            semanticLabel: 'Portrait of ${MakerProfile.name}',
+                            errorBuilder: (context, error, stack) =>
+                                const ExcludeSemantics(child: _Monogram()),
+                          ),
                         ),
                       ),
-                      child: Image(
-                        image: _imageFor(photo),
-                        key: ValueKey(photo),
-                        fit: BoxFit.cover,
-                        alignment: Alignment.center,
-                        filterQuality: FilterQuality.medium,
-                        errorBuilder: (context, error, stack) =>
-                            const _Monogram(),
+                    ),
+                    Positioned(
+                      left: 14,
+                      bottom: 14,
+                      right: 14,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        // The plate repeats the name the photo already reads as;
+                        // the screen reader skips it.
+                        child: ExcludeSemantics(child: _Plate()),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-                Positioned(
-                  left: 14,
-                  bottom: 14,
-                  right: 14,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: _Plate(),
-                  ),
-                ),
-              ],
-            ),
+              );
+            },
           ),
         );
       },
@@ -1003,6 +1011,7 @@ class _ProjectRow extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Open ${project.name} on GitHub',
+      excludeSemantics: true,
       child: Pressable(
         scale: 0.99,
         child: Material(
@@ -1110,6 +1119,7 @@ class _EmailButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Send an email to Moh23rd',
+      excludeSemantics: true,
       child: Pressable(
         child: Material(
           color: palette.ink,
@@ -1166,7 +1176,8 @@ class _LinkRow extends StatelessWidget {
     final corners = context.corners;
     return Semantics(
       button: true,
-      label: 'Open ${link.label}',
+      label: 'Open ${link.label}, ${link.value}',
+      excludeSemantics: true,
       child: Pressable(
         scale: 0.99,
         child: Material(
