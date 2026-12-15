@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_info.dart';
+import '../profile/maker_photos.dart';
 import '../profile/maker_profile.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
@@ -645,10 +646,15 @@ class _PortraitState extends State<_Portrait> {
   Timer? _clock;
   int _index = 0;
 
+  /// The photos on the card. They start as the files inside the app, and the
+  /// list in the repository takes over once it arrives.
+  List<String> _photos = MakerProfile.portraits;
+
   @override
   void initState() {
     super.initState();
     _clock = Timer.periodic(_hold, (_) => _advance());
+    _readList();
   }
 
   @override
@@ -657,12 +663,27 @@ class _PortraitState extends State<_Portrait> {
     _warmNext();
   }
 
+  /// Takes the links from the list when it has any. The photo inside the app
+  /// stays on screen until then, so the card is never empty.
+  Future<void> _readList() async {
+    final links = await MakerPhotos.load();
+    if (!mounted || links.isEmpty) return;
+    setState(() {
+      _photos = links;
+      _index = 0;
+    });
+    _warmNext();
+  }
+
+  /// A link goes to the network, a name goes to the files in the app.
+  ImageProvider _imageFor(String photo) =>
+      photo.startsWith('https:') ? NetworkImage(photo) : AssetImage(photo);
+
   /// Decodes the next photo before its turn, so the fade always opens on a
   /// photo and never on an empty card.
   void _warmNext() {
-    final photos = MakerProfile.portraits;
-    final next = photos[(_index + 1) % photos.length];
-    unawaited(precacheImage(AssetImage(next), context));
+    final next = _photos[(_index + 1) % _photos.length];
+    unawaited(precacheImage(_imageFor(next), context));
   }
 
   @override
@@ -674,7 +695,7 @@ class _PortraitState extends State<_Portrait> {
   void _advance() {
     if (!mounted) return;
     setState(() {
-      _index = (_index + 1) % MakerProfile.portraits.length;
+      _index = (_index + 1) % _photos.length;
     });
     _warmNext();
   }
@@ -683,7 +704,7 @@ class _PortraitState extends State<_Portrait> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final corners = context.corners;
-    final asset = MakerProfile.portraits[_index];
+    final photo = _photos[_index];
     return AnimatedBuilder(
       animation: widget.scroll,
       builder: (context, _) {
@@ -725,9 +746,9 @@ class _PortraitState extends State<_Portrait> {
                           child: child,
                         ),
                       ),
-                      child: Image.asset(
-                        asset,
-                        key: ValueKey(asset),
+                      child: Image(
+                        image: _imageFor(photo),
+                        key: ValueKey(photo),
                         fit: BoxFit.cover,
                         alignment: Alignment.center,
                         filterQuality: FilterQuality.medium,
