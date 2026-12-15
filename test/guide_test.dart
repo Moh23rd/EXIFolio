@@ -30,6 +30,14 @@ class _Preloaded extends PhotoSessionLoader {
   Future<PhotoSession> load(String path) async => session;
 }
 
+class _FailingLoader extends PhotoSessionLoader {
+  const _FailingLoader();
+
+  @override
+  Future<PhotoSession> load(String path) async =>
+      throw StateError('This photo could not be opened.');
+}
+
 /// The card must never sit on the control it talks about.
 void _expectCardClear(WidgetTester tester) {
   final hole = tester.getRect(find.byKey(const Key('guide-hole')));
@@ -130,6 +138,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(guide.isActive, isFalse);
     expect(find.text('STEP 9 OF 9'), findsNothing);
+  });
+
+  testWidgets('the tour stays reachable when a photo fails to open', (
+    tester,
+  ) async {
+    final guide = GuideController();
+    guide.replay();
+    guide.next();
+
+    await tester.pumpWidget(
+      GuideScope(
+        controller: guide,
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: EditorScreen(
+            photoPath: 'bad.jpg',
+            loader: const _FailingLoader(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No frame yet'), findsOneWidget);
+    expect(find.text('This is your frame'), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(guide.isActive, isFalse);
+    expect(find.text('This is your frame'), findsNothing);
   });
 
   testWidgets('skip closes the tour and remembers it', (tester) async {

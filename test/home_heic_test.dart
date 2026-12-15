@@ -20,6 +20,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 3700));
     await tester.pumpAndSettle();
 
-    expect(find.text('JPG · PNG · HEIC · WEBP'), findsOneWidget);
+    expect(find.text('JPG · PNG · GIF · HEIC · WEBP'), findsOneWidget);
   });
 }

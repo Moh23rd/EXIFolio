@@ -104,7 +104,7 @@ class _StripScreenState extends State<StripScreen> {
 
   Future<void> _save() async {
     final path = _path;
-    if (path == null || _saving) return;
+    if (path == null || _saving || _picking) return;
     setState(() => _saving = true);
     try {
       final clean = await widget.cleaner.cleanFile(path);
@@ -219,7 +219,7 @@ class _StripScreenState extends State<StripScreen> {
                       const SizedBox(height: 14),
                       PrimaryButton(
                         label: 'Save clean copy',
-                        onPressed: _save,
+                        onPressed: _picking ? null : _save,
                         busy: _saving,
                         busyLabel: 'Cleaning',
                       ),
@@ -228,7 +228,8 @@ class _StripScreenState extends State<StripScreen> {
                         alignment: Alignment.centerLeft,
                         child: TextAction(
                           label: 'Choose another photo',
-                          onPressed: _choose,
+                          busy: _picking,
+                          onPressed: _saving ? null : _choose,
                         ),
                       ),
                     ] else ...[

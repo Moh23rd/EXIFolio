@@ -60,10 +60,10 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _checkForUpdate() async {
     if (!Platform.isAndroid || AppUpdater.prompted) return;
     await Future<void>.delayed(const Duration(milliseconds: 1800));
-    if (!mounted) return;
+    if (!mounted || AppUpdater.prompted) return;
     try {
       final update = await const AppUpdater().check();
-      if (!mounted || update == null) return;
+      if (!mounted || update == null || AppUpdater.prompted) return;
       await _offerUpdate(update);
     } on Object {
       // No network, or no release yet: say nothing on this screen.
@@ -74,6 +74,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// another screen, the popup waits for the return instead of being lost.
   Future<void> _offerUpdate(AppUpdate update) async {
     if (!mounted) return;
+    if (AppUpdater.prompted) {
+      _pendingUpdate = null;
+      return;
+    }
     if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
       _pendingUpdate = update;
       return;
@@ -87,6 +91,10 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _showPendingUpdate() async {
     final update = _pendingUpdate;
     if (update == null || !mounted) return;
+    if (AppUpdater.prompted) {
+      _pendingUpdate = null;
+      return;
+    }
     await _offerUpdate(update);
   }
 
@@ -506,8 +514,9 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  String get _formats =>
-      _canDecodeHeif ? 'JPG · PNG · HEIC · WEBP' : 'JPG · PNG · WEBP';
+  String get _formats => _canDecodeHeif
+      ? 'JPG · PNG · GIF · HEIC · WEBP'
+      : 'JPG · PNG · GIF · WEBP';
 
   /// The formats and the privacy line. One row under the action, on the same
   /// gutter, so it reads as the foot of the page.

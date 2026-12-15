@@ -336,7 +336,7 @@ class _CardPlacement extends SingleChildLayoutDelegate {
   final EdgeInsets padding;
   final double width;
 
-  static const _gap = 11.5;
+  static const _gap = 8.0;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -394,7 +394,7 @@ class _GuideCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 16, 14, 12),
+        padding: const EdgeInsets.fromLTRB(18, 12, 14, 8),
         decoration: ShapeDecoration(
           color: fill,
           shape: corners.shape(18),
@@ -422,23 +422,29 @@ class _GuideCard extends StatelessWidget {
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: onSkip,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
                     ),
-                    child: Text(
-                      'Skip',
-                      style: AppText.value.copyWith(
-                        color: type.withValues(alpha: 0.75),
-                        fontSize: 12,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          'Skip',
+                          style: AppText.value.copyWith(
+                            color: type.withValues(alpha: 0.75),
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               step.title,
               style: AppText.title.copyWith(
@@ -456,7 +462,7 @@ class _GuideCard extends StatelessWidget {
                 height: 1.45,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -497,7 +503,7 @@ class _GuideButton extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        height: 36,
+        height: 44,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         alignment: Alignment.center,
         decoration: ShapeDecoration(

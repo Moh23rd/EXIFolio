@@ -19,6 +19,9 @@ import 'pressable.dart';
 class MakerPill extends StatefulWidget {
   const MakerPill({super.key, required this.pull, required this.onOpen});
 
+  /// The pull that opens the page, shared with the label above the pill.
+  static const readyAt = 0.88;
+
   /// The pull value, shared with the grain layer above the page.
   final ValueNotifier<double> pull;
 
@@ -71,7 +74,7 @@ class _MakerPillState extends State<MakerPill>
 
   void _end() {
     // A touch with no pull is a tap, and a full pull is a yes. Both open.
-    if (widget.pull.value <= 0.02 || widget.pull.value >= 0.9) {
+    if (widget.pull.value <= 0.02 || widget.pull.value >= MakerPill.readyAt) {
       unawaited(_open());
       return;
     }

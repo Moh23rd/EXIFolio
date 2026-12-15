@@ -2,62 +2,57 @@
   <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/banner.png" alt="EXIFolio. Put the story behind the photo.">
 </p>
 
-# EXIFolio 1.0.2 is here
+# EXIFolio 1.0.3 is here
 
-**The update installs again, and the cache stays small.**
+**Handwritten joins the frame, and the editor is steadier.**
 
-Android said **App not installed** for some updates. The cause: a small APK for
-one processor type carries a higher Android build number than the full APK, so
-the phone refused the full APK as a downgrade.
-
-1.0.2 downloads the APK that matches your phone. Its build number also sits
-above the 1.0.0 and 1.0.1 APKs, so a phone with either build can take it as a
-normal update. You do not need to uninstall anything.
+The new **Handwritten** design is a warm white square print with a pen caption
+in the top margin and a script signature at the foot. It starts with
+"Typical of Me" and "hanfey"; both lines are yours to edit, clear or reset
+like every other caption in the app.
 
 ## Also in this build
 
-- **The downloaded APK deletes itself.** When the installer closes, the app
-  removes the file. The cache goes from tens of megabytes back to a few
-  kilobytes, and the next start clears anything left behind.
-- **The update popup waits for you.** If you open Settings or a photo while
-  the app checks for a release, the popup shows when the home page comes back.
-- **A rebuilt release still reaches you.** The app reads a small build file
-  next to the APK, so a new build under the same version number is found.
-- **The update speaks the same colour as the wordmark.** The UPDATE button and
-  both progress bars use the highlighter yellow.
-- **One Day shows your phone.** The frame header prints the phone name, not a
-  fixed line.
-- **The home page fits in landscape.** The headline fills its column and
-  shrinks as one block only when the window is too short.
-- **The scroll edge is clean.** The fade is a mask on the content now, with no
-  band laid over it, so no line can sit on the top edge.
+- **Your words stay put.** **Use the file** now restores the line from the
+  photo instead of clearing it, and saving a text sheet without typing no
+  longer removes the file text.
+- **The editor shows what the frame shows.** Caption tiles and text sheets
+  start from the value on the frame, including a place name in Handwritten.
+- **Handwritten stays in place.** A text box no longer moves the signature,
+  and the Content tab hides the caption, date and alignment controls that
+  this design does not use.
+- **Remove data is safer.** Save stays locked while the next photo is still
+  loading, so it cannot save the previous photo or erase the new one.
+- **Cleaner details.** The Details screen reports No EXIF after you clear
+  every field, and the date row takes a tap anywhere.
+- **Small fixes.** The Hex field follows the colour sliders, a half pull on
+  the maker pill opens when the label says LET GO, the maker page reveals
+  its sections again after rotation, and the update prompt no longer shows
+  twice.
+- **Honest privacy note.** The app now says that the maker page loads a
+  public photo list from GitHub and its preview photos from Pexels.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/screenshots/editor.webp" width="220" alt="The editor"><br>
   <sub>The editor</sub>
 </p>
 
-## If Android still says App not installed
+## If you have 1.0.2 or older
 
-Install the right APK by hand one time, then the update in the app works again:
-
-- **EXIFolio-arm64-v8a.apk** on most phones.
-- **EXIFolio.apk** if you are not sure. It fits every phone.
-
-Open the file and tap **Install**. Your frames and settings stay.
+Open **Settings → Updates → Check now**, or take the prompt when it appears.
+The phone installs 1.0.3 over your copy, so your frames and settings stay.
 
 ## New to EXIFolio?
 
 EXIFolio reads the camera, lens, shutter, ISO, date and place from a photo, and
 sets the photo in a paper frame with those words in type. Seventeen designs,
 including Handwritten with an editable caption and signature, your paper, your
-words, your shape. It also saves a clean copy of any photo with no
-camera, date, place or other hidden data.
+words, your shape. It also saves a clean copy of any photo with no camera,
+date, place or other hidden data.
 
-There is no account, no cloud, no ad and no analytics. Photos stay on the
-phone. EXIFolio is free software under the GNU General Public License v3.0.
-The licence covers the code only; the preview photo and the fonts keep their
-own licences.
+There is no account, no ad and no analytics. Photos stay on the phone. EXIFolio
+is free software under the GNU General Public License v3.0. The licence covers
+the code only; the preview photo and the fonts keep their own licences.
 
 ## Install
 

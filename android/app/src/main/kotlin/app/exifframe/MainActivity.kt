@@ -62,12 +62,16 @@ class MainActivity : FlutterActivity() {
                 }
                 result.notImplemented()
             }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DISPLAY_CHANNEL)
             .setMethodCallHandler { call, result ->
                 if (call.method == "displayCornerRadius") {
                     result.success(displayCornerRadius())
                     return@setMethodCallHandler
                 }
+                result.notImplemented()
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+            .setMethodCallHandler { call, result ->
                 if (call.method == "hasHeifDecoder") {
                     result.success(hasHeifDecoder())
                     return@setMethodCallHandler
@@ -262,6 +266,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val CHANNEL = "app.exifframe/heif"
+        const val DISPLAY_CHANNEL = "app.exifframe/display"
         const val UPDATE_CHANNEL = "app.exifframe/updater"
         const val STORAGE_CHANNEL = "app.exifframe/storage"
         const val DEVICE_CHANNEL = "app.exifframe/device"

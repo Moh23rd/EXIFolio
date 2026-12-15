@@ -19,19 +19,34 @@ enum EditorTextField {
   final String hint;
 }
 
+/// What the text sheet answered.
+enum EditorTextAction { save, clear, useFile }
+
+/// One answer from the text sheet: the typed line, an explicit clear, or a
+/// return to the line from the file or the template.
+class EditorTextResult {
+  const EditorTextResult.save(this.text) : action = EditorTextAction.save;
+  const EditorTextResult.clear() : action = EditorTextAction.clear, text = '';
+  const EditorTextResult.useFile()
+    : action = EditorTextAction.useFile,
+      text = '';
+
+  final EditorTextAction action;
+  final String text;
+}
+
 /// Asks for one line of frame text.
 ///
-/// Returns the typed text, an empty string when the user clears the line, or
-/// null when the sheet is closed. A cleared line falls back to the file, so an
-/// empty string and a null are different answers.
-Future<String?> showEditorTextSheet(
+/// Returns null when the sheet is closed, or the value, clear or use-file
+/// answer the user chose.
+Future<EditorTextResult?> showEditorTextSheet(
   BuildContext context, {
   required EditorTextField field,
   required String? value,
   required String fromFile,
   bool fromTemplate = false,
 }) {
-  return showModalBottomSheet<String>(
+  return showModalBottomSheet<EditorTextResult>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -81,123 +96,138 @@ class _TextSheetState extends State<_TextSheet> {
     final multiline =
         widget.field == EditorTextField.textBox ||
         widget.field == EditorTextField.details;
-    final fromFile =
-        widget.field != EditorTextField.signature &&
-        widget.field != EditorTextField.textBox;
+    final fileCapable =
+        widget.field == EditorTextField.headline ||
+        widget.field == EditorTextField.details ||
+        widget.field == EditorTextField.date;
+    final source = widget.fromFile.trim();
+    final hasSource = source.isNotEmpty;
+    final canUseFile = fileCapable && hasSource && !widget.fromTemplate;
+    final badge = widget.fromTemplate && hasSource
+        ? 'TEMPLATE CAPTION'
+        : (fileCapable && hasSource ? 'FROM THE FILE' : null);
+    final subtitle = hasSource
+        ? widget.fromFile
+        : fileCapable
+        ? 'Nothing in the file. Type a line.'
+        : widget.field.hint;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              color: palette.paper,
-              shape: corners.shape(corners.radius),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.field.label,
-                          style: AppText.title.copyWith(
+          child: SingleChildScrollView(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: palette.paper,
+                shape: corners.shape(corners.radius),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.field.label,
+                            style: AppText.title.copyWith(
+                              color: palette.ink,
+                              fontSize: 22,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                        ),
+                        if (badge != null)
+                          Text(
+                            badge,
+                            style: AppText.micro.copyWith(
+                              color: palette.inkSoft,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.note.copyWith(color: palette.inkSoft),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _controller,
+                      autofocus: true,
+                      minLines: multiline ? 2 : 1,
+                      maxLines: multiline ? 5 : 1,
+                      maxLength: widget.field == EditorTextField.textBox
+                          ? 180
+                          : 90,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: AppText.body.copyWith(
+                        color: palette.ink,
+                        fontSize: 16,
+                      ),
+                      cursorColor: palette.ink,
+                      decoration: InputDecoration(
+                        hintText: widget.field.hint,
+                        hintStyle: AppText.body.copyWith(
+                          color: palette.inkSoft.withValues(alpha: 0.7),
+                        ),
+                        filled: true,
+                        fillColor: palette.soft,
+                        counterText: '',
+                        contentPadding: const EdgeInsets.all(14),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: palette.ink.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: palette.ink.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
                             color: palette.ink,
-                            fontSize: 22,
-                            letterSpacing: -0.5,
+                            width: 1.4,
                           ),
                         ),
                       ),
-                      if (fromFile)
-                        Text(
-                          widget.fromTemplate
-                              ? 'TEMPLATE CAPTION'
-                              : 'FROM THE FILE',
-                          style: AppText.micro.copyWith(color: palette.inkSoft),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    widget.fromFile.isNotEmpty
-                        ? widget.fromFile
-                        : fromFile
-                        ? 'Nothing in the file. Type a line.'
-                        : widget.field.hint,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.note.copyWith(color: palette.inkSoft),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _controller,
-                    autofocus: true,
-                    minLines: multiline ? 2 : 1,
-                    maxLines: multiline ? 5 : 1,
-                    maxLength: widget.field == EditorTextField.textBox
-                        ? 180
-                        : 90,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: AppText.body.copyWith(
-                      color: palette.ink,
-                      fontSize: 16,
                     ),
-                    cursorColor: palette.ink,
-                    decoration: InputDecoration(
-                      hintText: widget.field.hint,
-                      hintStyle: AppText.body.copyWith(
-                        color: palette.inkSoft.withValues(alpha: 0.7),
-                      ),
-                      filled: true,
-                      fillColor: palette.soft,
-                      counterText: '',
-                      contentPadding: const EdgeInsets.all(14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: palette.ink.withValues(alpha: 0.08),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextAction(
+                            label: canUseFile ? 'Use the file' : 'Clear',
+                            onPressed: () => Navigator.of(context).pop(
+                              canUseFile
+                                  ? const EditorTextResult.useFile()
+                                  : const EditorTextResult.clear(),
+                            ),
+                          ),
                         ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: palette.ink.withValues(alpha: 0.08),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: PrimaryButton(
+                            label: 'Save',
+                            onPressed: () => Navigator.of(context)
+                                .pop(EditorTextResult.save(_controller.text)),
+                            compact: true,
+                          ),
                         ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: palette.ink, width: 1.4),
-                      ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextAction(
-                          label: fromFile && !widget.fromTemplate
-                              ? 'Use the file'
-                              : 'Clear',
-                          onPressed: () => Navigator.of(context).pop(''),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: PrimaryButton(
-                          label: 'Save',
-                          onPressed: () =>
-                              Navigator.of(context).pop(_controller.text),
-                          compact: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

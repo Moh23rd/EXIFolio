@@ -511,18 +511,35 @@ class EditorContentPanel extends StatelessWidget {
     required this.onEdit,
     required this.onAlignment,
     required this.onHideNoExif,
+    this.baseHeadline,
+    this.baseDetails = '',
+    this.baseDate,
     this.defaultHeadline,
     this.defaultSignature,
+    this.showDetails = true,
+    this.showDate = true,
+    this.showAlignment = true,
   });
 
   final FrameText text;
   final String? signature;
   final String? textBox;
 
+  /// The words from the file under the user's typed text.
+  final String? baseHeadline;
+  final String baseDetails;
+  final String? baseDate;
+
   /// The words a handwritten template writes when the user has not typed
   /// over them.
   final String? defaultHeadline;
   final String? defaultSignature;
+
+  /// Some layouts do not print every line, so the panel hides the controls
+  /// that would change nothing in the frame.
+  final bool showDetails;
+  final bool showDate;
+  final bool showAlignment;
 
   final CaptionAlignment alignment;
 
@@ -539,23 +556,37 @@ class EditorContentPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hidden = text.details != null && text.details!.trim().isEmpty;
-    final typed = text.details != null && text.details!.trim().isNotEmpty;
-    final headline = text.headline ?? defaultHeadline;
+    final typedCaption =
+        text.details != null && text.details!.trim().isNotEmpty;
+    final headline = text.headline ?? baseHeadline ?? defaultHeadline;
+    final headlineEmpty = text.headline != null && text.headline!.trim().isEmpty
+        ? 'Cleared'
+        : (baseHeadline?.trim().isNotEmpty ?? false)
+        ? 'From the file'
+        : (defaultHeadline?.trim().isNotEmpty ?? false)
+        ? 'Template caption'
+        : 'Add a headline';
+    final detailsValue = hidden ? '' : (text.details ?? baseDetails);
+    final detailsEmpty = hidden
+        ? 'Hidden'
+        : (noExif
+              ? FrameCaption.noExif
+              : (baseDetails.trim().isEmpty
+                    ? 'Add a caption'
+                    : 'From the file'));
+    final dateOverride = text.date;
+    final dateCleared = dateOverride != null && dateOverride.trim().isEmpty;
+    final dateValue = dateCleared ? '' : (dateOverride ?? baseDate ?? '');
     final script = signature ?? defaultSignature;
     final rows = <(EditorTextField, String?, String)>[
-      (
-        EditorTextField.headline,
-        headline,
-        text.headline != null && text.headline!.trim().isEmpty
-            ? 'Cleared'
-            : (defaultHeadline != null ? 'Template caption' : 'From the file'),
-      ),
-      (
-        EditorTextField.details,
-        text.details,
-        hidden ? 'Hidden' : (noExif ? FrameCaption.noExif : 'From the file'),
-      ),
-      (EditorTextField.date, text.date, 'From the file'),
+      (EditorTextField.headline, headline, headlineEmpty),
+      if (showDetails) (EditorTextField.details, detailsValue, detailsEmpty),
+      if (showDate)
+        (
+          EditorTextField.date,
+          dateValue,
+          dateCleared ? 'Cleared' : 'Add a date',
+        ),
       (
         EditorTextField.signature,
         script,
@@ -571,32 +602,34 @@ class EditorContentPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Expanded(child: _PanelCaption('Alignment')),
-              _AlignPick(
-                icon: Icons.format_align_left_rounded,
-                label: 'Align left',
-                selected: alignment == CaptionAlignment.left,
-                onTap: () => onAlignment(CaptionAlignment.left),
-              ),
-              const SizedBox(width: 4),
-              _AlignPick(
-                icon: Icons.format_align_center_rounded,
-                label: 'Align centre',
-                selected: alignment == CaptionAlignment.center,
-                onTap: () => onAlignment(CaptionAlignment.center),
-              ),
-              const SizedBox(width: 4),
-              _AlignPick(
-                icon: Icons.format_align_right_rounded,
-                label: 'Align right',
-                selected: alignment == CaptionAlignment.right,
-                onTap: () => onAlignment(CaptionAlignment.right),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
+          if (showAlignment) ...[
+            Row(
+              children: [
+                const Expanded(child: _PanelCaption('Alignment')),
+                _AlignPick(
+                  icon: Icons.format_align_left_rounded,
+                  label: 'Align left',
+                  selected: alignment == CaptionAlignment.left,
+                  onTap: () => onAlignment(CaptionAlignment.left),
+                ),
+                const SizedBox(width: 4),
+                _AlignPick(
+                  icon: Icons.format_align_center_rounded,
+                  label: 'Align centre',
+                  selected: alignment == CaptionAlignment.center,
+                  onTap: () => onAlignment(CaptionAlignment.center),
+                ),
+                const SizedBox(width: 4),
+                _AlignPick(
+                  icon: Icons.format_align_right_rounded,
+                  label: 'Align right',
+                  selected: alignment == CaptionAlignment.right,
+                  onTap: () => onAlignment(CaptionAlignment.right),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
           LayoutBuilder(
             builder: (context, constraints) {
               final columns = constraints.maxWidth >= 540 ? 3 : 2;
@@ -607,22 +640,24 @@ class EditorContentPanel extends StatelessWidget {
                 spacing: gap,
                 runSpacing: gap,
                 children: [
-                  for (var index = 0; index < rows.length; index++) ...[
+                  for (final row in rows) ...[
                     SizedBox(
-                      width: index == rows.length - 1
+                      width: row.$1 == EditorTextField.textBox
                           ? constraints.maxWidth
                           : width,
                       child: _TextTile(
-                        field: rows[index].$1,
-                        value: rows[index].$2,
-                        emptyLabel: rows[index].$3,
-                        onTap: () => onEdit(rows[index].$1),
+                        field: row.$1,
+                        value: row.$2,
+                        emptyLabel: row.$3,
+                        onTap: () => onEdit(row.$1),
                       ),
                     ),
                     // A photo with no camera data prints a stand-in line. The
                     // switch sits under the Caption tile, so it is in reach
                     // the moment the tab opens; a typed caption replaces it.
-                    if (index == 1 && noExif && !typed)
+                    if (row.$1 == EditorTextField.details &&
+                        noExif &&
+                        !typedCaption)
                       SizedBox(
                         width: constraints.maxWidth,
                         child: _OptionTile(
@@ -669,7 +704,7 @@ class _OptionTile extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          height: 42,
+          height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: ShapeDecoration(
             color: palette.soft,
@@ -887,7 +922,10 @@ class _EditorColourPanelState extends State<EditorColourPanel> {
   }
 
   void _drag(double value, HSLColor Function(HSLColor, double) apply) {
-    setState(() => _hsl = apply(_hsl, value));
+    setState(() {
+      _hsl = apply(_hsl, value);
+      _hex.text = _hexText(_color);
+    });
     _send(_value);
   }
 
@@ -1391,12 +1429,12 @@ class _AlignPick extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOut,
-            width: 40,
-            height: 36,
+            width: 44,
+            height: 44,
             alignment: Alignment.center,
             decoration: ShapeDecoration(
               color: selected ? palette.ink : palette.soft,
-              shape: corners.shape(10),
+              shape: corners.shape(11),
             ),
             child: Icon(
               icon,
@@ -1814,13 +1852,14 @@ class _TextTile extends StatelessWidget {
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
           child: Container(
-            height: 42,
-            padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
             decoration: ShapeDecoration(
               color: palette.soft,
               shape: corners.shape(11),
             ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

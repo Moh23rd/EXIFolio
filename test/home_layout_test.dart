@@ -32,7 +32,7 @@ void main() {
       expect(find.text('ON DEVICE'), findsOneWidget);
       // The test binding has no HEIF decoder, so the footer must not offer
       // HEIC.
-      expect(find.text('JPG · PNG · WEBP'), findsOneWidget);
+      expect(find.text('JPG · PNG · GIF · WEBP'), findsOneWidget);
       expect(find.textContaining('HEIC'), findsNothing);
 
       if (size.width >= 760) {

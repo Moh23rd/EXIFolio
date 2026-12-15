@@ -93,6 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _message('EXIFolio is up to date.');
         return;
       }
+      AppUpdater.prompted = true;
       await showUpdatePrompt(context, update);
     } on Object {
       if (mounted) _message('Could not check for updates. Try again later.');
@@ -200,7 +201,7 @@ class _MakerDoor extends StatelessWidget {
         ValueListenableBuilder<double>(
           valueListenable: pull,
           builder: (context, value, _) {
-            final ready = value >= 0.88;
+            final ready = value >= MakerPill.readyAt;
             final moving = value > 0.04;
             return Text(
               ready

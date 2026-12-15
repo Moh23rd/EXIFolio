@@ -105,11 +105,11 @@ The previews use a photograph of the Tokyo skyline at night. See the
 
 | Feature | What it does |
 | --- | --- |
-| **Seventeen designs** | From a warm paper card to a museum wall. See the gallery above. |
+| **Seventeen designs** | From a warm paper card to a museum wall, with a Handwritten note. See the gallery above. |
 | **Paper** | Hue, saturation and lightness sliders, a row of paper colours, a **Blur** of the photo, or an **Adaptive** page colour and five swatches read from the photo. The ink follows a dark paper so the words stay readable. |
 | **Shape** | Auto, 1:1, 4:5, 3:2 or 9:16. The frame grows around the photo, so no part of it is lost. The extra space takes the paper or the blur. |
 | **Preview** | In portrait the frame stays above the controls. On a landscape screen 560 px wide or more, it sits beside them. The full-preview button shows it on a dark page. |
-| **Words** | Edit the headline, the caption, the date, the place and the GPS coordinates. Add a signature and a free text box. The **Details** screen edits the metadata by hand. |
+| **Words** | Edit the headline, the caption, the date, the place and the GPS coordinates, and the Handwritten caption and signature. Add a signature and a free text box. The **Details** screen edits the metadata by hand. |
 | **Caption** | Left, centre or right. |
 | **Guide** | Nine short steps explain the home page, the editor tabs, favourites and the bottom bar on first run. Settings can run the tour again. |
 | **Look** | System, Light or Dark. The shell is black and white in both looks: black on white, or white on black. The wordmark rule is the one spot of colour. The choice is saved. |
@@ -176,10 +176,11 @@ Google Play or a phone managed by an organisation.
 ## Privacy
 
 The app has no account and no cloud. It does not send a photo, a place or a
-count anywhere. The only network use is the update check, which reads the
-public release list, and the Android geocoder, which turns coordinates into a
-place name. The first is a request for a version number; the second goes to
-Android, not to this app.
+count anywhere. The network uses are: the update check, which reads the public
+release list and update files from GitHub; the Android geocoder, which turns
+coordinates into a place name; and the maker page, which reads a small public
+photo list from GitHub and its preview photos from Pexels. The geocoder goes
+through Android, not to this app.
 
 ## Credits
 
@@ -218,4 +219,4 @@ Flutter 3.50.2 and Dart 3.14.
 ---
 
 <p align="center"><em>A photo is the story. The frame is the setting.</em><br>
-Version 1.0.2 (10).</p>
+Version 1.0.3 (11).</p>

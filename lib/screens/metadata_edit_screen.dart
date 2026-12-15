@@ -413,10 +413,16 @@ class _DateField extends StatelessWidget {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: onPick,
-                    child: Text(
-                      date == null ? 'Not set' : formatExifDate(date!),
-                      style: AppText.value.copyWith(
-                        color: date == null ? palette.inkSoft : palette.ink,
+                    child: SizedBox(
+                      height: 50,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          date == null ? 'Not set' : formatExifDate(date!),
+                          style: AppText.value.copyWith(
+                            color: date == null ? palette.inkSoft : palette.ink,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -428,8 +434,8 @@ class _DateField extends StatelessWidget {
                   tooltip: 'Clear the date',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
-                    width: 32,
-                    height: 32,
+                    width: 44,
+                    height: 44,
                   ),
                 ),
               ],

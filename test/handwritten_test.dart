@@ -188,6 +188,125 @@ void main() {
     );
   });
 
+  test(
+    'a text box leaves the handwritten signature at the right edge',
+    () async {
+      final photo = await _photo();
+      addTearDown(photo.dispose);
+
+      final caption = const FrameCaption(details: 'No EXIF camera data')
+          .withNotes(textBox: 'A note');
+      final composition = FrameComposition(
+        template: handwrittenTemplate,
+        caption: caption,
+        photo: photo,
+        paper: handwrittenTemplate.defaultPaper,
+      );
+      addTearDown(composition.dispose);
+      final pixels = await _paint(composition);
+      final w = composition.size.width.round();
+      final h = composition.size.height.round();
+      final paper = handwrittenTemplate.paper;
+      final foot = composition.photoRect.bottom.ceil() + 2;
+
+      expect(
+        _ink(pixels, w, (w * 0.5).round(), w, foot, h, paper),
+        greaterThan(30),
+        reason: 'the signature stays under the right edge of the photo',
+      );
+    },
+  );
+
+  testWidgets(
+    'a place in the file shows in the Handwritten caption and returns on Use the file',
+    (tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      const exif = PhotoExif(placeName: 'Tokyo, Japan', tagCount: 12);
+      final image = await tester.runAsync(_photo);
+      final session = PhotoSession(
+        path: 'test.jpg',
+        preview: image!,
+        exif: exif,
+        caption: FrameCaption.fromExif(exif),
+        format: ImageFormat.jpeg,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: EditorScreen(
+            photoPath: 'test.jpg',
+            loader: _Preloaded(session),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final grid = find.descendant(
+        of: find.byKey(const Key('editor-templates')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Handwritten'),
+        300,
+        scrollable: grid,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Handwritten'));
+      await tester.pumpAndSettle();
+
+      FrameCaption caption() => tester
+          .widget<FramePreview>(
+            find.descendant(
+              of: find.byKey(const Key('editor-preview')),
+              matching: find.byType(FramePreview),
+            ),
+          )
+          .caption;
+      expect(caption().headline, 'Tokyo, Japan');
+
+      await tester.tap(find.text('Content'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tokyo, Japan'), findsOneWidget);
+      expect(find.text('Typical of Me'), findsNothing);
+      expect(find.text('Alignment'), findsNothing);
+      expect(find.text('Caption'), findsNothing);
+      expect(find.text('Date'), findsNothing);
+      expect(find.text('Text box'), findsOneWidget);
+
+      await tester.tap(find.text('Tokyo, Japan'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Tokyo, Japan'), findsOneWidget);
+      await tester.tap(find.text('SAVE'));
+      await tester.pumpAndSettle();
+      expect(caption().headline, 'Tokyo, Japan');
+
+      await tester.tap(find.text('Tokyo, Japan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('USE THE FILE'));
+      await tester.pumpAndSettle();
+      expect(caption().headline, 'Tokyo, Japan');
+
+      // Clearing the field hides the place; Use the file brings it back.
+      await tester.tap(find.text('Tokyo, Japan'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '');
+      await tester.tap(find.text('SAVE'));
+      await tester.pumpAndSettle();
+      expect(caption().headline, '');
+      expect(find.text('Cleared'), findsOneWidget);
+      await tester.tap(find.text('Cleared'));
+      await tester.pumpAndSettle();
+      expect(find.text('USE THE FILE'), findsOneWidget);
+      await tester.tap(find.text('USE THE FILE'));
+      await tester.pumpAndSettle();
+      expect(caption().headline, 'Tokyo, Japan');
+      expect(find.text('Tokyo, Japan'), findsOneWidget);
+    },
+  );
+
   testWidgets('the content panel edits the handwritten caption and signature', (
     tester,
   ) async {
@@ -290,9 +409,7 @@ void main() {
     expect(find.text('hanfey'), findsOneWidget);
   });
 
-  testWidgets('every template gets the same five editable text fields', (
-    tester,
-  ) async {
+  testWidgets('every template edits the text fields it prints', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -300,6 +417,14 @@ void main() {
 
     for (final template in frameTemplates) {
       edited.clear();
+      final handwritten = template.captionStyle == CaptionStyle.handwritten;
+      final expected = handwritten
+          ? const [
+              EditorTextField.headline,
+              EditorTextField.signature,
+              EditorTextField.textBox,
+            ]
+          : EditorTextField.values;
       await tester.pumpWidget(
         MaterialApp(
           theme: buildAppTheme(Brightness.light),
@@ -311,10 +436,16 @@ void main() {
               ),
               signature: 'Typed signature',
               textBox: 'Typed note',
+              baseHeadline: 'From file place',
+              baseDetails: 'From file caption',
+              baseDate: 'From file date',
               defaultHeadline: template.defaultHeadline,
               defaultSignature: template.defaultSignature,
               alignment: template.captionAlignment,
               noExif: false,
+              showDetails: !handwritten,
+              showDate: !handwritten,
+              showAlignment: !handwritten,
               onEdit: edited.add,
               onAlignment: (_) {},
               onHideNoExif: () {},
@@ -326,13 +457,21 @@ void main() {
 
       for (final field in EditorTextField.values) {
         final tile = find.text(field.label);
-        expect(tile, findsOneWidget, reason: '${template.id}: ${field.label}');
-        await tester.ensureVisible(tile);
-        await tester.pumpAndSettle();
-        await tester.tap(tile);
-        await tester.pumpAndSettle();
+        if (expected.contains(field)) {
+          expect(
+            tile,
+            findsOneWidget,
+            reason: '${template.id}: ${field.label}',
+          );
+          await tester.ensureVisible(tile);
+          await tester.pumpAndSettle();
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+        } else {
+          expect(tile, findsNothing, reason: '${template.id}: ${field.label}');
+        }
       }
-      expect(edited, EditorTextField.values, reason: template.id);
+      expect(edited, expected, reason: template.id);
     }
   });
 }

@@ -61,7 +61,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final ScrollController _scroll = PixelScrollController();
   final ValueNotifier<double> _washEnergy = ValueNotifier(1);
   final GlobalKey _aboutKey = GlobalKey();
@@ -80,6 +80,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _arrive = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -117,6 +118,7 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scroll
       ..removeListener(_queueCheck)
       ..dispose();
@@ -126,10 +128,13 @@ class _ProfileScreenState extends State<ProfileScreen>
     super.dispose();
   }
 
+  @override
+  void didChangeMetrics() => _queueCheck();
+
   /// A scroll moves the boxes in the next layout, so the check waits for the
   /// frame. One check per frame is enough for three sections.
   void _queueCheck() {
-    if (_checkQueued) return;
+    if (_checkQueued || !mounted) return;
     _checkQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkQueued = false;

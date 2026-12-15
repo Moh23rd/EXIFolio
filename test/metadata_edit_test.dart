@@ -31,6 +31,14 @@ void main() {
     expect(exif.coordinatesLabel, isNull);
   });
 
+  test('clearing every field leaves no displayed metadata', () {
+    expect(
+      const PhotoExif(model: 'Pixel 10', tagCount: 12).hasDisplayedMetadata,
+      isTrue,
+    );
+    expect(const PhotoExif(tagCount: 12).hasDisplayedMetadata, isFalse);
+  });
+
   testWidgets('missing GPS leaves the coordinate fields blank', (tester) async {
     const exif = PhotoExif(
       model: 'Pixel 10',

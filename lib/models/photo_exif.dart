@@ -61,6 +61,20 @@ class PhotoExif {
   final int tagCount;
 
   bool get hasMetadata => tagCount > 0;
+
+  /// True when at least one value the editor can show is present. A form
+  /// cleared by hand has no values even when the file held tags.
+  bool get hasDisplayedMetadata =>
+      cameraName.isNotEmpty ||
+      _has(lens) ||
+      _has(focalLength) ||
+      _has(aperture) ||
+      _has(shutterSpeed) ||
+      _has(iso) ||
+      dateTaken != null ||
+      _has(placeName) ||
+      hasGps;
+
   bool get hasGps {
     final lat = latitude;
     final lon = longitude;

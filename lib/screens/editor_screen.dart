@@ -321,7 +321,8 @@ class _EditorScreenState extends State<EditorScreen> {
     final session = _current;
     if (session == null) return '—';
     final exif = _exifFor(session);
-    return exif.hasMetadata ? '${exif.tagCount} tags' : 'No EXIF';
+    if (!exif.hasDisplayedMetadata) return 'No EXIF';
+    return exif.tagCount > 0 ? '${exif.tagCount} tags' : 'Edited';
   }
 
   /// The shape of the frame on screen. The preview takes exactly this shape, so
@@ -464,26 +465,38 @@ class _EditorScreenState extends State<EditorScreen> {
     final session = _current;
     if (session == null) return;
     final base = _baseCaption(session);
-    // A handwritten template has its own caption and signature. They stand in
-    // for the file text and start in the field, ready to type over.
     final templateHeadline = _template.defaultHeadline;
-    final (value, fromFile) = switch (field) {
-      EditorTextField.headline => (
-        _text.headline ?? templateHeadline,
-        base.headline ?? templateHeadline ?? '',
-      ),
-      EditorTextField.details => (_text.details, base.details),
-      EditorTextField.date => (_text.date, base.dateLine ?? ''),
-      EditorTextField.signature => (
-        _signature ?? _template.defaultSignature,
-        '',
-      ),
-      EditorTextField.textBox => (_textBox, ''),
-    };
-    final fromTemplate =
-        field == EditorTextField.headline &&
-        base.headline == null &&
-        (templateHeadline?.trim().isNotEmpty ?? false);
+    final templateSignature = _template.defaultSignature;
+    final fileHeadline = base.headline;
+    final hasFileHeadline = fileHeadline?.trim().isNotEmpty ?? false;
+    final hasTemplateHeadline = templateHeadline?.trim().isNotEmpty ?? false;
+    final baseHeadline = hasFileHeadline ? fileHeadline : null;
+    final String value;
+    final String fromFile;
+    final bool fromTemplate;
+    switch (field) {
+      case EditorTextField.headline:
+        value = _text.headline ?? baseHeadline ?? templateHeadline ?? '';
+        fromFile =
+            baseHeadline ?? (hasTemplateHeadline ? templateHeadline! : '');
+        fromTemplate = baseHeadline == null && hasTemplateHeadline;
+      case EditorTextField.details:
+        value = _text.details ?? base.details;
+        fromFile = base.details;
+        fromTemplate = false;
+      case EditorTextField.date:
+        value = _text.date ?? base.dateLine ?? '';
+        fromFile = base.dateLine ?? '';
+        fromTemplate = false;
+      case EditorTextField.signature:
+        value = _signature ?? templateSignature ?? '';
+        fromFile = '';
+        fromTemplate = false;
+      case EditorTextField.textBox:
+        value = _textBox ?? '';
+        fromFile = '';
+        fromTemplate = false;
+    }
     final result = await showEditorTextSheet(
       context,
       field: field,
@@ -492,20 +505,38 @@ class _EditorScreenState extends State<EditorScreen> {
       fromTemplate: fromTemplate,
     );
     if (result == null || !mounted) return;
+    if (result.action == EditorTextAction.useFile) {
+      _commit(() {
+        switch (field) {
+          case EditorTextField.headline:
+            _text = _text.copyWith(clearHeadline: true);
+          case EditorTextField.details:
+            _text = _text.copyWith(clearDetails: true);
+          case EditorTextField.date:
+            _text = _text.copyWith(clearDate: true);
+          case EditorTextField.signature:
+            _signature = null;
+          case EditorTextField.textBox:
+            _textBox = null;
+        }
+      });
+      return;
+    }
+    final typed = result.text;
+    final clear =
+        result.action == EditorTextAction.clear || typed.trim().isEmpty;
     _commit(() {
       switch (field) {
         case EditorTextField.headline:
-          _text = _text.copyWith(headline: result);
+          _text = _text.copyWith(headline: clear ? '' : typed);
         case EditorTextField.details:
-          _text = _text.copyWith(details: result);
+          _text = _text.copyWith(details: clear ? '' : typed);
         case EditorTextField.date:
-          _text = _text.copyWith(date: result);
+          _text = _text.copyWith(date: clear ? '' : typed);
         case EditorTextField.signature:
-          _signature = result.trim().isEmpty
-              ? (_template.defaultSignature != null ? '' : null)
-              : result;
+          _signature = clear ? (templateSignature != null ? '' : null) : typed;
         case EditorTextField.textBox:
-          _textBox = result.trim().isEmpty ? null : result;
+          _textBox = clear ? null : typed;
       }
     });
   }
@@ -523,7 +554,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   Future<void> _openAspect() async {
     final session = _current;
-    if (session == null) return;
+    if (session == null || _picking) return;
     final result = await Navigator.of(context).push<AspectRatioResult>(
       appRoute(
         (context) => AspectRatioScreen(
@@ -540,14 +571,14 @@ class _EditorScreenState extends State<EditorScreen> {
         ),
       ),
     );
-    if (result != null && mounted) {
+    if (result != null && mounted && result.aspect != _aspect) {
       _commit(() => _aspect = result.aspect);
     }
   }
 
   Future<void> _openDetails() async {
     final session = _current;
-    if (session == null) return;
+    if (session == null || _picking) return;
     final exif = _exifFor(session);
     final original = _originalExif[session.path] ?? exif;
     final result = await Navigator.of(context).push<PhotoExif>(
@@ -559,8 +590,8 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   void _selectTemplate(FrameTemplate template) {
-    if (template.id == _template.id) return;
     _guide?.tapped('template');
+    if (template.id == _template.id) return;
     _commit(() {
       _template = template;
       _alignment = null;
@@ -724,7 +755,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   Future<void> _save() async {
     final jobs = _jobs;
-    if (_slots.isEmpty || _exporting) return;
+    if (_slots.isEmpty || _exporting || _picking) return;
     if (jobs.isEmpty) {
       _showMessage(
         'This template needs ${_template.slotCount} photos. '
@@ -781,7 +812,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   Future<void> _share() async {
     final jobs = _jobs;
-    if (_slots.isEmpty || _exporting) return;
+    if (_slots.isEmpty || _exporting || _picking) return;
     if (jobs.isEmpty) {
       _showMessage(
         'This template needs ${_template.slotCount} photos. '
@@ -925,7 +956,7 @@ class _EditorScreenState extends State<EditorScreen> {
         _bar(),
         Expanded(
           child: session == null || panel == null
-              ? _body()
+              ? KeyedSubtree(key: _guidePreview, child: _body())
               : Column(
                   children: [
                     Expanded(
@@ -972,7 +1003,9 @@ class _EditorScreenState extends State<EditorScreen> {
       return Column(
         children: [
           _bar(),
-          Expanded(child: _body()),
+          Expanded(
+            child: KeyedSubtree(key: _guidePreview, child: _body()),
+          ),
         ],
       );
     }
@@ -1114,6 +1147,7 @@ class _EditorScreenState extends State<EditorScreen> {
   /// A large, still look at the frame. The editor itself holds no full-screen
   /// gesture; the user opens this from the preview button.
   void _openFullPreview(PhotoSession session) {
+    if (_picking) return;
     Navigator.of(context).push(
       appRoute(
         (context) => FullFrameScreen(
@@ -1133,6 +1167,7 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Widget _panel(PhotoSession session) {
+    final base = _baseCaption(session);
     final panel = switch (_tab) {
       EditorTab.templates => EditorTemplatesPanel(
         photo: session.preview,
@@ -1165,10 +1200,16 @@ class _EditorScreenState extends State<EditorScreen> {
         text: _text,
         signature: _signature,
         textBox: _textBox,
+        baseHeadline: base.headline,
+        baseDetails: base.details,
+        baseDate: base.dateLine,
         defaultHeadline: _template.defaultHeadline,
         defaultSignature: _template.defaultSignature,
         alignment: _alignment ?? _template.captionAlignment,
-        noExif: _baseCaption(session).details == FrameCaption.noExif,
+        noExif: base.details == FrameCaption.noExif,
+        showDetails: _template.captionStyle != CaptionStyle.handwritten,
+        showDate: _template.captionStyle != CaptionStyle.handwritten,
+        showAlignment: _template.captionStyle != CaptionStyle.handwritten,
         onEdit: _openText,
         onAlignment: (alignment) => _commit(() => _alignment = alignment),
         onHideNoExif: _toggleNoExif,

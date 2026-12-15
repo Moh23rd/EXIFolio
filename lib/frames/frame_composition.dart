@@ -600,6 +600,7 @@ class FrameComposition {
         left,
         textWidth,
         signatureBottom + width * 0.01,
+        placeSignature: false,
       );
     }
   }
@@ -615,10 +616,17 @@ class FrameComposition {
   }
 
   /// Places the signature and the text box under the caption and returns the
-  /// new bottom edge.
-  double _museumNotes(double width, double left, double textWidth, double y) {
+  /// new bottom edge. The handwritten template places its own signature, so
+  /// it passes [placeSignature] false and only sets the text box here.
+  double _museumNotes(
+    double width,
+    double left,
+    double textWidth,
+    double y, {
+    bool placeSignature = true,
+  }) {
     final signature = _signature;
-    if (signature != null) {
+    if (signature != null && placeSignature) {
       y += width * 0.016;
       _signatureOffset = ui.Offset(
         _alignedX(left, textWidth, signature.width),
