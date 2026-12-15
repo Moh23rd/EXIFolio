@@ -1,6 +1,9 @@
 # General UI/UX Building Rules
 
-**Scope:** reusable rules for building interface elements, components, motion, copy and states in a Flutter Android app.  
+**Scope:** reusable rules for building interface elements, components, motion, copy and states in a Kotlin Android app.
+
+**Platform:** Android with Kotlin. The rules are toolkit-neutral: use them with Jetpack Compose or Android Views.
+
 **Not included:** product screens, routes, page layouts, product copy, data flows or app-specific examples.
 
 Treat these as a design system. Reuse the tokens and element rules below for any new screen. Do not copy a specific app's page layouts.
@@ -19,7 +22,7 @@ Treat these as a design system. Reuse the tokens and element rules below for any
 8. **Private and predictable by default.** Do not request permissions on startup. Ask only when a direct action needs them. Keep state local unless the product needs a server.
 9. **One corner family.** All rounded shapes use continuous superellipse corners ("squircles"), not plain circular arcs. Outer radius tracks the display corner.
 10. **Paper, not glass.** Pages are opaque paper colours. Use blur or veil only where content needs it (for example a blurred backdrop or an intentional transition wash).
-11. **No ripple.** Replace Material ripple with press scale and a faint highlight.
+11. **No ripple.** Replace ripple/ink indication with press scale and a faint highlight.
 12. **Accessible by construction.** Minimum targets, readable contrast, semantics labels and text-scaling resilience are requirements, not polish.
 
 **Avoid:** coloured Material You/dynamic themes; tinted grey surfaces; gradient buttons; glass panels; page/card shadows; marketing pop-ups; permission requests on startup; auto-advancing screens; mixed-case tracking-heavy headings.
@@ -49,8 +52,8 @@ Rules:
 - Shell surfaces are neutral. No warm tint on greys.
 - `marker` is used only for: brand/wordmark rules, busy spinners, progress bars, one strong dialog action, ticker/rule accents, and small live/current dots. Do not make large areas yellow.
 - Progress indicators default to `marker`. If the container is `paper` or `ink`, use the contrast colour instead: a spinner on an ink fill uses `paper`; a spinner on a soft pill uses `marker` on an ink 15% track.
-- Supply the palette as a `ThemeExtension`; read it through a context helper with a light fallback.
-- Build `ColorScheme` explicitly: seed with `ink`, but force `primary = ink`, `onPrimary = paper`, `secondary = inkSoft`, `surface = paper`. This blocks Material 3 tinted buttons and surfaces.
+- Supply the palette through one shared theme/token holder; read it through a helper with a light fallback.
+- Set the Material colour roles explicitly: seed with `ink`, then set primary = `ink`, on-primary = `paper`, secondary = `inkSoft`, surface = `paper`. This blocks Material 3 tinted buttons and surfaces.
 - Text selection: cursor and handles `ink`; selection highlight `ink` at 18% alpha.
 - Snackbars: background `ink`, text and action `paper`.
 - Tooltips use the current theme. Do not invent a custom tooltip surface.
@@ -87,7 +90,7 @@ When a surface should take colours from an image:
 - UI shell and controls: **Plus Jakarta Sans**, variable font with italic. Use it for all buttons, labels, body, titles and inputs.
 - Content/canvas designs may use different bundled typefaces. Keep those separate from the shell.
 - Bundle every font and its licence locally. Never load fonts from the network at runtime.
-- Variable weights must be set twice: both `fontWeight` and `fontVariations: [FontVariation('wght', value)]`. Provide one helper that updates both.
+- Variable weights must be set in both places: the weight value and the `wght` variation axis. Provide one helper that updates both.
 
 ### 3.2 Shell type scale
 
@@ -112,7 +115,7 @@ Common overrides:
 - Section caption / expandable header: title 20, tracking -0.4, one line; scale down if narrow.
 - Sheet/dialog title: title 22 (tracking -0.5 in sheets).
 - Field/status labels: micro or 11–12.5 px `value` style depending context.
-- Large single-line display names: `FittedBox(scaleDown)`; never clip glyphs.
+- Large single-line display names: fit them with the shared scale-down helper; never clip glyphs.
 
 ### 3.3 Capitalisation and text rules
 
@@ -122,7 +125,7 @@ Common overrides:
 - Body copy uses sentence case, plain short sentences and full stops. Avoid exclamation marks.
 - Pick one spelling variant and keep it. This system uses British spelling in visible labels: `Colour`, `centre`, `favourites`.
 - Use tabular figures for numbers that align in columns or tickers.
-- Single-line labels that may overflow use ellipsis; controls that must stay on one line shrink via `FittedBox(scaleDown)`.
+- Single-line labels that may overflow use ellipsis; controls that must stay on one line shrink via the shared fit-to-width helper.
 - Do not use clipping fixes that cut glyph tops/bottoms. Use the fade-safe rules in section 6.4.
 
 ---
@@ -131,13 +134,13 @@ Common overrides:
 
 ### 4.1 Continuous corners
 
-- Use `RoundedSuperellipseBorder` for every main surface and control. Do not use ordinary `BorderRadius` for primary shell surfaces when a shared corner helper exists.
+- Use the shared continuous superellipse corner shape ("squircle") helper for every main surface and control. Do not use ordinary circular corner radii for primary shell surfaces.
 - Outer shell radius = device display top-left corner radius in logical px, clamped **20–30**; fallback **24** on older devices or when unavailable.
 - `tile = 16` for cards/rows in the middle of a page.
 - Nested curves share a centre:
   - `inside(gap) = (radius - gap).clamp(0, radius)`
   - `within(outer, gap) = (outer - gap).clamp(0, outer)`
-- Pills and switches use `StadiumBorder`.
+- Pills and switches use fully rounded stadium ends.
 - Small chips/tiles: 11–13; fields: 12–14; sheets: outer shell radius; dialogs: tile or outer radius; small controls (toggles, tiny fields) may use a plain small radius that matches the family visually.
 - Standard target radii: segmented 34 stadium; option/tool tiles 11–12; mark/alignment tiles 11–12; colour dot outer 11 / inner 8; coach card 18; large card/pill 18; list thumbnails 12; sheet outer radius.
 
@@ -155,15 +158,15 @@ Common overrides:
 
 ### 4.3 Responsive rules
 
-- Use `LayoutBuilder` and available constraints, not device model checks.
+- Measure the real available width and height at runtime, not device model checks.
 - Default to a single column. Use two columns or side-by-side layouts only when width exceeds height and there is enough width (typical threshold 560 px for full pages; 440 px for a control group; 620 px for a media card with text).
 - Wide hero layouts: media width ~300, gap 40, text expanded; below 620 stack with 28 gap.
 - Grids: 3 columns by default; 4 at ≥460; 6 at ≥620. Content tile grids: 3 at ≥540, else 2; a special full-width tile spans all columns. Choose columns from panel width, not screen width.
 - A fixed-gesture area and a controls area may sit side by side only when width > height; otherwise stack with the media/preview fixed/limited and controls scrolling below.
-- Large single-line display text fits a measured column with `FittedBox(scaleDown)`; do not clip. Scale headline/body size from available height and column width where a layout is height-constrained (for example clamp headline 28–52, body 12.5–16.5, ratios about 0.12 of height and 0.115 of column width).
-- Support narrow screens down to 320 px. Section labels there must scale down rather than wrap: `FittedBox(scaleDown, alignment: centerLeft)`.
+- Large single-line display text fits a measured column by scaling down (shared fit-to-width helper); do not clip. Scale headline/body size from available height and column width where a layout is height-constrained (for example clamp headline 28–52, body 12.5–16.5, ratios about 0.12 of height and 0.115 of column width).
+- Support narrow screens down to 320 px. Section labels there must scale down rather than wrap; use the shared fit helper aligned to the start edge.
 - Support short landscape phones (about 640 × 360 and 784 × 357) without clipped headings, lists or primary actions. Use compact/dense spacing modes based on height (for example height < 660 on portrait, < 300 on stacked landscape).
-- List/scroll areas own a `PixelScrollController` (section 6.5). Fade edges with `ScrollFade`, not overlays.
+- List/scroll areas use a pixel-snapping scroll controller (section 6.5). Fade edges with the shared scroll-edge fade helper, not overlays.
 
 ### 4.4 Elevation
 
@@ -171,16 +174,16 @@ Common overrides:
 - Live preview surface shadow:
   - Light: black 12% alpha, blur 14, offset (0, 4), plus black 4%, blur 2, offset (0, 1).
   - Dark: black 50% alpha, blur 14, offset (0, 4), plus black 30%, blur 2, offset (0, 1).
-- Preview cards inside a grid: no shadow; turn raster cache off for small grid previews.
+- Preview cards inside a grid: no shadow; keep bitmap caching off for small grid previews.
 - Overlay/coach card: black 22% alpha, blur 26, offset (0, 10).
 - Dialogs use the theme's default dialog elevation/shape on a `paper` background.
 - Do not add shadows to page sections or toolbar bars.
 
 ### 4.5 Iconography
 
-- Use Material rounded icons (`_rounded` suffix) throughout.
+- Use the rounded Material icon set throughout.
 - Sizes: 11 (tiny indicator in compact cards), 15 (small chevrons/clear), 17 (tool/alignment/small arrow), 18–19 (checks, floating actions, switches, leading tool icons), 20 (download/expand), 21 (bar actions/back), 22 (dialog/preview close).
-- Every icon-only control gets a tooltip and matching `Semantics` label.
+- Every icon-only control gets a tooltip and matching accessibility label.
 - Default glyph colour: `ink`; quiet/secondary glyphs: `inkSoft`.
 - Buttons/circles remain 44 × 44 even when the glyph is small.
 
@@ -190,12 +193,12 @@ Common overrides:
 
 These are element-level specifications. Apply them wherever the element appears; do not create one-off variants for a single page unless the rulebook allows it.
 
-### 5.1 Pressable contract
+### 5.1 Press feedback contract
 
-- Wrap every tappable area in one shared `Pressable` primitive.
-- Press scale: **0.97** for buttons, tiles and cards; **0.98** for pills and segmented controls; **0.99** for long list rows. Animate scale over **120 ms** with `Curves.easeOut`.
-- While held, overlay a **6% ink** highlight and fade it in with the press. Never use Material ripple.
-- A disabled control has `onTap = null`: it ignores input and shows the disabled styling defined for that component.
+- Wrap every tappable area in one shared press-feedback primitive.
+- Press scale: **0.97** for buttons, tiles and cards; **0.98** for pills and segmented controls; **0.99** for long list rows. Animate scale over **120 ms** with an ease-out curve.
+- While held, overlay a **6% ink** highlight and fade it in with the press. Never use ripple or ink indication.
+- A disabled control has no active click handler and ignores input; it shows the disabled styling defined for that component.
 - Give each control one clear hit area of at least **44 × 44**. Decorative children inside it must not take taps.
 - A press must never fire twice from a double tap. Disable or lock the action while it runs.
 - Every icon-only control also has a tooltip and a matching semantics label.
@@ -230,7 +233,7 @@ These are element-level specifications. Apply them wherever the element appears;
 **Back and bar icon actions**
 
 - Hit area **44 × 44**, background transparent, icon **21** `ink`.
-- Back uses `arrow_back_rounded` and calls the router's normal pop. If there is nothing to pop, do nothing.
+- Back uses the standard rounded back-arrow icon and performs the normal back/pop action. If there is nothing to go back to, do nothing.
 - Trailing bar actions use 10 px gaps between circles.
 - Tooltip text is a short verb phrase (`Close preview`, `Save changes`).
 
@@ -246,7 +249,7 @@ These are element-level specifications. Apply them wherever the element appears;
 - Height **34**, stadium inside a stadium container, equal-width segments.
 - Selected: fill `ink`, label `paper`. Unselected: fill `soft`, label `ink`.
 - Container/label colour animates over **180 ms**; text weight **500**, size **12** (use `valueStrong` sizing) and uppercase as rendered text.
-- Every segment label uses `FittedBox(scaleDown)` so long labels never clip.
+- Every segment label uses the shared fit-to-width scale-down helper so long labels never clip.
 - Disabled group: **40%** opacity, animate over **160 ms**, ignore taps.
 - Semantics: each segment is a selectable button/tab with its name and selected state; the group has a label.
 - Use for two to four mutually exclusive options that belong together.
@@ -255,7 +258,7 @@ These are element-level specifications. Apply them wherever the element appears;
 
 - Height **44**, fill `soft`, continuous corner **11**, horizontal padding **10**.
 - Layout: optional leading icon (18) → 10 px gap → label (12.5, weight 500–600) → mini switch.
-- Mini switch: **38 × 22**, padding **3**, stadium. Thumb **16**. On: track `ink`, thumb `paper`, right side. Off: track `ink` at **16%**, thumb `ink` at **55%**, left side. Thumb moves over **160 ms** with `Curves.easeOut`.
+- Mini switch: **38 × 22**, padding **3**, stadium. Thumb **16**. On: track `ink`, thumb `paper`, right side. Off: track `ink` at **16%**, thumb `ink` at **55%**, left side. Thumb moves over **160 ms** with an ease-out curve.
 - The whole tile is the target; tapping the label or switch toggles it. Do not make the switch a second separate target.
 - Semantics: button with toggled state; label is the row label. Disabled tile: 40% opacity.
 - Use when a setting needs an explanation or a leading icon. For compact groups, a plain switch is acceptable if it still has a 44 px target and semantics.
@@ -289,7 +292,7 @@ These are element-level specifications. Apply them wherever the element appears;
 
 - Minimum height **44**, continuous corner **11**, fill `soft`, padding **10 left, 5 top, 4 right, 5 bottom**.
 - Two lines: uppercase micro label (10, weight 500, tracking 1.4, `inkSoft`) above value (11.5, `ink`; use `inkSoft` when empty).
-- Trailing chevron: `chevron_right_rounded`, 15, `inkSoft`.
+- Trailing chevron: standard rounded forward chevron icon, 15, `inkSoft`.
 - Whole tile is pressable (0.97) and opens the edit sheet for that value. Long values ellipsize; the sheet gives the full value.
 - Semantics: one label combining title and current value.
 
@@ -310,7 +313,7 @@ These are element-level specifications. Apply them wherever the element appears;
 - Hint uses `inkSoft` at about 70%. Cursor, selection handle and focus underline/outline use `ink`.
 - Focus state: a **1.4 px** `ink` outline appears over **160 ms**.
 - Hide the character counter. Enforce the maximum length silently; do not truncate mid-grapheme.
-- Single-line fields use `TextInputAction.done` or `next`; multiline fields grow to their max lines and then scroll inside.
+- Single-line fields set the keyboard action to Done or Next; multiline fields grow to their max lines and then scroll inside.
 - In modal text sheets, autofocus the field and select existing text when the user is replacing a value. Use sentence capitalisation for prose; use no autocorrect for codes/handles/measurements.
 
 **Date and time field**
@@ -344,7 +347,7 @@ These are element-level specifications. Apply them wherever the element appears;
 - Radius **16–18**, fill `paper`, `surface` or `soft`, optional 1 px `hairline`, **no shadow**.
 - Padding **16–20**; gap between internal blocks **10–14**.
 - Title 20–22 tracking -0.4 to -0.6; supporting copy `note` `inkSoft`; leading/trailing icons 17–21.
-- If the whole card performs one action, wrap it in Pressable (0.97) and place its chevron/action at the trailing edge. If the card contains multiple actions, make each child a separate target and do not make the card itself pressable.
+- If the whole card performs one action, wrap it in the shared press-feedback primitive (0.97) and place its chevron/action at the trailing edge. If the card contains multiple actions, make each child a separate target and do not make the card itself pressable.
 - Keep information cards flat. Only previews and floating coach cards carry shadows.
 
 **List rows**
@@ -352,7 +355,7 @@ These are element-level specifications. Apply them wherever the element appears;
 - Minimum height **44**, vertical padding **14–16**, horizontal **20**. Content text 13.5; optional leading tile/circle **34–36** with radius 12; trailing chevron 17 `inkSoft`.
 - Divider: 1 px `hairline` aligned with the text edge, not the leading icon.
 - Press scale 0.99. No ripple.
-- Wrap the row in `excludeSemantics` and provide one composed semantics label (for example `Open item details`), or let child semantics merge cleanly. Never read every decorative child.
+- Merge or clear the row's child accessibility labels and provide one composed label (for example `Open item details`), or let child labels merge cleanly. Never read every decorative child.
 - Destructive rows use the normal ink palette and a confirmation dialog; do not use bright red text.
 
 **App bar / top bar**
@@ -360,21 +363,21 @@ These are element-level specifications. Apply them wherever the element appears;
 - Height about 56–64 plus safe area. Background `paper`; no shadow; no bottom border unless content scrolls directly beneath it.
 - Left: 44 × 44 back/close or none. Center/left title 24 tracking -0.6 with ellipsis. Trailing actions 44 × 44 in a row with 10 px gaps.
 - Title changes animate with a short fade/slide (240 ms); page body must not jump when the title length changes.
-- Use `SafeArea` so the bar clears the status bar and display cutout.
+- Respect window insets so the bar clears the status bar and display cutout.
 
 **Section header**
 
 - Uppercase label in `label` style (`inkSoft`) with tracking 1.6; optional trailing 44 px round action (`add`, `filter`, etc.) with 15–19 px glyph.
-- Expandable group header: title 20 tracking -0.4, optional count in `inkSoft`, optional chevron rotating 180 degrees over **200 ms**; wrap title in `FittedBox(scaleDown)` when the trailing control leaves little width.
+- Expandable group header: title 20 tracking -0.4, optional count in `inkSoft`, optional chevron rotating 180 degrees over **200 ms**; use the shared fit-to-width helper on the title when the trailing control leaves little width.
 - Keep the label and its controls in one baseline row; do not centre a label above controls.
 
 ### 5.6 Bottom sheets, dialogs, snackbars and overlays
 
 **Bottom sheet**
 
-- Use a modal sheet with transparent barrier and background, `isScrollControlled: true`, and keyboard-safe bottom padding.
+- Use a modal sheet with a transparent barrier and background. Let it expand with its content and stay clear of the keyboard.
 - Visual card: `paper`, continuous outer corner radius (the shell radius), top padding **20**, horizontal **16**.
-- Respect `SafeArea(top: false)`; pad the bottom of the scroll content, not the outside of the sheet.
+- Respect side and bottom window insets; pad the bottom of the scroll content, not the outside of the sheet.
 - Header: title (`title` style, 22, tracking -0.5) and optional uppercase micro badge; optional subtitle `note` `inkSoft`, max 2 lines.
 - Footer: equal-width action row, 10 gap. Secondary action is a text action; primary action is the compact primary button. If one action is unavailable, disable it without removing it so the row does not reflow.
 - Tap the scrim or press back to dismiss, unless a save/progress operation is locked. Do not add a drag handle unless drag-to-dismiss is implemented.
@@ -414,7 +417,7 @@ These are element-level specifications. Apply them wherever the element appears;
 
 - Circular progress: sizes **13, 14, 15, 18, 22**, stroke **1.4** unless noted. Colour depends on background: `marker` on soft/paper, `paper` on ink, `ink` on light marker.
 - Local actions show busy state inside the control (spinner replaces or precedes the icon/label). Do not block the whole page for a local action.
-- Disable the triggering control at the start of the action, not after it fails. If the action must be blocked for the whole page (save, export, submit or other blocking work), use `AbsorbPointer` over the page and keep the triggered control's busy state visible.
+- Disable the triggering control at the start of the action, not after it fails. If the action must be blocked for the whole page (save, export, submit or other blocking work), block input over the page and keep the triggered control's busy state visible.
 - Do not show a new progress overlay while a route transition is running. Wait for the transition to settle first.
 - Prefer no skeleton pulse. If content must load, show a quiet empty/skeleton state only after **500 ms**, and keep it flat and non-animated or use a slow opacity pulse no faster than 1200 ms.
 - Minimum busy indicator time: none. Do not add fake delay to "enjoy" a spinner.
@@ -427,19 +430,19 @@ These are element-level specifications. Apply them wherever the element appears;
 
 | Motion | Duration | Curve | Rule |
 |---|---|---|---|
-| Press scale | 120 ms | easeOut | 0.97 buttons/tiles; 0.98 pills; 0.99 rows |
+| Press scale | 120 ms | ease-out | 0.97 buttons/tiles; 0.98 pills; 0.99 rows |
 | Highlight fade | 120 ms | linear | 6% ink overlay follows press |
-| Small selection/state | 140–180 ms | easeOut | Chip colour, switch thumb, tab ink, icon choice, opacity |
-| Standard control transition | 160–200 ms | easeOut | Container shape/colour, disabled fade, swatch ring |
-| Tab indicator | 200 ms | easeOutCubic | Ink pill slides to selected segment |
-| Title switch | 240 ms | easeOutCubic | Fade + 4 px vertical slide |
-| Panel content fade-through | 240 ms total | easeOut / easeIn | Old content out about 110 ms, short hold, new content in about 110 ms; 4 px drift; fixed container height |
-| Standard route push | 320 ms | easeOutCubic | Fade + slide in from 1.8% width; no custom hero |
-| Standard route pop | 240 ms | easeInCubic | Fade + slide out; interactive pop follows platform |
-| Large modal/sheet route | 680 ms push / 360 ms pop | easeOutCubic / easeInCubic | Fade + 5.5% slide for full-screen-feeling overlays |
-| Stage/geometry tween | 460 ms | easeInOutCubic | One layout tween for a changing preview/canvas ratio |
-| First reveal | 720 ms | easeOutCubic | 26 px rise + fade, once per page visit; stagger 36 ms per item |
-| Pull-spring return | 260 ms | easeOut | Return to rest after a cancelled hold/pull |
+| Small selection/state | 140–180 ms | ease-out | Chip colour, switch thumb, tab ink, icon choice, opacity |
+| Standard control transition | 160–200 ms | ease-out | Container shape/colour, disabled fade, swatch ring |
+| Tab indicator | 200 ms | ease-out cubic | Ink pill slides to selected segment |
+| Title switch | 240 ms | ease-out cubic | Fade + 4 px vertical slide |
+| Panel content fade-through | 240 ms total | ease-out / ease-in | Old content out about 110 ms, short hold, new content in about 110 ms; 4 px drift; fixed container height |
+| Standard route push | 320 ms | ease-out cubic | Fade + slide in from 1.8% width; no custom hero |
+| Standard route pop | 240 ms | ease-in cubic | Fade + slide out; interactive pop follows platform |
+| Large modal/sheet route | 680 ms push / 360 ms pop | ease-out cubic / ease-in cubic | Fade + 5.5% slide for full-screen-feeling overlays |
+| Stage/geometry tween | 460 ms | ease-in-out cubic | One layout tween for a changing preview/canvas ratio |
+| First reveal | 720 ms | ease-out cubic | 26 px rise + fade, once per page visit; stagger 36 ms per item |
+| Pull-spring return | 260 ms | ease-out | Return to rest after a cancelled hold/pull |
 | Marquee/ticker | 30 s per loop | linear | Only when content overflows; pause off-screen |
 | Optional brand wash | 1100 ms | linear progress | One-shot grain layer; energy `(1 - v)^2`; stop at 0; never loop |
 
@@ -450,36 +453,36 @@ Use shared curves and constants; do not invent new durations per page. If a new 
 - Motion is short feedback, not decoration. Every animation must explain a change (pressed, selected, opened, moved, busy) or it must be removed.
 - No bounce, elastic overshoot, rotation on press or looping attention seekers. The only spring is the return of a cancelled drag/hold.
 - One-shot only: page reveals play once per visit and never replay on tab switch, theme switch or keyboard open.
-- One persistent loop maximum per page (usually none). Tickers/marquees pause or dispose when off-screen; all controllers and timers are cancelled in `dispose()`.
-- Do not cross-fade live previews. Repaint the preview in place; tween its geometry as one layout; do not re-layout text on every tick.
-- During a live canvas tween, avoid expensive filters and high-resolution rasterisation until motion settles. Disable raster cache for tiny grid previews; render the final output once after gestures end.
+- One persistent loop maximum per page (usually none). Loops/marquees pause or stop when off-screen; all controllers and timers are cancelled in lifecycle cleanup.
+- Do not cross-fade live previews. Redraw the preview in place; tween its geometry as one layout; do not re-layout text on every frame.
+- During a live canvas tween, avoid expensive filters and high-resolution bitmap rendering until motion settles. Keep bitmap caching off for tiny grid previews; draw the final output once after gestures end.
 - Disable controls that would launch a route while a route transition is running. Never stack two pushes from one gesture.
-- Respect `MediaQuery.disableAnimations` for any new decorative or long motion. Do not rely on motion alone to communicate state.
+- Respect the system animation scale and reduce-motion setting for any new decorative or long motion. Do not rely on motion alone to communicate state.
 
 ### 6.3 First-frame and startup motion
 
-- Do not start an entrance animation before the first frame is painted. Gate on `WidgetsBinding.instance.addPostFrameCallback` or `waitUntilFirstFrameRasterized`, with a fallback timer of **2500 ms** so a missing frame callback cannot freeze the UI.
-- After first paint, a short deliberate wait (about **150 ms**) is acceptable before a page entrance so the OS window transition finishes. Cancel these timers on dispose.
-- Do not run an entrance animation on a page that opened while another route or dialog is already on top. Check `ModalRoute.of(context)?.isCurrent` before animating.
+- Do not start an entrance animation before the first frame is painted. Gate on a one-shot post-first-frame callback (after the first frame is drawn), with a fallback timer of **2500 ms** so a missing callback cannot freeze the UI.
+- After first paint, a short deliberate wait (about **150 ms**) is acceptable before a page entrance so the OS window transition finishes. Cancel these timers in lifecycle cleanup.
+- Do not run an entrance animation on a page that opened while another route or dialog is already on top. Check that the page is the current destination before animating.
 - Launch/splash sequences should be plain and short. Do not hold a splash screen just to play an animation; show the first real frame as soon as it is ready.
 
 ### 6.4 Fade-safe text and rendering
 
-- Animate opacity/fade on a visual layer that does not clip a text line. If text is inside an opacity transition, give it a `RepaintBoundary` outside the fading layer or fade a non-text veil/sibling instead.
+- Animate opacity/fade on a visual layer that does not clip a text line. If text is inside an opacity transition, place it on a separate drawing layer outside the fading layer or fade a non-text veil/sibling instead.
 - Keep at least 1–2 px of vertical padding around text that will be transformed or clipped; never clip to the exact glyph box.
-- Never use a `RepaintBoundary` around a label whose opacity is animating unless the text layer is stable; an unstable raster cache can freeze glyphs or clip them.
-- Use `FittedBox(scaleDown)` for single-line display text, not an opacity/scale animation on the text itself.
+- Never isolate or cache a label in its own bitmap layer while its opacity animates unless the text layer is stable; an unstable bitmap cache can freeze glyphs or clip them.
+- Use the shared fit-to-width helper for single-line display text, not an opacity/scale animation on the text itself.
 - Do not fade text across two live layouts. If a title changes, switch to the new title after measuring; cross-fade only the final title, not the page body.
 - For text inside animated panels, animate the panel's background/size and fade the text with a separate opacity layer. Do not clip glyph descenders.
 
 ### 6.5 Scroll behaviour
 
-- Lists use a `PixelScrollController` that snaps scroll positions to logical pixels (1:1, no half-pixel drift on high-DPI screens). New touch input takes over immediately; an active snap cancels on touch down.
-- Use edge fades (`ScrollFade`) instead of hard clipping where content scrolls under a header or out of a fixed panel. Fade in page `paper`, extent about 24–28 px, top and bottom as needed.
+- Lists use a pixel-snapping scroll helper that keeps scroll positions on whole logical pixels (1:1, no half-pixel drift on high-DPI screens). New touch input takes over immediately; an active snap cancels on touch down.
+- Use the shared edge-fade helper instead of hard clipping where content scrolls under a header or out of a fixed panel. Fade in page `paper`, extent about 24–28 px, top and bottom as needed.
 - Horizontal strips with more content off-screen show a trailing edge fade and a small chevron hint (17 px `inkSoft`, 24 px area, opacity 160 ms) at the trailing edge. Hide the hint when the end is reached.
 - Nested scrolling areas must not fight: outer page scrolls unless a region is explicitly fixed; inner controls scroll only their own content.
 - Pull/drag release either completes the action or springs back over 260 ms. Never leave a component halfway between states.
-- Do not use scroll-linked parallax, blur changes or ticker effects.
+- Do not use scroll-linked parallax, blur changes or continuous frame-callback effects.
 
 ---
 
@@ -548,10 +551,10 @@ Use shared curves and constants; do not invent new durations per page. If a new 
 | State | Rule |
 |---|---|
 | Default | Resting fill, border, text colour and icon from the palette tokens |
-| Pressed | Press scale + 6% ink highlight; no ripple; release cancels cleanly |
+| Pressed | Press scale + 6% ink highlight; no ripple/ink indication; release cancels cleanly |
 | Focused | Visible `ink` 1.4 px outline or equivalent high-contrast focus ring for keyboard/accessibility focus |
-| Disabled | `onTap = null`; documented dimming (typically 40%, 35% for floating actions, 45% for primary fill); never looks pressable |
-| Selected | Ink fill/paper content, or ring/check/thumb; never colour-only; semantics says selected |
+| Disabled | No active click handler; documented dimming (typically 40%, 35% for floating actions, 45% for primary fill); never looks pressable |
+| Selected | Ink fill/paper content, or ring/check/thumb; never colour-only; accessibility state says selected |
 | Busy | Control stays in place; shows spinner/label swap; ignores repeat taps; page may be locked for blocking work |
 | Error | Inline message near the cause or an error dialog/snackbar for direct actions; does not erase user input |
 | Empty | Short explanation plus one next action if an action is possible; no dead end |
@@ -562,9 +565,9 @@ If an element can enter a busy state, its idle, busy and failure states must be 
 ### 8.2 Guards and async safety
 
 - Direct actions (save, share, delete, purchase, submit) guard against double entry. Lock at the start of the attempt; release in `finally` on failure or cancellation.
-- Capture the values needed by an async job before the first `await`. Never read disposed controllers or unmounted state after an await.
-- Check `mounted` before calling `setState`, showing a snackbar/dialog, or using `BuildContext` after any await.
-- Cancel pickers, subscriptions, timers and animation controllers in `dispose()`. Unawaited tasks must handle their own errors so no unhandled exception escapes.
+- Capture the values needed by an async job before the first suspension point. Never read destroyed controllers or UI state after a suspension point.
+- After any suspension point, check that the screen or controller is still alive before updating UI, showing a snackbar/dialog, or touching a view reference. Tie work to lifecycle-aware scopes (for example a ViewModel or lifecycle scope in Kotlin).
+- Cancel pickers, subscriptions, timers and animations in lifecycle cleanup (`onDestroy`, `onCleared` or scope cancellation). Fire-and-forget tasks must handle their own errors so no unhandled exception escapes.
 - Cancelling a system picker or permission prompt is not an error. Return quietly.
 - A failed direct action preserves the user's data and allows a retry. A cancelled or failed background job stays silent.
 - Do not show a new dialog/snackbar/route when the page is no longer current. Queue nothing silently; show the result on the page the user returns to.
@@ -593,21 +596,21 @@ If an element can enter a busy state, its idle, busy and failure states must be 
 
 - Contrast: body text and essential labels must meet WCAG AA (4.5:1 for normal text, 3:1 for large text/icons needed to understand the control). Core token pairs pass on intended surfaces: `ink` on `paper` (21:1), `inkSoft` on `paper` (~5.7:1 light, ~7.5:1 dark), `paper` on `ink` (21:1), `ink` on `marker` (>12:1), `inkSoft` on `soft` (~5:1 light, ~6:1 dark). Always verify custom/image-derived colours.
 - Touch targets: at least 44 × 44 px, even if the visible glyph or dot is smaller. Keep 8 px minimum between independent targets.
-- Text scaling: support system text scale up to 200%. Body, notes and dialogs wrap or scroll instead of clipping. Single-line display/controls may use `FittedBox(scaleDown)` only when scaling down is acceptable; never disable text scaling globally.
+- Text scaling: support system text scale up to 200%. Body, notes and dialogs wrap or scroll instead of clipping. Single-line display/controls may use the shared fit-to-width helper only when scaling down is acceptable; never disable text scaling globally.
 - Semantics: every actionable element is a button/tab/switch/link; icon-only actions have both tooltip and label; selection states are exposed; composite rows merge into one useful label; decorative images/icons are excluded.
 - Reading order follows visual order. Do not place a visually hidden duplicate in front of its visible copy.
 - Do not use colour alone for selection, error, missing data or status. Pair with fill, border, ring, icon, text or state description.
-- Size and orientation: support 320 px-wide screens and short landscape phones without clipping. Use SafeArea and MediaQuery padding for cutouts, status bars and navigation bars.
+- Size and orientation: support 320 px-wide screens and short landscape phones without clipping. Respect window insets for cutouts, status bars and navigation bars.
 - Motion: do not rely on animation for meaning; keep transitions short; honour platform reduce-motion for new decorative motion.
 
 ### 8.6 Platform, performance and privacy rules
 
-- Flutter/Android shell: draw edge to edge with transparent status/navigation bars and set system-bar icon brightness from the current page brightness. Use `SystemUiOverlayStyle` per page; do not leave a stale light/dark bar key.
-- Force the explicit palette and `ColorScheme`; disable Material 3 tinted surfaces. Use the shared continuous-corner helper rather than default Material rounded shapes.
+- Android (Kotlin) shell: draw edge to edge with transparent status/navigation bars and set system-bar icon brightness from the current page brightness. Update the system-bar appearance per screen; do not leave a stale light/dark setting.
+- Apply the explicit palette and colour roles; disable Material 3 dynamic/tinted colours and surfaces. Use the shared continuous-corner shape helper rather than default Material rounded shapes.
 - Bundle all fonts and licences locally. Do not load fonts at runtime. Keep network use limited to explicit product features; never call the network for core shell UI.
 - Request permissions just-in-time from the action that needs them. If permanently denied, route the user to system settings with clear copy. Do not request permissions during startup.
 - Keep secrets and personal data out of logs and crash text. Do not send media or metadata to a server unless the feature clearly asks and the user consents.
-- Rebuild only affected widgets. Keep controllers and animation tickers outside build loops; cancel them in `dispose()`. Do not animate large scroll lists; disable raster cache on tiny previews.
+- Update only the affected UI parts/state. Keep controllers, listeners and animation callbacks outside render/layout paths; cancel them in lifecycle cleanup. Do not animate large scroll lists; keep bitmap caching off for tiny previews.
 - Cache decoded images and previews at sensible sizes; avoid decoding full-resolution images into small thumbnails. Release large byte buffers when leaving a page.
 - Keep routes and overlays reachable with the keyboard and accessibility focus. A hidden route or invisible barrier is a bug.
 - Use system back/escape conventions. Do not override the platform back gesture for cosmetic reasons.
@@ -649,21 +652,21 @@ If an element can enter a busy state, its idle, busy and failure states must be 
 
 ### 9.3 Forbidden list
 
-- No Material ripple, default purple seed, dynamic colour or tinted grey surfaces.
+- No ripple/ink indication, default purple seed, dynamic colour or tinted grey surfaces.
 - No gradient buttons, glass cards, neon glows, page/card shadows or coloured page backgrounds.
 - No new accent colour beside `marker`; no semantic error colour used as decoration.
-- No plain `BorderRadius.circular` on primary shell surfaces when the continuous-corner helper exists.
+- No ordinary circular corner radius on primary shell surfaces when the continuous-corner shape helper exists.
 - No animation longer than 720 ms for UI feedback; no bouncing; no automatic carousel; no looping attention seekers.
 - No cross-fading previews, per-tick text layout or half-pixel scroll drift.
 - No hidden primary actions, stacked dialogs/sheets, double-tap navigation, or non-dismissible dialogs without a blocking reason.
 - No exclamation marks, emoji, jargon, blame words (`Invalid input`) or technical dumps without a human first line.
 - No colour-only state, glyph-only icon control without a label, or target smaller than 44 × 44.
-- No copying another app's screens, layouts, brand marks or product copy. Compose new UI from the element rules above.
+- No copying another app's screens, layouts, brand marks or product copy. Build new UI from the element rules above.
 
 ### 9.4 When no rule covers a new element
 
 1. Start from the nearest component family in section 5.
 2. Use existing tokens for colour, type, radius, spacing, motion and state.
-3. Prefer composition over a new primitive: `Pressable` + surface + standard text/icon.
+3. Prefer composition over a new primitive: shared press-feedback primitive + surface + standard text/icon.
 4. Add the new rule to the design-system notes only if it is reusable. Do not fork a one-off style for a single screen.
 5. If a product requirement conflicts with a rule, name the conflict and choose the smallest exception; do not silently break the system.
