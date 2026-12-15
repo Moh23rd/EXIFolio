@@ -1,672 +1,302 @@
-# General UI/UX Building Rules
+# General UI/UX Rules
 
-**Scope:** reusable rules for building interface elements, components, motion, copy and states in a Kotlin Android app.
+**Scope:** reusable rules for interface elements, states, motion and copy in any Kotlin Android app.
 
-**Platform:** Android with Kotlin. The rules are toolkit-neutral: use them with Jetpack Compose or Android Views.
+**Platform:** Android with Kotlin. The rules work with Jetpack Compose or Android Views.
 
-**Not included:** product screens, routes, page layouts, product copy, data flows or app-specific examples.
+**Not included:** app-specific screens, page layouts, product copy or brand styles.
 
-Treat these as a design system. Reuse the tokens and element rules below for any new screen. Do not copy a specific app's page layouts.
+This is a baseline, not a fixed visual style. If the app already has a theme, design system or component library, use its tokens and components first. If it does not, define the tokens in section 1 before building elements. Values in ranges are starting points. When a rule conflicts with the platform, accessibility or the app's brand, follow the platform or brand and tell the user which rule you did not follow.
 
----
-
-## 1. Principles
-
-1. **Content first, shell quiet.** The main content is the hero. Keep the surrounding interface neutral and out of the way. Let content carry colour, type and character.
-2. **Poster hierarchy.** Use a clear type jump: a large display size, a comfortable body size and small uppercase labels. Do not fill every size between them. Intentional empty space is part of the design.
-3. **One accent, used sparingly.** Use one highlighter accent for brand marks, waits/progress, primary emphasis in dialogs and small live/current dots. Everything else in the shell is black, white and neutral grey.
-4. **Calm, short motion.** Screens fade and lift a few pixels. Buttons shrink slightly on press. Controls cross-fade instead of sliding far. Nothing bounces unless a cancelled gesture springs back.
-5. **Stable live content.** A preview or canvas stays fixed while controls scroll. Content changes update in place without a cross-fade or flash. Shape changes tween one layout; do not re-lay out text on every animation tick.
-6. **Every action is visible.** Put actions on the page or in a visible action row. Avoid hidden drawers and "more" menus unless the product truly needs them.
-7. **Quiet when the user did not ask.** Failed background work stays silent. Direct actions (save, share, delete, purchase, update) always answer with a snackbar, dialog or visible state change.
-8. **Private and predictable by default.** Do not request permissions on startup. Ask only when a direct action needs them. Keep state local unless the product needs a server.
-9. **One corner family.** All rounded shapes use continuous superellipse corners ("squircles"), not plain circular arcs. Outer radius tracks the display corner.
-10. **Paper, not glass.** Pages are opaque paper colours. Use blur or veil only where content needs it (for example a blurred backdrop or an intentional transition wash).
-11. **No ripple.** Replace ripple/ink indication with press scale and a faint highlight.
-12. **Accessible by construction.** Minimum targets, readable contrast, semantics labels and text-scaling resilience are requirements, not polish.
-
-**Avoid:** coloured Material You/dynamic themes; tinted grey surfaces; gradient buttons; glass panels; page/card shadows; marketing pop-ups; permission requests on startup; auto-advancing screens; mixed-case tracking-heavy headings.
+Do not copy another app's screens, layouts, brand marks or product copy. Build new UI from these element rules.
 
 ---
 
-## 2. Colour and surfaces
+## 1. Tokens and foundations
 
-### 2.1 Shell tokens
+### 1.1 Colour
 
-Use semantic tokens. Do not hard-code shell colours at call sites.
+- Define colour roles as semantic tokens: `background`, `surface`, `surfaceMuted`, `onBackground`, `onSurface`, `onSurfaceMuted`, `primary`, `onPrimary`, `outline`, `error`, `onError`. Keep hex values in the theme, not in components.
+- Support light and dark themes unless the app has a clear single-theme identity. Follow the system theme when both exist. Test every screen and state in each theme. Dark themes use dark neutral surfaces, not inverted light colours.
+- Meet WCAG AA contrast: 4.5:1 for normal text, and 3:1 for large text, icons, controls and focus indicators. Check custom and image backgrounds. Put text on a solid surface or scrim when contrast is not guaranteed.
+- Use one accent colour for primary actions, selection and emphasis. Reserve error colour for errors and destructive actions. Do not use colour as the only signal for state, selection or error.
+- Keep content surfaces opaque enough to read. Avoid decorative gradients, glass, blur behind text and loud glows.
+- Follow the project's colour roles when it uses a theme such as Material. Keep dynamic colour only if the brand allows it.
+- Define a disabled token. Disabled controls must be clearly different but still readable enough to understand.
 
-| Token | Light | Dark | Meaning |
-|---|---|---|---|
-| `paper` | `#FFFFFF` | `#000000` | Page background, text on ink, sheet/card surface |
-| `surface` | `#F7F7F7` | `#0B0B0B` | Subtle raised or inset block |
-| `soft` | `#EFEFEF` | `#1C1C1C` | Quiet fill for unselected chips, tiles, icon circles, inputs |
-| `ink` | `#000000` | `#FFFFFF` | Primary text, selected fills, primary button fills |
-| `inkSoft` | `#666666` | `#9A9A9A` | Secondary text, captions, eyebrows, hints, quiet icons |
-| `hairline` | `#E3E3E3` | `#262626` | 1 px dividers and borders |
-| `shadow` | `#000000` | `#000000` | Shadow base |
-| `marker` | `#F0E24C` | `#F0E24C` | The single warm accent, identical in both themes |
-| `error` | `#B4482F` | `#B4482F` | Inline validation error text |
+### 1.2 Typography
 
-Rules:
-
-- Shell surfaces are neutral. No warm tint on greys.
-- `marker` is used only for: brand/wordmark rules, busy spinners, progress bars, one strong dialog action, ticker/rule accents, and small live/current dots. Do not make large areas yellow.
-- Progress indicators default to `marker`. If the container is `paper` or `ink`, use the contrast colour instead: a spinner on an ink fill uses `paper`; a spinner on a soft pill uses `marker` on an ink 15% track.
-- Supply the palette through one shared theme/token holder; read it through a helper with a light fallback.
-- Set the Material colour roles explicitly: seed with `ink`, then set primary = `ink`, on-primary = `paper`, secondary = `inkSoft`, surface = `paper`. This blocks Material 3 tinted buttons and surfaces.
-- Text selection: cursor and handles `ink`; selection highlight `ink` at 18% alpha.
-- Snackbars: background `ink`, text and action `paper`.
-- Tooltips use the current theme. Do not invent a custom tooltip surface.
-- No color-only states. Selected items also change fill/border or show a check, star, ring or thumb position.
-
-### 2.2 Readable ink on custom backgrounds
-
-When a card, preview or canvas uses a custom, blurred or image-derived background, choose text colours from luminance instead of hard-coding.
-
-- Threshold: `background.computeLuminance() < 0.45` is dark.
-- Dark background: primary ink `#F3ECE0`, muted ink `#B6AB99`.
-- Light background: primary ink `#2A2620`, muted ink `#8B8375`.
-- Accent ink = muted ink.
-- If a custom colour equals the surface's own declared colour, keep the declared ink/muted/accent.
-- Over a blurred image or background, either use the surface's declared blur ink or default light ink `#F7F2E8`, muted `#D8D0C2`, accent `#CCF7F2E8`.
-- If the background is bright enough to hurt light ink, add a dark tint under it (for example `#18181A` at 35%) before drawing text.
-
-### 2.3 Image-derived palette (optional)
-
-When a surface should take colours from an image:
-
-1. Draw the image into a 32 × 32 sample.
-2. Skip pixels with alpha below 200; fewer than 32 usable pixels → fallback palette.
-3. Sort pixels by luminance and average them into five bands, light to dark.
-4. Use the lightest band as the base page colour, mixed 18% toward `#F6F1E7` so it never becomes pure white or black.
-5. Fallback palette: paper `#F1ECE3`; swatches `#F1ECE3`, `#D9D0C2`, `#B5A894`, `#7D7263`, `#3D372F`.
-
----
-
-## 3. Typography
-
-### 3.1 Families
-
-- UI shell and controls: **Plus Jakarta Sans**, variable font with italic. Use it for all buttons, labels, body, titles and inputs.
-- Content/canvas designs may use different bundled typefaces. Keep those separate from the shell.
-- Bundle every font and its licence locally. Never load fonts from the network at runtime.
-- Variable weights must be set in both places: the weight value and the `wght` variation axis. Provide one helper that updates both.
-
-### 3.2 Shell type scale
-
-Styles carry no colour. Set colour from the palette at the call site.
-
-| Style | Size | Line height | Tracking | Weight | Use |
-|---|---|---|---|---|---|
-| `wordmark` | 22 italic | 1.10 | -0.4 | 600 | Brand wordmark |
-| `display` | 44 | 0.98 | -1.5 | 500 | Large headline or hero name |
-| `title` | 26 | 1.08 | -0.7 | 600 | Screen/dialog/card titles; override smaller where needed |
-| `body` | 15 | 1.55 | 0 | 400 | Paragraphs, descriptive text, text-sheet input |
-| `label` | 10 | 1.20 | 1.6 | 600 | Uppercase section headers |
-| `micro` | 9 | 1.20 | 1.4 | 600 | Eyebrows, field labels, footers, tiny uppercase stamps |
-| `note` | 13.5 | 1.50 | 0 | 400 | Quiet explanations, dialog body, errors |
-| `button` | 11 | 1.20 | 1.4 | 700 | Uppercase button/text-action labels |
-| `value` | 13.5 | 1.40 | 0 | 400 | Values, list rows, control labels |
-| `valueStrong` | 13.5 | 1.40 | 0 | 500 | Emphasised values and names |
-
-Common overrides:
-
-- Screen bar title: title 24, tracking -0.6, one line with ellipsis.
-- Section caption / expandable header: title 20, tracking -0.4, one line; scale down if narrow.
-- Sheet/dialog title: title 22 (tracking -0.5 in sheets).
-- Field/status labels: micro or 11–12.5 px `value` style depending context.
-- Large single-line display names: fit them with the shared scale-down helper; never clip glyphs.
-
-### 3.3 Capitalisation and text rules
-
-- Eyebrows and field labels are **UPPERCASE**, rendered with `.toUpperCase()` at paint time, in micro/label style with wide tracking.
-- Buttons and text actions are **UPPERCASE** at render time. Store natural case (`Save`, `Choose a file`, `Use the file`).
-- Screen and section titles use Title Case or sentence case as written: `Account`, `Edit profile`, `Billing`.
-- Body copy uses sentence case, plain short sentences and full stops. Avoid exclamation marks.
-- Pick one spelling variant and keep it. This system uses British spelling in visible labels: `Colour`, `centre`, `favourites`.
-- Use tabular figures for numbers that align in columns or tickers.
-- Single-line labels that may overflow use ellipsis; controls that must stay on one line shrink via the shared fit-to-width helper.
-- Do not use clipping fixes that cut glyph tops/bottoms. Use the fade-safe rules in section 6.4.
-
----
-
-## 4. Geometry, spacing, responsive layout and elevation
-
-### 4.1 Continuous corners
-
-- Use the shared continuous superellipse corner shape ("squircle") helper for every main surface and control. Do not use ordinary circular corner radii for primary shell surfaces.
-- Outer shell radius = device display top-left corner radius in logical px, clamped **20–30**; fallback **24** on older devices or when unavailable.
-- `tile = 16` for cards/rows in the middle of a page.
-- Nested curves share a centre:
-  - `inside(gap) = (radius - gap).clamp(0, radius)`
-  - `within(outer, gap) = (outer - gap).clamp(0, outer)`
-- Pills and switches use fully rounded stadium ends.
-- Small chips/tiles: 11–13; fields: 12–14; sheets: outer shell radius; dialogs: tile or outer radius; small controls (toggles, tiny fields) may use a plain small radius that matches the family visually.
-- Standard target radii: segmented 34 stadium; option/tool tiles 11–12; mark/alignment tiles 11–12; colour dot outer 11 / inner 8; coach card 18; large card/pill 18; list thumbnails 12; sheet outer radius.
-
-### 4.2 Spacing rhythm
-
-- Use a consistent spacing set: 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 40, 44, 46, 50, 64.
-- Inside a control: 3–10 padding. Between related controls: 4–8. Between control groups/sections: 18–26. Between major page blocks: 30–50.
-- Standard page gutter: 20 horizontal, 10–12 top, 40 bottom. Hero/full-page layouts can use 24 all round, with 8 top and 24 bottom.
-- Reading column max width: 620–680. Compact panel/control column: 560–620. Wide layouts: 760 for long-form/portfolio content, 1100 for a two-column hero page.
-- Control panels: inner padding 16 horizontal, 8 vertical; content centered and top-aligned; keep a fixed panel height when tabs switch so surrounding content never jumps.
-- Touch targets never shrink below 44 × 44 logical px, even when the glyph is 15–21 px.
-- Screen bar padding: 20, 4, 20, 10; back arrow then 12 gap; trailing action separated by 10.
-- Section bar padding: group label then 4–5 gap before its controls.
-- Bottom action row: horizontal padding 12, vertical 4/10; 8 gap between circular actions.
-
-### 4.3 Responsive rules
-
-- Measure the real available width and height at runtime, not device model checks.
-- Default to a single column. Use two columns or side-by-side layouts only when width exceeds height and there is enough width (typical threshold 560 px for full pages; 440 px for a control group; 620 px for a media card with text).
-- Wide hero layouts: media width ~300, gap 40, text expanded; below 620 stack with 28 gap.
-- Grids: 3 columns by default; 4 at ≥460; 6 at ≥620. Content tile grids: 3 at ≥540, else 2; a special full-width tile spans all columns. Choose columns from panel width, not screen width.
-- A fixed-gesture area and a controls area may sit side by side only when width > height; otherwise stack with the media/preview fixed/limited and controls scrolling below.
-- Large single-line display text fits a measured column by scaling down (shared fit-to-width helper); do not clip. Scale headline/body size from available height and column width where a layout is height-constrained (for example clamp headline 28–52, body 12.5–16.5, ratios about 0.12 of height and 0.115 of column width).
-- Support narrow screens down to 320 px. Section labels there must scale down rather than wrap; use the shared fit helper aligned to the start edge.
-- Support short landscape phones (about 640 × 360 and 784 × 357) without clipped headings, lists or primary actions. Use compact/dense spacing modes based on height (for example height < 660 on portrait, < 300 on stacked landscape).
-- List/scroll areas use a pixel-snapping scroll controller (section 6.5). Fade edges with the shared scroll-edge fade helper, not overlays.
-
-### 4.4 Elevation
-
-- Pages, cards, chips and tiles have **no shadow**. Use fill and/or a 1 px hairline border.
-- Live preview surface shadow:
-  - Light: black 12% alpha, blur 14, offset (0, 4), plus black 4%, blur 2, offset (0, 1).
-  - Dark: black 50% alpha, blur 14, offset (0, 4), plus black 30%, blur 2, offset (0, 1).
-- Preview cards inside a grid: no shadow; keep bitmap caching off for small grid previews.
-- Overlay/coach card: black 22% alpha, blur 26, offset (0, 10).
-- Dialogs use the theme's default dialog elevation/shape on a `paper` background.
-- Do not add shadows to page sections or toolbar bars.
-
-### 4.5 Iconography
-
-- Use the rounded Material icon set throughout.
-- Sizes: 11 (tiny indicator in compact cards), 15 (small chevrons/clear), 17 (tool/alignment/small arrow), 18–19 (checks, floating actions, switches, leading tool icons), 20 (download/expand), 21 (bar actions/back), 22 (dialog/preview close).
-- Every icon-only control gets a tooltip and matching accessibility label.
-- Default glyph colour: `ink`; quiet/secondary glyphs: `inkSoft`.
-- Buttons/circles remain 44 × 44 even when the glyph is small.
-
----
-
-## 5. Component rules
-
-These are element-level specifications. Apply them wherever the element appears; do not create one-off variants for a single page unless the rulebook allows it.
-
-### 5.1 Press feedback contract
-
-- Wrap every tappable area in one shared press-feedback primitive.
-- Press scale: **0.97** for buttons, tiles and cards; **0.98** for pills and segmented controls; **0.99** for long list rows. Animate scale over **120 ms** with an ease-out curve.
-- While held, overlay a **6% ink** highlight and fade it in with the press. Never use ripple or ink indication.
-- A disabled control has no active click handler and ignores input; it shows the disabled styling defined for that component.
-- Give each control one clear hit area of at least **44 × 44**. Decorative children inside it must not take taps.
-- A press must never fire twice from a double tap. Disable or lock the action while it runs.
-- Every icon-only control also has a tooltip and a matching semantics label.
-
-### 5.2 Buttons and actions
-
-**Primary button**
-
-- Fill `ink`, label `paper`, stadium shape.
-- Height **56**, horizontal padding **24**. Compact form: height **40**, horizontal padding **18**.
-- Label uses the `button` text style in UPPERCASE.
-- Use for the single strongest action in a group. Do not place two primary buttons side by side.
-- Disabled: fill `ink` at **45%** opacity; label stays `paper` and is not tappable.
-- Busy: show a **13 × 13** circular spinner, stroke **1.4**, colour `marker`, 10 px gap before the busy label. Cross-fade label to busy label over **200 ms** with a padded fade transition. Animate the fill/size change over **200 ms**.
-- Keep the button in place while busy. Never remove it and replace it with a centred page spinner.
-
-**Text action (secondary button)**
-
-- Fill `soft`, continuous corner **16**, padding **14 horizontal × 8 vertical**, minimum visual height **40** (hit area 44).
-- Label uses `button` style, UPPERCASE, colour `ink`.
-- Use for secondary actions in a row, dialog actions and inline text buttons.
-- Disabled: no tap handling and the label drops to 45% emphasis.
-- Busy: **14 × 14** spinner, stroke **1.4**, foreground `marker`, track `ink` at **15%**, followed by the busy label.
-
-**Floating icon action**
-
-- **44 × 44**, stadium shape, fill `soft`, icon **19**, colour `ink`, tooltip and semantics label.
-- Disabled: **35%** opacity, no tap handling.
-- Primary/save variant: fill `ink`, icon/check `paper`. Busy variant: **15 × 15** spinner, stroke **2**, colour `paper`.
-- Use for compact actions beside a title or in a bottom action row. Keep destructive actions away from this position unless confirmed.
-
-**Back and bar icon actions**
-
-- Hit area **44 × 44**, background transparent, icon **21** `ink`.
-- Back uses the standard rounded back-arrow icon and performs the normal back/pop action. If there is nothing to go back to, do nothing.
-- Trailing bar actions use 10 px gaps between circles.
-- Tooltip text is a short verb phrase (`Close preview`, `Save changes`).
-
-**Dialog primary action**
-
-- Fill `marker`, label `ink`, stadium, compact padding **18 horizontal × 10 vertical**, `button` style.
-- Use for the one strong action in a dialog (for example the safe/primary choice). All other dialog actions are plain text buttons in `ink`.
-
-### 5.3 Selection controls
-
-**Segmented control**
-
-- Height **34**, stadium inside a stadium container, equal-width segments.
-- Selected: fill `ink`, label `paper`. Unselected: fill `soft`, label `ink`.
-- Container/label colour animates over **180 ms**; text weight **500**, size **12** (use `valueStrong` sizing) and uppercase as rendered text.
-- Every segment label uses the shared fit-to-width scale-down helper so long labels never clip.
-- Disabled group: **40%** opacity, animate over **160 ms**, ignore taps.
-- Semantics: each segment is a selectable button/tab with its name and selected state; the group has a label.
-- Use for two to four mutually exclusive options that belong together.
-
-**Toggle tile (switch row)**
-
-- Height **44**, fill `soft`, continuous corner **11**, horizontal padding **10**.
-- Layout: optional leading icon (18) → 10 px gap → label (12.5, weight 500–600) → mini switch.
-- Mini switch: **38 × 22**, padding **3**, stadium. Thumb **16**. On: track `ink`, thumb `paper`, right side. Off: track `ink` at **16%**, thumb `ink` at **55%**, left side. Thumb moves over **160 ms** with an ease-out curve.
-- The whole tile is the target; tapping the label or switch toggles it. Do not make the switch a second separate target.
-- Semantics: button with toggled state; label is the row label. Disabled tile: 40% opacity.
-- Use when a setting needs an explanation or a leading icon. For compact groups, a plain switch is acceptable if it still has a 44 px target and semantics.
-
-**Choice tile / mark card**
-
-- Height **44**, continuous corner **12**, padding **6 horizontal × 3 vertical**.
-- Selected: fill `ink`, content `paper`. Unselected: fill `soft`, content `inkSoft`.
-- Layout: glyph/icon then 6 px gap then label (10, weight 600, tracking 0.4, UPPERCASE).
-- Animate background/border over **180 ms**; animate enabled opacity over **160 ms**.
-- Disabled: **40%** opacity. Selected + disabled still shows the selected treatment, dimmed, and does not react.
-- Use for small mutually exclusive visual presets (ornaments, border styles, corner styles). Do not use for destructive choices.
-
-**Colour swatch / dot**
-
-- Outer target **32 × 32** with **3** padding inside a 44 px hit area; outer continuous radius **11**.
-- Inner swatch: continuous radius **8**, 1 px border using `ink` at **12%** so light swatches stay visible on light surfaces.
-- Selected outer: **1.5 px** `ink` ring. No check mark; ring is the only selection signal.
-- Unselected outer: transparent. Animate selection over **160 ms**.
-- Every swatch needs its own semantics label and selected state. Swatches without names use a shared label plus index.
-- A leading item can be a default swatch; keep it visually the same size. Place an optional trailing chevron on a horizontal strip only when more items exist off-screen.
-
-**Icon choice button**
-
-- **44 × 44**, continuous corner **11** (nested inside a 14-radius card with 3 px padding).
-- Selected: fill `ink`, icon `paper`. Unselected: fill `soft` or transparent, icon `inkSoft`.
-- Icon **17**; animate fill/icon over **160 ms**. Tooltip names the option; semantics reports selected state.
-- Use for alignment, layout or tool presets that are best shown as icons.
-
-**Text tile**
-
-- Minimum height **44**, continuous corner **11**, fill `soft`, padding **10 left, 5 top, 4 right, 5 bottom**.
-- Two lines: uppercase micro label (10, weight 500, tracking 1.4, `inkSoft`) above value (11.5, `ink`; use `inkSoft` when empty).
-- Trailing chevron: standard rounded forward chevron icon, 15, `inkSoft`.
-- Whole tile is pressable (0.97) and opens the edit sheet for that value. Long values ellipsize; the sheet gives the full value.
-- Semantics: one label combining title and current value.
-
-**Tool/info tile**
-
-- Minimum height **46**, continuous corner **12**, fill `soft`, padding **10**.
-- Leading icon **17** `ink`, 8 px gap, then two lines: label (10.5, weight 500, `ink`) above value (10, `inkSoft`).
-- Optional trailing count/value right-aligned. Use for read-only metadata or compact pickers.
-- Semantics: label and value as one sentence (`Label: value`).
-- When an unavailable tab is shown, dim it to **40%** and disable it; never hide the tab and let the layout shift.
-
-### 5.4 Fields and inputs
-
-**Standard text field**
-
-- Fill `soft` (no visible border at rest), continuous corner **12–14**, content padding **12–14**.
-- Text style `value` (13.5) for compact fields, `body` (15) in sheets.
-- Hint uses `inkSoft` at about 70%. Cursor, selection handle and focus underline/outline use `ink`.
-- Focus state: a **1.4 px** `ink` outline appears over **160 ms**.
-- Hide the character counter. Enforce the maximum length silently; do not truncate mid-grapheme.
-- Single-line fields set the keyboard action to Done or Next; multiline fields grow to their max lines and then scroll inside.
-- In modal text sheets, autofocus the field and select existing text when the user is replacing a value. Use sentence capitalisation for prose; use no autocorrect for codes/handles/measurements.
-
-**Date and time field**
-
-- Fill `soft`, continuous corner **11**, minimum height **44**, padding **14 horizontal × 10 vertical**.
-- When empty: hint label `inkSoft`. When set: value `13.5` `ink`.
-- Tap anywhere on the field: open the platform date picker first (sane first/last dates), then the platform time picker.
-- Cancelling the date picker leaves the value unchanged. Cancelling the time picker still applies the picked date with the prior time.
-- Trailing calendar/clock button: **44 × 44** target, icon **17**, tooltip `Edit date`, semantics label. If a clear action exists, give it a 44 px target and label `Clear date`.
-- Show a mixed date-and-time label in local time, not UTC.
-
-**Sheet-based text input**
-
-- Use a bottom sheet when one value needs editing without leaving the page.
-- Header: field title (`Field name`) plus optional source badge (`FILE`, `DEFAULT`) in micro style; current value in a soft field; helper/source line in `note`; footer action row.
-- Save returns the trimmed value. Turning the entire field blank means "use fallback/default", not "save an empty string", unless the product explicitly supports clearing.
-- For fields backed by file data, show a `Use the file` text action when a fallback exists. Hide it and show `Clear` when there is nothing to restore. Never show both.
-- Disable Save while empty/no change; keep Cancel available. Dismissing with the keyboard open dismisses only the keyboard on first back press.
-
-### 5.5 Surfaces, chips, cards and rows
-
-**Chips / pills**
-
-- Stadium shape, fill `soft` or `surface`, optional 1 px `hairline` border.
-- Padding **8–12 horizontal × 6–8 vertical**; label `micro` or `button` UPPERCASE; icon (optional) 15–17.
-- Selected chip: fill `ink`, content `paper`. Press scale 0.98. Disabled chip: 40% opacity.
-- Use for filters, status stamps and small grouped actions.
-
-**Cards**
-
-- Radius **16–18**, fill `paper`, `surface` or `soft`, optional 1 px `hairline`, **no shadow**.
-- Padding **16–20**; gap between internal blocks **10–14**.
-- Title 20–22 tracking -0.4 to -0.6; supporting copy `note` `inkSoft`; leading/trailing icons 17–21.
-- If the whole card performs one action, wrap it in the shared press-feedback primitive (0.97) and place its chevron/action at the trailing edge. If the card contains multiple actions, make each child a separate target and do not make the card itself pressable.
-- Keep information cards flat. Only previews and floating coach cards carry shadows.
-
-**List rows**
-
-- Minimum height **44**, vertical padding **14–16**, horizontal **20**. Content text 13.5; optional leading tile/circle **34–36** with radius 12; trailing chevron 17 `inkSoft`.
-- Divider: 1 px `hairline` aligned with the text edge, not the leading icon.
-- Press scale 0.99. No ripple.
-- Merge or clear the row's child accessibility labels and provide one composed label (for example `Open item details`), or let child labels merge cleanly. Never read every decorative child.
-- Destructive rows use the normal ink palette and a confirmation dialog; do not use bright red text.
-
-**App bar / top bar**
-
-- Height about 56–64 plus safe area. Background `paper`; no shadow; no bottom border unless content scrolls directly beneath it.
-- Left: 44 × 44 back/close or none. Center/left title 24 tracking -0.6 with ellipsis. Trailing actions 44 × 44 in a row with 10 px gaps.
-- Title changes animate with a short fade/slide (240 ms); page body must not jump when the title length changes.
-- Respect window insets so the bar clears the status bar and display cutout.
-
-**Section header**
-
-- Uppercase label in `label` style (`inkSoft`) with tracking 1.6; optional trailing 44 px round action (`add`, `filter`, etc.) with 15–19 px glyph.
-- Expandable group header: title 20 tracking -0.4, optional count in `inkSoft`, optional chevron rotating 180 degrees over **200 ms**; use the shared fit-to-width helper on the title when the trailing control leaves little width.
-- Keep the label and its controls in one baseline row; do not centre a label above controls.
-
-### 5.6 Bottom sheets, dialogs, snackbars and overlays
-
-**Bottom sheet**
-
-- Use a modal sheet with a transparent barrier and background. Let it expand with its content and stay clear of the keyboard.
-- Visual card: `paper`, continuous outer corner radius (the shell radius), top padding **20**, horizontal **16**.
-- Respect side and bottom window insets; pad the bottom of the scroll content, not the outside of the sheet.
-- Header: title (`title` style, 22, tracking -0.5) and optional uppercase micro badge; optional subtitle `note` `inkSoft`, max 2 lines.
-- Footer: equal-width action row, 10 gap. Secondary action is a text action; primary action is the compact primary button. If one action is unavailable, disable it without removing it so the row does not reflow.
-- Tap the scrim or press back to dismiss, unless a save/progress operation is locked. Do not add a drag handle unless drag-to-dismiss is implemented.
-- Confirm before dismissing unsaved edits.
-
-**Dialog**
-
-- Standard Material dialog with `paper` background, continuous radius, title 22 `ink`, body `note` `inkSoft`.
-- Actions right-aligned or in a row: plain text buttons for normal/cancel, and one `marker` compact primary action for the strong/safe action. Destructive confirmation uses the destructive verb as the primary label, not "OK".
-- Title poses the question; body gives one or two sentences of consequence.
-- Never stack dialogs. Do not mark a dialog non-dismissible unless closing early would lose data or interrupt a critical operation.
-- Action dialogs: primary is the direct action, named with a clear verb; secondary is cancel or later; add a tertiary only for details. Never auto-dismiss except on an explicit user action.
-
-**Snackbar**
-
-- Floating snackbar, background `ink`, text `paper`, `note` 13.5, optional action `paper` in `button` style UPPERCASE.
-- Hide the current snackbar before showing a new one. Dismiss on route change and on app resume.
-- Copy is one short sentence. Use an action (for example `OPEN`, `VIEW`, `RETRY`) only when there is a clear next step. Do not use snackbars for errors the user did not trigger; use an inline message for field errors.
-- Place above the safe area and above floating bottom actions; never cover the only primary action.
-
-**Tooltip**
-
-- Every icon-only action has a tooltip. Text is a short verb phrase; it matches the semantics label.
-- Use Material defaults for shape, colour and wait time unless a product theme overrides them consistently. Do not put essential instructions only in a tooltip.
-
-**Overlay / coach card**
-
-- Optional coach-mark overlay. Use sparingly, ideally once per user.
-- Scrim: `ink` at **55%**. Highlight hole: 7 px padding around the target, radius 20, ring 1.5 px `paper` at **90%**.
-- Card: width `min(340, screenWidth - 28)`, fill `ink`, text `paper`, radius **18**, padding **20**, shadow black 22% blur 26 offset (0, 10).
-- Content: step counter (micro, `paper` 55%), `Skip` text action on the right, title 22 weight 700, one or two short body sentences at `note` size, optional micro hint, and one pill action in the bottom-right (`NEXT` or `DONE`).
-- Scrim blocks taps outside the hole; taps inside the hole pass through to the highlighted control. Finish/Dismiss ends and marks the tour seen; never trap the user.
-- Animate the four mask blocks and ring over **280 ms**; use one controller for the whole tour. Re-measure the target on layout; retry twice at 80 ms intervals for late layout, and measure again when the tour ends.
-- Only one overlay can exist at a time. Do not show it during startup, permission prompts, progress, or directly after another overlay.
-
-### 5.7 Progress and waiting
-
-- Circular progress: sizes **13, 14, 15, 18, 22**, stroke **1.4** unless noted. Colour depends on background: `marker` on soft/paper, `paper` on ink, `ink` on light marker.
-- Local actions show busy state inside the control (spinner replaces or precedes the icon/label). Do not block the whole page for a local action.
-- Disable the triggering control at the start of the action, not after it fails. If the action must be blocked for the whole page (save, export, submit or other blocking work), block input over the page and keep the triggered control's busy state visible.
-- Do not show a new progress overlay while a route transition is running. Wait for the transition to settle first.
-- Prefer no skeleton pulse. If content must load, show a quiet empty/skeleton state only after **500 ms**, and keep it flat and non-animated or use a slow opacity pulse no faster than 1200 ms.
-- Minimum busy indicator time: none. Do not add fake delay to "enjoy" a spinner.
-
----
-
-## 6. Motion and animation
-
-### 6.1 Motion tokens
-
-| Motion | Duration | Curve | Rule |
-|---|---|---|---|
-| Press scale | 120 ms | ease-out | 0.97 buttons/tiles; 0.98 pills; 0.99 rows |
-| Highlight fade | 120 ms | linear | 6% ink overlay follows press |
-| Small selection/state | 140–180 ms | ease-out | Chip colour, switch thumb, tab ink, icon choice, opacity |
-| Standard control transition | 160–200 ms | ease-out | Container shape/colour, disabled fade, swatch ring |
-| Tab indicator | 200 ms | ease-out cubic | Ink pill slides to selected segment |
-| Title switch | 240 ms | ease-out cubic | Fade + 4 px vertical slide |
-| Panel content fade-through | 240 ms total | ease-out / ease-in | Old content out about 110 ms, short hold, new content in about 110 ms; 4 px drift; fixed container height |
-| Standard route push | 320 ms | ease-out cubic | Fade + slide in from 1.8% width; no custom hero |
-| Standard route pop | 240 ms | ease-in cubic | Fade + slide out; interactive pop follows platform |
-| Large modal/sheet route | 680 ms push / 360 ms pop | ease-out cubic / ease-in cubic | Fade + 5.5% slide for full-screen-feeling overlays |
-| Stage/geometry tween | 460 ms | ease-in-out cubic | One layout tween for a changing preview/canvas ratio |
-| First reveal | 720 ms | ease-out cubic | 26 px rise + fade, once per page visit; stagger 36 ms per item |
-| Pull-spring return | 260 ms | ease-out | Return to rest after a cancelled hold/pull |
-| Marquee/ticker | 30 s per loop | linear | Only when content overflows; pause off-screen |
-| Optional brand wash | 1100 ms | linear progress | One-shot grain layer; energy `(1 - v)^2`; stop at 0; never loop |
-
-Use shared curves and constants; do not invent new durations per page. If a new transition is needed, start from the nearest token above.
-
-### 6.2 Motion principles
-
-- Motion is short feedback, not decoration. Every animation must explain a change (pressed, selected, opened, moved, busy) or it must be removed.
-- No bounce, elastic overshoot, rotation on press or looping attention seekers. The only spring is the return of a cancelled drag/hold.
-- One-shot only: page reveals play once per visit and never replay on tab switch, theme switch or keyboard open.
-- One persistent loop maximum per page (usually none). Loops/marquees pause or stop when off-screen; all controllers and timers are cancelled in lifecycle cleanup.
-- Do not cross-fade live previews. Redraw the preview in place; tween its geometry as one layout; do not re-layout text on every frame.
-- During a live canvas tween, avoid expensive filters and high-resolution bitmap rendering until motion settles. Keep bitmap caching off for tiny grid previews; draw the final output once after gestures end.
-- Disable controls that would launch a route while a route transition is running. Never stack two pushes from one gesture.
-- Respect the system animation scale and reduce-motion setting for any new decorative or long motion. Do not rely on motion alone to communicate state.
-
-### 6.3 First-frame and startup motion
-
-- Do not start an entrance animation before the first frame is painted. Gate on a one-shot post-first-frame callback (after the first frame is drawn), with a fallback timer of **2500 ms** so a missing callback cannot freeze the UI.
-- After first paint, a short deliberate wait (about **150 ms**) is acceptable before a page entrance so the OS window transition finishes. Cancel these timers in lifecycle cleanup.
-- Do not run an entrance animation on a page that opened while another route or dialog is already on top. Check that the page is the current destination before animating.
-- Launch/splash sequences should be plain and short. Do not hold a splash screen just to play an animation; show the first real frame as soon as it is ready.
-
-### 6.4 Fade-safe text and rendering
-
-- Animate opacity/fade on a visual layer that does not clip a text line. If text is inside an opacity transition, place it on a separate drawing layer outside the fading layer or fade a non-text veil/sibling instead.
-- Keep at least 1–2 px of vertical padding around text that will be transformed or clipped; never clip to the exact glyph box.
-- Never isolate or cache a label in its own bitmap layer while its opacity animates unless the text layer is stable; an unstable bitmap cache can freeze glyphs or clip them.
-- Use the shared fit-to-width helper for single-line display text, not an opacity/scale animation on the text itself.
-- Do not fade text across two live layouts. If a title changes, switch to the new title after measuring; cross-fade only the final title, not the page body.
-- For text inside animated panels, animate the panel's background/size and fade the text with a separate opacity layer. Do not clip glyph descenders.
-
-### 6.5 Scroll behaviour
-
-- Lists use a pixel-snapping scroll helper that keeps scroll positions on whole logical pixels (1:1, no half-pixel drift on high-DPI screens). New touch input takes over immediately; an active snap cancels on touch down.
-- Use the shared edge-fade helper instead of hard clipping where content scrolls under a header or out of a fixed panel. Fade in page `paper`, extent about 24–28 px, top and bottom as needed.
-- Horizontal strips with more content off-screen show a trailing edge fade and a small chevron hint (17 px `inkSoft`, 24 px area, opacity 160 ms) at the trailing edge. Hide the hint when the end is reached.
-- Nested scrolling areas must not fight: outer page scrolls unless a region is explicitly fixed; inner controls scroll only their own content.
-- Pull/drag release either completes the action or springs back over 260 ms. Never leave a component halfway between states.
-- Do not use scroll-linked parallax, blur changes or continuous frame-callback effects.
-
----
-
-## 7. Copy, tone and formatting
-
-### 7.1 Voice
-
-- Plain, quiet, specific and short. Write like a careful label on a well-made object, not like an advertisement.
-- Prefer one idea per sentence. Use common words. Remove filler (`Please note`, `Oops`, `Simply`, `Just`, `Amazing`).
-- No exclamation marks. No emoji in product UI. No jokes in errors, permissions or destructive confirmations.
-- Say what the control does, not how it works. `Save changes`, not `Persist edits`.
-- British spelling for visible copy (`Colour`, `centre`, `favourites`, `customise`, `recognise`). Pick one spelling variant for the product and keep it.
-
-### 7.2 Capitalisation
-
-| Element | Rule | Example pattern |
+| Role | Starting size | Use |
 |---|---|---|
-| Screen titles | Title case or sentence case as a proper name | `Account`, `Edit profile` |
-| Dialog titles | Sentence case question or direct title | `Remove this item?` |
-| Section labels, eyebrows, field labels | Store natural case; render UPPERCASE | `Look`, `Layout`, `Date` |
-| Buttons, chips, text actions | Store natural case; render UPPERCASE | `Save`, `Use the file`, `Open item` |
-| Body copy, helper text, errors | Sentence case with full stops | `This file has no date.` |
-| Values, names, units | Preserve as entered/data; do not force case | `24°`, `12 × 8`, `1,024 px`, `v2.4` |
-| Micro status/badges | UPPERCASE at render time | `FILE`, `CURRENT` |
+| Display | 28–40sp | Short hero or main headline; line height 1.1–1.2 |
+| Headline | 22–28sp | Screen or section title; line height 1.2 |
+| Title | 18–22sp | Card, dialog or list title; line height 1.25 |
+| Body | 14–16sp | Paragraphs, inputs and long text; line height 1.4–1.6 |
+| Label | 12–14sp | Buttons, tabs and field labels; line height 1.2–1.4 |
+| Caption | 12–13sp | Helper text, metadata and stamps; line height 1.3–1.5 |
 
-- Use the ellipsis character `…` for progress/incomplete actions, not three periods. Do not use ellipsis on normal labels.
-- Use the multiplication sign `×` with spaces for dimensions (`12 × 8`), the middle dot ` · ` with spaces between metadata items, and the degree sign directly after the number (`24°`).
-- Use curly apostrophes in visible prose (`What's` may be stored with a straight apostrophe in code; render as the product prefers consistently). Pick one and keep it.
+- Use one font family, or one for headings and one for body text. Use system or bundled fonts. Do not fetch fonts from the network for core UI.
+- Use sp for text. Do not set readable text below 12sp. Follow the app's existing type scale when it has one.
+- Use two or three font weights. Build hierarchy with size, weight and colour, not with many fonts or tight tracking.
+- Support system font scaling up to 200%. Let text wrap or scroll, and avoid fixed heights for text containers. Do not disable font scaling.
+- Single-line labels may end with an ellipsis, but keep the full value available on another surface or in the accessibility label. Never clip glyphs.
+- Sentence case is a safe default. Keep one capitalisation style across the app. Short labels may use uppercase only when the brand defines it.
+- Left-align body text. Do not justify text. Centre only short headings or empty-state copy.
+- Limit long text columns to about 600–720dp on wide screens.
+- Use tabular figures for numbers that align in columns. Format dates, times, numbers and units for the user's locale.
 
-### 7.3 Labels, hints and errors
+### 1.3 Spacing, layout and shape
 
-- Action labels use verb + object when the object is not obvious: `Choose a file`, `Remove item`, `Use the file`. A bare verb is acceptable when the context is unmistakable (`Save`, `Cancel`, `Done`).
-- A button label must match the result: do not label a destructive action `Continue`.
-- Hints are one short sentence and explain a format or consequence. Put examples in helper text, not in the hint itself.
-- Field errors appear inline under the field in `error` colour at `note` size. Say what is wrong and what to do: `Enter a date in the past.`
-- Action errors go in a snackbar or dialog only when the user triggered the action. Lead with the cause; technical details can follow on a second line after a newline, never replace the human message.
-- Empty states: say why it is empty and show one next action. No illustrations that push the action off a short screen.
-- Permission copy: say which capability is needed and what it enables. If the OS has blocked the permission, the action opens app settings; do not promise a system prompt will appear.
-- Confirmation copy: title asks the question; body states the consequence; primary button repeats the verb; cancel is `Cancel`.
+- Use a 4dp or 8dp spacing system. Common steps: 4, 8, 12, 16, 24, 32 and 48dp. Start screens with about 16dp horizontal padding (12dp on compact screens, 24dp on wide screens).
+- Group related items with 4–12dp. Separate groups with 16–24dp and major sections with 24–32dp. Keep spacing consistent across screens. Use the app's spacing tokens when they exist.
+- Build layouts from available width and height, not from device names. Default to one column. Add columns or side-by-side panels only when width allows. Cap content width on large screens.
+- Support 320dp-wide screens, large text, landscape, tablets, foldables and split-screen windows without clipping. Let content scroll when height is short.
+- Respect window insets: status bars, navigation bars, display cutouts, gesture areas and the keyboard. Content and controls must not sit under them. Use edge-to-edge when the target SDK or theme requires it, and pad content safely.
+- Use a small shape scale: small 8dp, medium 12dp, large 16–24dp, and full pill. Use shapes from the theme. A nested corner radius is the outer radius minus the padding, not less than zero. Do not mix random corner values.
+- Use touch targets of at least 48 × 48dp, never below 44 × 44dp. Keep at least 8dp between separate targets. A small icon or dot can sit inside a larger hit area.
+- Do not set fixed heights or widths on text controls. Use minimum heights and wrap content so larger text does not clip.
+- Give each screen one clear main focus. Avoid dense layouts with many competing actions.
 
-### 7.4 Formats and data display
+### 1.4 Elevation and surfaces
 
-- Metadata separators: single space, middle dot, single space (` · `). Do not use pipes, slashes or commas for this list.
-- Dates in full form: `d Month yyyy · HH:mm` in 24-hour local time (`3 August 2026 · 14:05`). Short date: `Month d` (`August 3`). Year: four digits. Weekday: full name (`Saturday`). Do not convert a stored timestamp to another timezone unless the product explicitly promises it.
-- Metadata lists: keep the product's declared field order, omit missing parts, and join with ` · `. If no parts exist, use one short fallback defined by the product (for example `No details`), never an empty string.
-- Numeric formatting: round to a whole number when within 0.05 of an integer, otherwise one decimal. Keep units attached to the value with a non-breaking space where possible (`50 mm`), except symbols such as `°` that sit directly after the number (`24°`). Do not pad numbers with trailing `.0`.
-- File sizes: bytes under 1024 show `B`; otherwise binary units `KB`, `MB`, `GB`, one decimal place for values under 100 and no trailing `.0` for whole numbers.
-- Counts: digits for numbers; write `1` not `one` where the digit helps scanning. Use `No …` for zero states (`No favourites yet`).
-- Identifiers, file names, URLs and technical values use the platform mono face if available; do not force uppercase on case-sensitive data.
-- Truncate single-line names with an ellipsis, but keep the full value available in a detail sheet, tooltip or semantics label.
+- Use consistent levels: page background, flat cards or sections, and floating controls, menus, dialogs, sheets and snackbars. Overlays sit above a scrim.
+- Keep cards and sections flat by default. Separate them with spacing, a surface fill or a 1dp hairline border. Do not add shadows to every container.
+- Use a consistent shadow or tonal elevation for floating elements. Use platform defaults for dialogs, menus and sheets when they fit the app.
+- Do not rely on shadow alone to show a boundary. Pair it with a surface colour or outline. Keep one elevation scale across the app.
 
-### 7.5 Semantics copy
+### 1.5 Icons
 
-- Every icon-only action has a tooltip and a semantics label built from the same verb phrase.
-- Selection controls announce role and state: button/tab, selected, toggled, enabled/disabled. Do not rely on colour, ring or check mark alone.
-- Composite rows (leading icon + title + value + chevron) expose one combined label. Decorative glyphs are excluded.
-- Do not include colour names as the only difference (`Red`); pair with a label or position.
-- Progress labels use `busyLabel` when present; otherwise keep the idle label and expose busy state through semantics.
-
----
-
-## 8. States, interaction, accessibility and resilience
-
-### 8.1 Every element must define its states
-
-| State | Rule |
-|---|---|
-| Default | Resting fill, border, text colour and icon from the palette tokens |
-| Pressed | Press scale + 6% ink highlight; no ripple/ink indication; release cancels cleanly |
-| Focused | Visible `ink` 1.4 px outline or equivalent high-contrast focus ring for keyboard/accessibility focus |
-| Disabled | No active click handler; documented dimming (typically 40%, 35% for floating actions, 45% for primary fill); never looks pressable |
-| Selected | Ink fill/paper content, or ring/check/thumb; never colour-only; accessibility state says selected |
-| Busy | Control stays in place; shows spinner/label swap; ignores repeat taps; page may be locked for blocking work |
-| Error | Inline message near the cause or an error dialog/snackbar for direct actions; does not erase user input |
-| Empty | Short explanation plus one next action if an action is possible; no dead end |
-| Dirty/unsaved | Dirty marker or enabled Reset/Save as appropriate; leaving asks before discarding |
-
-If an element can enter a busy state, its idle, busy and failure states must be designed before it is coded.
-
-### 8.2 Guards and async safety
-
-- Direct actions (save, share, delete, purchase, submit) guard against double entry. Lock at the start of the attempt; release in `finally` on failure or cancellation.
-- Capture the values needed by an async job before the first suspension point. Never read destroyed controllers or UI state after a suspension point.
-- After any suspension point, check that the screen or controller is still alive before updating UI, showing a snackbar/dialog, or touching a view reference. Tie work to lifecycle-aware scopes (for example a ViewModel or lifecycle scope in Kotlin).
-- Cancel pickers, subscriptions, timers and animations in lifecycle cleanup (`onDestroy`, `onCleared` or scope cancellation). Fire-and-forget tasks must handle their own errors so no unhandled exception escapes.
-- Cancelling a system picker or permission prompt is not an error. Return quietly.
-- A failed direct action preserves the user's data and allows a retry. A cancelled or failed background job stays silent.
-- Do not show a new dialog/snackbar/route when the page is no longer current. Queue nothing silently; show the result on the page the user returns to.
-- Background work must not hold a page lock forever. Add a timeout or clear failure path for network or other background work.
-
-### 8.3 Undo, reset and dirty state
-
-- Mark a state dirty only when the rendered result differs from its baseline. Any text, style, geometry or data edit that changes output counts.
-- Undo stack: push one snapshot per completed user edit, never per slider/frame tick. Skip identical snapshots. Cap history (for example 50 snapshots); drop the oldest.
-- Reset is one undoable step. It restores the baseline for every editable property, but does not silently change the user's current navigation context (for example, it keeps the current tool/category unless explicitly part of reset).
-- Disable Undo/Reset when there is nothing to undo/reset. Do not show a confirmation for undo; do confirm destructive exits with unsaved changes.
-- Save/share use a snapshot of the current state so later edits cannot change the in-flight result.
-- Do not persist drafts automatically unless the product promises it. If drafts are persisted, version the stored payload and tolerate corrupt/old data by falling back to defaults.
-
-### 8.4 Navigation, overlays and keyboard
-
-- One modal surface at a time: sheet, dialog or coach overlay. Never stack two dialogs or two sheets.
-- Back closes the top overlay first. If no overlay exists, back follows the route stack. Intercept back only when unsaved edits or a locked operation require it, and explain why in a dialog.
-- Tapping the scrim dismisses a sheet/dialog unless the operation is blocking or closing would lose unsaved data.
-- Disable or guard route launches while a push/pop is in progress. Read router state at call time so a double tap cannot push the same destination twice.
-- Keyboard: sheets scroll so the focused field stays visible; bottom padding includes the keyboard inset; first back press dismisses the keyboard, second closes the sheet. Do not let the keyboard cover the primary action.
-- Restore the scroll position when returning to a preserved tab/page. Clear text-field focus when navigating away to avoid reopening the keyboard on return.
-- Deep links and restore flows must land on a valid state: if a target no longer exists, fall back to the nearest parent and explain only if the user would be confused.
-
-### 8.5 Accessibility
-
-- Contrast: body text and essential labels must meet WCAG AA (4.5:1 for normal text, 3:1 for large text/icons needed to understand the control). Core token pairs pass on intended surfaces: `ink` on `paper` (21:1), `inkSoft` on `paper` (~5.7:1 light, ~7.5:1 dark), `paper` on `ink` (21:1), `ink` on `marker` (>12:1), `inkSoft` on `soft` (~5:1 light, ~6:1 dark). Always verify custom/image-derived colours.
-- Touch targets: at least 44 × 44 px, even if the visible glyph or dot is smaller. Keep 8 px minimum between independent targets.
-- Text scaling: support system text scale up to 200%. Body, notes and dialogs wrap or scroll instead of clipping. Single-line display/controls may use the shared fit-to-width helper only when scaling down is acceptable; never disable text scaling globally.
-- Semantics: every actionable element is a button/tab/switch/link; icon-only actions have both tooltip and label; selection states are exposed; composite rows merge into one useful label; decorative images/icons are excluded.
-- Reading order follows visual order. Do not place a visually hidden duplicate in front of its visible copy.
-- Do not use colour alone for selection, error, missing data or status. Pair with fill, border, ring, icon, text or state description.
-- Size and orientation: support 320 px-wide screens and short landscape phones without clipping. Respect window insets for cutouts, status bars and navigation bars.
-- Motion: do not rely on animation for meaning; keep transitions short; honour platform reduce-motion for new decorative motion.
-
-### 8.6 Platform, performance and privacy rules
-
-- Android (Kotlin) shell: draw edge to edge with transparent status/navigation bars and set system-bar icon brightness from the current page brightness. Update the system-bar appearance per screen; do not leave a stale light/dark setting.
-- Apply the explicit palette and colour roles; disable Material 3 dynamic/tinted colours and surfaces. Use the shared continuous-corner shape helper rather than default Material rounded shapes.
-- Bundle all fonts and licences locally. Do not load fonts at runtime. Keep network use limited to explicit product features; never call the network for core shell UI.
-- Request permissions just-in-time from the action that needs them. If permanently denied, route the user to system settings with clear copy. Do not request permissions during startup.
-- Keep secrets and personal data out of logs and crash text. Do not send media or metadata to a server unless the feature clearly asks and the user consents.
-- Update only the affected UI parts/state. Keep controllers, listeners and animation callbacks outside render/layout paths; cancel them in lifecycle cleanup. Do not animate large scroll lists; keep bitmap caching off for tiny previews.
-- Cache decoded images and previews at sensible sizes; avoid decoding full-resolution images into small thumbnails. Release large byte buffers when leaving a page.
-- Keep routes and overlays reachable with the keyboard and accessibility focus. A hidden route or invisible barrier is a bug.
-- Use system back/escape conventions. Do not override the platform back gesture for cosmetic reasons.
+- Use one icon family and one style, such as Material icons, Material Symbols or the project set. Keep stroke weight, fill style and optical size consistent.
+- Use 20–24dp icons for controls. Use 16–18dp only for compact metadata or chips, and never below 16dp. Keep the touch target larger than the icon.
+- Use familiar icons for common actions: back, close, search, menu, add, edit, delete, settings and share. Pair an icon with a text label when the action is not obvious. Do not invent unclear symbols.
+- Icon-only controls need an accessibility label and a tooltip on long-press or hover where the platform supports it. Decorative icons get no accessibility label.
+- Do not use emoji as UI icons. Auto-mirror directional icons, such as back and next, in right-to-left layouts.
 
 ---
 
-## 9. Build checklists
+## 2. Interaction and states
 
-### 9.1 New component checklist
+- Every interactive element must define the states it can enter before coding: default, pressed, focused, disabled, selected or checked, busy and error.
+- Use one press-feedback style across the app: the platform ripple or state layer, or one custom overlay or scale. Do not mix both or stack them.
+- Press feedback starts on touch down, cancels when the user drags or scrolls away, and releases cleanly. It must not move the surrounding layout.
+- Disabled controls ignore input, show a clear disabled style and give no press feedback. Do not dim them so far that they become unreadable.
+- Show a visible focus indicator for keyboard, D-pad and switch access. Focus moves in visual order. A modal keeps focus inside it and returns focus to the trigger when it closes.
+- Prevent double taps on direct actions such as save, send, submit, delete and purchase. Lock or disable the control at the start, show a busy state, and release it on failure. Ignore repeated navigation while a screen transition is in progress.
+- Keep a busy control in place and show progress inside or near it. For blocking work, block conflicting input but keep the triggered control visible. Do not block the whole screen for a small local action.
+- Do not use fake delays to show a spinner. Background work stays quiet unless a failure needs the user to act.
+- Never make an essential action available only through long-press, swipe, double-tap or hover. Provide a visible control for it.
+- Use haptics or sound only as extra feedback, never as the only signal.
+- Preserve user input and scroll state after errors, refreshes and configuration changes where practical.
 
-- [ ] Uses only palette tokens and type scale styles (no one-off colours/sizes).
-- [ ] Continuous corners from the shared helper; nested radii computed from outer radius minus gap.
-- [ ] At least 44 × 44 hit target for every interactive area.
-- [ ] Press scale + 6% ink highlight; no ripple; disabled ignores input.
-- [ ] Default, pressed, focused, disabled, selected, busy and error states defined as needed.
-- [ ] Busy state stays in place; repeat taps are guarded.
-- [ ] One clear semantic role, label and state; icon-only controls have tooltip.
-- [ ] Text wraps, ellipsizes or fits without clipping at 320 px and 200% text scale.
-- [ ] Colour is not the only signal for state.
-- [ ] Motion uses the standard tokens; no bounce; one-shot only.
-- [ ] Copy follows tone and capitalisation rules; one idea per sentence.
-- [ ] Sits on opaque paper/surface/soft fills; no shadow unless it is a preview or floating coach card.
-- [ ] Works in light and dark themes.
+---
 
-### 9.2 New screen checklist
+## 3. Components
 
-- [ ] The main content is the clear focus; the shell stays neutral.
-- [ ] Uses the standard page gutter, section rhythm and reading width.
-- [ ] Works at 320 px wide, at common phone sizes and in short landscape.
-- [ ] Uses a single column unless width and height justify side-by-side; grids choose columns from panel width.
-- [ ] Fixed live content never moves when controls scroll; panel height stays stable when tabs switch.
-- [ ] Top/action bars use 44 px controls and clear the safe areas.
-- [ ] Loading, empty, error, busy, disabled and unsaved states exist where relevant.
-- [ ] Direct actions answer with snackbar/dialog/visible state; background failures are quiet.
-- [ ] Back and scrim behaviour follow section 8.4; overlays do not stack.
-- [ ] First entrance plays once after first paint; no animation on a covered route.
-- [ ] All text passes contrast checks and does not clip at large text sizes.
-- [ ] No screen-specific custom colour, font, curve or shadow was added.
+### 3.1 Buttons and actions
 
-### 9.3 Forbidden list
+- Use a clear hierarchy: one filled primary action per group or screen, secondary options such as tonal, outlined or text buttons, and a distinct destructive style. Avoid two competing primary buttons.
+- Primary and secondary buttons are usually 48–56dp high. A compact button may be 40dp high if its hit area stays at least 48dp. Use 16–24dp horizontal padding and a shape from the theme.
+- Keep labels short and specific. Use a verb or verb plus object: `Save changes`, `Delete file`, `Add item`. The label must match the result. Avoid vague labels such as `OK` or `Submit` when a clear verb exists.
+- In dialog actions, name the result. A destructive confirmation repeats the destructive verb, such as `Delete`, not `OK`.
+- Full-width buttons suit a main form action on a phone. Do not stretch every small action across the screen.
+- While busy, keep the button in place and its width stable. Show a small spinner with a busy label or keep the label visible, and block repeat taps. On failure, restore the control and show the error.
+- Icon buttons need a 48dp target, a 20–24dp icon, an accessibility label and a tooltip. Toggle icon buttons must show their selected state.
+- Use a floating action button for the main action on a screen, usually one per screen. Do not let it cover content, primary actions, the keyboard or system bars. Use an extended floating button with text when the icon is not clear enough.
+- Inline text actions still need a comfortable touch target. Underline them or use clear link styling so colour is not the only cue.
+- Separate destructive actions from normal actions so a mis-tap is less likely.
 
-- No ripple/ink indication, default purple seed, dynamic colour or tinted grey surfaces.
-- No gradient buttons, glass cards, neon glows, page/card shadows or coloured page backgrounds.
-- No new accent colour beside `marker`; no semantic error colour used as decoration.
-- No ordinary circular corner radius on primary shell surfaces when the continuous-corner shape helper exists.
-- No animation longer than 720 ms for UI feedback; no bouncing; no automatic carousel; no looping attention seekers.
-- No cross-fading previews, per-tick text layout or half-pixel scroll drift.
-- No hidden primary actions, stacked dialogs/sheets, double-tap navigation, or non-dismissible dialogs without a blocking reason.
-- No exclamation marks, emoji, jargon, blame words (`Invalid input`) or technical dumps without a human first line.
-- No colour-only state, glyph-only icon control without a label, or target smaller than 44 × 44.
-- No copying another app's screens, layouts, brand marks or product copy. Build new UI from the element rules above.
+### 3.2 Inputs and forms
 
-### 9.4 When no rule covers a new element
+- Always show a visible label. Do not use placeholder text as the label. Placeholders may show an example or format.
+- Put helper text below the field when needed. Show an error below the field in error style with a non-colour cue such as an icon or border, and say what is wrong and how to fix it.
+- Preserve the entered value after an error. Validate on blur or submit unless live validation clearly helps, such as for a password rule.
+- Use the right keyboard type, autofill hint, capitalisation and input action. `Next` moves to the next field; `Done`, `Search`, `Go` or `Send` matches the task.
+- Use single-line fields for short values and multiline fields for long text. Let multiline fields grow to a sensible limit and then scroll.
+- If a field has a length limit, show a counter near the limit or explain the rule. Do not silently discard user text.
+- Use a platform picker or a clear menu for dates, times and option lists when it prevents typing errors. Format values for the user's locale.
+- Give clear and remove actions an accessibility label and a full touch target. Disabled and read-only fields must look different from editable fields.
+- Keep the focused field and primary action visible above the keyboard. Move or resize content when the keyboard opens.
+- Put form actions near the fields. Do not disable submit without explaining what is missing; validate on attempt and show clear errors instead.
+- On submit failure, keep all input, focus or scroll to the first error, and show a summary near the action when several fields fail.
+- During submit, block repeat taps and show a busy state. Do not clear the form on failure.
 
-1. Start from the nearest component family in section 5.
-2. Use existing tokens for colour, type, radius, spacing, motion and state.
-3. Prefer composition over a new primitive: shared press-feedback primitive + surface + standard text/icon.
-4. Add the new rule to the design-system notes only if it is reusable. Do not fork a one-off style for a single screen.
-5. If a product requirement conflicts with a rule, name the conflict and choose the smallest exception; do not silently break the system.
+### 3.3 Selection controls
+
+- Use checkboxes for multiple choices and radios for one choice in a form. Use a switch for a setting that takes effect immediately. Use segmented controls or tabs for two to five related views or options, and chips for filters, options or status labels.
+- Use a menu or dropdown for longer option lists. Follow the platform control unless the brand has a complete custom version.
+- Let the whole label or row toggle the control. Keep at least a 48dp target and group related controls under a clear group label.
+- Show selection with a check, thumb, fill, border or text, not colour alone. Expose the selected or checked state to accessibility services.
+- Keep disabled options visible when their presence explains the screen. Give them a clear disabled style and ignore taps.
+- Use sensible defaults. Never pre-select a destructive option.
+- A removable chip needs a clear remove action with a label, not a tiny icon-only target. Segmented labels must not clip when text grows.
+
+### 3.4 Cards, lists and empty states
+
+- Cards group related content. Use consistent padding, usually 12–24dp, and spacing between inner blocks. Keep cards flat unless they are floating surfaces. Do not nest cards without a clear need.
+- If a card runs one action, the whole card may be tappable with a visible cue such as a chevron. If a card holds several controls, make only those controls tappable, not the whole card.
+- List rows are at least 48dp high; two-line rows are usually 56–72dp. Use a clear title, optional supporting text and optional leading or trailing elements. Add a chevron only when the row opens another screen.
+- Keep dividers subtle and aligned with the text. Show the current or selected row with a clear state, not colour alone.
+- Swipe actions are shortcuts only. Always provide a visible or accessible alternative. Never make delete or other important actions swipe-only.
+- Long-press may open a secondary menu, but never hide the only way to do a primary task there.
+- Badges show short counts or status. Include the count or state in the accessibility label. Do not use a red dot alone.
+- Avatars need a fallback such as initials and a description when the image carries meaning.
+- Empty states say why the screen is empty and offer one clear next step when possible. Keep them short. Do not let a large illustration push the action off a small screen.
+- Avoid flashing an empty state before the first load finishes. Show a quiet loading state after a short wait, and preserve existing content during refresh. Errors need a clear message and a retry action when recovery is possible.
+
+### 3.5 Navigation and bars
+
+- Use a top app bar with a clear title, a standard 48dp back or menu control, and up to a few 48dp trailing actions with 4–8dp spacing. Keep the title on one line with an ellipsis. Do not hide all actions in an overflow menu.
+- Use the standard back arrow for navigation. Use a close icon for dismissing a modal or overlay. Do not make the two icons do the same job.
+- Keep the top bar flat. Add a border only when content scrolls directly under it. Respect the status bar, cutout and toolbar insets.
+- Use a bottom navigation bar for three to five top-level destinations. Show icons with text labels and a clear selected state. Do not use it for actions or for a single destination. On wide screens, use a navigation rail, drawer or another adaptive pattern when a bottom bar would stretch too far.
+- Use tabs for two to five sibling views. Keep tab labels visible and preserve scroll position for each tab. Swiping between tabs is optional, not required.
+- Use a drawer for many top-level destinations. It needs accessible labels, a clear trigger and proper focus handling. Close it after a selection.
+- Follow the platform back button and back gesture. Close the top modal first. Ask before discarding unsaved changes. Do not intercept back for ads, rating prompts or other cosmetic reasons.
+- Deep links and restored screens must open a valid state. If the target is gone, fall back to a sensible parent screen and explain only when needed.
+
+### 3.6 Dialogs, sheets, menus and snackbars
+
+- Use a dialog for a short decision or confirmation. Use a bottom sheet for a short contextual task or form. Use a full screen for a complex form. Do not put long scrollable content in a dialog.
+- Show one modal at a time. Never stack dialogs or sheets. Make the purpose clear in the title, use a scrim, and provide a clear dismiss path.
+- Do not make a dialog non-dismissible unless closing it would lose data or interrupt work that must finish. Ask before discarding unsaved edits.
+- Dialog actions are clear and few: one primary action, a cancel or dismiss action, and a destructive action only when needed. Destructive actions use explicit text and destructive styling. Do not auto-dismiss except after a user action.
+- Size dialogs and sheets to their content, with a maximum height and inner scrolling. Keep actions visible above the keyboard and system bars. Return focus to the trigger after closing.
+- Bottom sheets still work with drag-to-dismiss when they show a drag handle. If a sheet cannot be dragged, do not show a handle. Pad the inside of scrollable content for insets and the keyboard.
+- Menus hold a short list of contextual actions. Open them from the control that owns them, close after a choice, keep them inside the screen, and separate destructive items.
+- Snackbars give brief feedback for a direct action, with one optional action such as `Undo` or `Retry`. They are not for form errors, critical decisions or long messages. Show one at a time, dismiss on navigation, and place them above bars, insets and the keyboard without covering the primary action.
+- Keep a snackbar visible long enough to read and use its action. Announce it to accessibility services without interrupting the user.
+
+### 3.7 Tooltips, progress and onboarding
+
+- Icon-only controls need a tooltip on long-press or hover where supported, with the same wording as the accessibility label. Keep tooltip text to a short verb phrase. Never put essential instructions only in a tooltip.
+- Show loading feedback if work takes more than about 300–500ms. Use a local indicator inside or near the control for local work. Use a screen-level indicator only when the whole screen is blocked. Use a determinate bar when progress is known.
+- Keep layout stable during loading. Skeletons or placeholders should match the final layout. Do not use fake delays or minimum spinner times.
+- Loading and failure states must let the user recover. Preserve their input and provide a retry when it can succeed.
+- Coach marks or onboarding tours are optional. Use them only when first-run guidance is truly needed. Keep them short, one at a time, always dismissible, and never over a critical task, permission prompt, error or startup screen.
+- Provide `Skip` or `Close` on every onboarding step. Remember the dismissal. Do not auto-advance tours or carousels. Do not hold a splash screen to play an animation.
+
+---
+
+## 4. Motion and animation
+
+- Use motion to explain a change: feedback, selection, opening, closing or progress. If an animation does not explain a change, remove it.
+- Keep durations short. Use about 100–150ms for press and small state feedback, 150–250ms for small fades and moves, and 200–300ms for screen or modal transitions. Use platform defaults where they fit. Rare large-surface transitions should stay under about 400ms.
+- Never make the user wait for an animation before they can interact. Content can load while an entrance animation runs.
+- Use the platform's standard easing. Ease out for entering or settling motion and ease in for exiting motion. Avoid bounce, elastic overshoot and wobble except a small spring back after a cancelled gesture.
+- Animate alpha, scale, translation and colour instead of width, height and layout. Avoid animating long lists, huge images or heavy blur. Do not use continuous scroll-linked effects that hurt performance or readability.
+- Play an entrance animation once per screen visit, after the first frame is ready. Do not replay it on tab switches, back navigation, theme changes or configuration changes. Do not animate a screen that is covered or in the background.
+- Show real content quickly. Do not hold a splash screen for decorative motion.
+- Guard route changes while a transition runs. Do not allow one gesture to push or open the same destination twice.
+- Respect the system animation scale and reduce-motion setting. Show state changes without motion when needed. Never rely on motion alone to show state.
+- Cancel animations, timers and animation listeners when the screen or lifecycle ends. Keep one or zero continuous loops per screen, and stop loops when they are off-screen.
+
+---
+
+## 5. Copy and formatting
+
+### 5.1 Voice and labels
+
+- Write plain, short, specific copy in the active voice. One idea per sentence. Use common words. Remove filler such as `Please note`, `Simply`, `Just` and `Amazing`.
+- No exclamation marks or emoji in errors, permissions or destructive confirmations. Avoid jokes in serious messages and avoid blame such as `Invalid input`.
+- Say what the control does. Use `Save changes`, not `Persist edits`. Use the same word for the same concept everywhere.
+- Choose one spelling variant and one capitalisation style for the app, and keep them. Sentence case is a safe default. Uppercase short labels only when the brand defines it.
+- Button labels start with a clear verb. Add the object when it is not clear from context: `Save`, `Choose a file`, `Delete item`. The label must match the result.
+- Keep the app's visible text in string resources. Use plural resources and named placeholders instead of joining sentences in code.
+
+### 5.2 Messages and states
+
+- Field errors appear inline under the field. Say what is wrong and what to do: `Enter a date in the past.` Errors must not erase the entered value.
+- Direct action errors go in a snackbar, dialog or inline message near the action. Lead with the cause and a next step. Technical details may follow as secondary text, never as the only message.
+- Background failures stay silent unless the user needs to act. Cancelling a picker or permission prompt is not an error.
+- Confirmations: the title asks the question, the body states the consequence, the primary button repeats the action verb, and cancel says `Cancel`.
+- Empty states say why the screen is empty and show one next action when possible. Keep them useful on a short screen.
+- Permission copy says which capability is needed and what it enables. Request it from the action that needs it. If the system blocks it permanently, explain and offer the app settings path.
+- Use `…` for actions in progress or incomplete states, not three periods. Do not put an ellipsis on normal labels.
+- Use locale-aware dates, times, numbers, currency and units. Use local time unless the product explicitly promises another zone. Do not hard-code date formats.
+- Keep units attached to values, use tabular figures for aligned numbers, and avoid unnecessary decimals. Use a mono style only for technical values, identifiers, file names or code, and never force uppercase on case-sensitive data.
+- Truncate single-line names with an ellipsis, but keep the full value available in a detail view, tooltip or accessibility label.
+
+### 5.3 Accessibility copy
+
+- Every icon-only action needs an accessible label and a tooltip built from the same verb phrase. For example: `Close`, `Delete item`, `Open settings`.
+- A form field needs a label, and its hint or error must be linked to that field. Do not use placeholder text as the only label.
+- Selection controls announce their role and state, such as selected, checked, on or off. Do not rely on colour, rings or check marks alone.
+- Composite rows such as icon, title, value and chevron expose one useful label, or clean child labels without repeating decorative text.
+- Do not use a colour name as the only difference between options. Pair it with a name, pattern or label.
+- Progress and busy controls keep a clear label and expose their busy state. Do not change the label so often that screen readers repeat the same message.
+
+---
+
+## 6. Accessibility
+
+- Meet WCAG AA contrast: 4.5:1 for normal text and 3:1 for large text, icons, control boundaries and focus indicators. Check every theme, state and custom background.
+- Do not use colour alone for selection, errors, status, missing data or required fields. Pair colour with text, a border, icon, fill or state description.
+- Use touch targets of at least 48 × 48dp, never below 44 × 44dp, with at least 8dp between separate targets.
+- Support system text scaling up to 200%. Text must wrap, scroll or ellipsize without clipping. Do not disable font scaling globally. Avoid fixed-size text containers.
+- Give every control the correct accessibility role: button, tab, checkbox, radio, switch, link or text field. Expose its label and state, including disabled, selected, checked, expanded, busy and error.
+- Give meaningful images and icons an accessibility label. Hide decorative images and icons from accessibility services.
+- Mark screen titles and section headings as headings when the platform supports it. Keep reading and focus order aligned with the visual order.
+- Keep focus inside a modal while it is open, and return focus to the trigger when it closes. Show a visible focus indicator for keyboard, D-pad and switch access.
+- Announce important status changes, snackbars and loading results politely without interrupting. Do not spam announcements on every small update.
+- All actions must work with TalkBack, keyboard, D-pad and switch access. Do not make gestures the only way to do a task.
+- Provide captions or transcripts for speech in media when the app includes media. Avoid autoplaying audio or video. Avoid flashing more than three times per second.
+- Respect reduce-motion settings. Do not rely on animation to explain state. Test the app in light and dark themes, with large text, with TalkBack, and on a small screen.
+
+---
+
+## 7. Android platform and resilience
+
+- Follow the project's Kotlin and Android setup, theme, architecture and libraries. Use Jetpack Compose or Android Views as the project uses. Prefer standard platform components before custom ones. Do not add a large library for a basic element without a clear need.
+- Respect window insets for status bars, navigation bars, cutouts, gesture areas and the keyboard. Set system-bar icon contrast to match the screen background. Support gesture and button navigation, portrait and landscape, resizing, split-screen and foldables where the app allows them.
+- Do not lock orientation without a product reason. Let layouts respond to available space.
+- Keep UI state across configuration changes. Store screen state with `ViewModel`, `SavedStateHandle`, `rememberSaveable` or the project's equivalent. Preserve form input, scroll position and selection where expected.
+- Cancel coroutines, listeners, animations and timers when the screen or lifecycle ends. Do not update UI after the screen is gone. Do not leak Activity or View references. Use an application context where a long-lived object needs a context.
+- Do not block the main thread with file, database or network work. Run it on a background dispatcher or worker and return results safely to the UI.
+- Give direct actions a clear busy state and a recoverable error. Keep user data on failure. Do not lock a screen forever; add a timeout or failure path for network work. Handle offline states when the app uses the network.
+- Request permissions only when an action needs them. Explain the capability and what it enables. Handle denial and permanent denial with a clear path to app settings. Do not ask for permissions at startup.
+- Keep secrets and personal data out of logs. Collect and send only the data the feature needs. Use secure storage for tokens and sensitive values. Ask for consent before sending private data or media.
+- Use lazy lists for long content and stable item keys. Avoid heavy work in item binding, composition or drawing. Decode and cache images at the size they are shown. Release large buffers when leaving a screen.
+- Keep animations light. Avoid huge blur layers, heavy shadows and continuous work that drains the battery.
+- Use string and plural resources so the app can be translated. Allow text to grow in other languages. Support right-to-left layout and mirror direction-sensitive icons.
+- Keep deep links, notifications and restored state landing on a valid screen. If the target is gone, fall back to a safe parent. Do not leave the user on a blank screen.
+
+---
+
+## 8. Checklists and fallback
+
+### 8.1 New element checklist
+
+- [ ] Uses theme tokens for colour, type, spacing, shape and elevation.
+- [ ] All needed states are defined: default, pressed, focused, disabled, selected, busy and error.
+- [ ] Touch target is at least 48 × 48dp, never below 44 × 44dp.
+- [ ] Text and controls meet contrast requirements in light and dark themes.
+- [ ] Text scales up to 200% without clipping, overlap or lost actions.
+- [ ] Control has a clear role, label and state for accessibility.
+- [ ] Icon-only controls have a tooltip and an accessibility label.
+- [ ] State is not shown by colour alone.
+- [ ] Direct actions block double taps and show a busy state.
+- [ ] Motion is short, purposeful and follows reduce-motion settings.
+- [ ] Copy is clear, short, localised and stored in string resources.
+
+### 8.2 New screen checklist
+
+- [ ] Main content has one clear focus and the layout is not cluttered.
+- [ ] Content sits inside window insets and stays clear of bars, cutouts and the keyboard.
+- [ ] Back, close and system navigation follow section 3.5 and section 7.
+- [ ] Loading, empty, error and offline states exist where they apply.
+- [ ] Works at 320dp wide, in landscape, at large text size and on wider screens.
+- [ ] Primary actions remain visible and reachable on short screens.
+- [ ] Forms preserve input after errors and configuration changes.
+- [ ] Dialogs and sheets do not stack and can be dismissed safely.
+- [ ] Permissions are requested only from the action that needs them.
+- [ ] No placeholder text, hard-coded visible strings or one-off colours remain.
+- [ ] The screen works without copying another app's layout, brand or copy.
+
+### 8.3 When no rule covers a new element
+
+1. Use existing tokens and components from the project first.
+2. Start from the nearest standard platform component or component family in section 3.
+3. Compose the element from simple, accessible parts before adding a new custom control.
+4. Define its states, touch target, contrast, accessibility label and keyboard behaviour.
+5. If a requirement conflicts with the platform, accessibility or the app's brand, follow the platform and accessibility needs, make the smallest exception, and tell the user which rule you did not follow.
+6. Do not invent a one-off style for one screen. Add a new reusable rule only when the element will be reused.
