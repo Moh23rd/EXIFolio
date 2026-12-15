@@ -161,19 +161,16 @@ class _MakerPillState extends State<MakerPill>
                             color: AppPalette.marker,
                             shape: BoxShape.circle,
                           ),
-                          // The same geometric face as the page around it,
-                          // set heavy so the one warm spot still reads.
-                          child: Text(
+                          // The serif italic M of the maker page, so the
+                          // one warm spot matches the name it opens.
+                          child: const Text(
                             'M',
-                            style: AppText.display.copyWith(
-                              fontSize: 19,
-                              height: 1.1,
-                              letterSpacing: -0.8,
-                              fontWeight: FontWeight.w700,
-                              fontVariations: const [
-                                FontVariation('wght', 700),
-                              ],
-                              color: const Color(0xFF000000),
+                            style: TextStyle(
+                              fontFamily: 'InstrumentSerif',
+                              fontStyle: FontStyle.italic,
+                              fontSize: 21,
+                              height: 1.15,
+                              color: Color(0xFF000000),
                             ),
                           ),
                         ),

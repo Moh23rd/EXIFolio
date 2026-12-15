@@ -117,13 +117,15 @@ class _MakerGrainLayerState extends State<MakerGrainLayer>
                   child: Text(
                     widget.ghost!,
                     maxLines: 1,
-                    // The faint word fades through its own ink, not an
-                    // Opacity layer: on Android an opacity layer can cut a
-                    // pixel off the top and bottom of the glyphs.
+                    // The faint word is the marker yellow, so the sheet
+                    // carries the one warm spot of the shell.
+                    // It fades through its own ink, not an Opacity layer: on
+                    // Android an opacity layer can cut a pixel off the top
+                    // and bottom of the glyphs.
                     style: AppText.display.copyWith(
                       fontSize: 58,
                       letterSpacing: -2,
-                      color: palette.ink.withValues(alpha: value * 0.06),
+                      color: AppPalette.marker.withValues(alpha: value * 0.06),
                     ),
                   ),
                 ),
