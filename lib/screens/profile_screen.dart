@@ -668,7 +668,7 @@ class _Portrait extends StatefulWidget {
 
 class _PortraitState extends State<_Portrait> {
   /// How long one photo stays before the next one fades in.
-  static const _hold = Duration(minutes: 1);
+  static const _hold = Duration(seconds: 30);
 
   /// The length of the cross fade: long enough to read as a slow dissolve.
   static const _fade = Duration(milliseconds: 1400);
