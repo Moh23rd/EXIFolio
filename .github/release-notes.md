@@ -64,6 +64,15 @@ the code only; the preview photo and the fonts keep their own licences.
    for this one app.
 3. Tap **Install**, then **Open**.
 
+### If Play Protect shows a warning
+
+Play Protect may warn about this new app. That is expected. Tap **Scan app** if
+it offers a scan. If it blocks the install, tap **More details**, then
+**Install anyway**. If your phone says your device may be at risk, tap
+**Keep app**.
+
+Do not turn off Play Protect. The warning can show again for a new release.
+
 The release also holds three smaller APKs, one for each processor type:
 `EXIFolio-arm64-v8a.apk`, `EXIFolio-armeabi-v7a.apk` and
 `EXIFolio-x86_64.apk`. Most phones need only `EXIFolio.apk`. The app's own
