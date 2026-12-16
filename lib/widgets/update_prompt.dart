@@ -29,14 +29,31 @@ Future<void> showUpdatePrompt(
           'Update ready',
           style: AppText.title.copyWith(color: palette.ink, fontSize: 22),
         ),
-        content: Text(
-          update.rebuilt
-              ? 'A newer build of version ${update.version} is ready. '
-                    'The phone installs it over this copy, so your frames stay.'
-              : 'Version ${update.version} is ready. You have '
-                    '${AppInfo.version}. The phone installs it over this copy, '
-                    'so your frames stay.',
-          style: AppText.note.copyWith(color: palette.inkSoft),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                update.rebuilt
+                    ? 'A newer build of version ${update.version} is ready. '
+                          'The phone installs it over this copy, so your frames '
+                          'stay.'
+                    : 'Version ${update.version} is ready. You have '
+                          '${AppInfo.version}. The phone installs it over this '
+                          'copy, so your frames stay.',
+                style: AppText.note.copyWith(color: palette.inkSoft),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Play Protect may warn about this new app. That is expected. '
+                'Tap Scan app if it offers a scan. If it blocks the install, '
+                'tap More details, then Install anyway. If your phone says '
+                'your device may be at risk, tap Keep app.',
+                style: AppText.note.copyWith(color: palette.inkSoft),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(

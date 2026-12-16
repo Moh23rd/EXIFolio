@@ -78,6 +78,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Update ready'), findsOneWidget);
     expect(find.textContaining('0.7.0'), findsOneWidget);
+    expect(find.textContaining('Play Protect may warn'), findsOneWidget);
+    expect(find.textContaining('tap Keep app'), findsOneWidget);
 
     await tester.tap(find.text('UPDATE'));
     await tester.pumpAndSettle();
