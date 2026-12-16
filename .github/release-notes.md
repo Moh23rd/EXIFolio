@@ -66,10 +66,9 @@ the code only; the preview photo and the fonts keep their own licences.
 
 ### If Play Protect shows a warning
 
-Play Protect may warn about this new app. That is expected. Tap **Scan app** if
-it offers a scan. If it blocks the install, tap **More details**, then
-**Install anyway**. If your phone says your device may be at risk, tap
-**Keep app**.
+Play Protect may warn about this new app. That is expected. If it offers a
+scan, tap **Scan app**. If it blocks the install, tap **More details**, then
+**Install anyway**. If it says your device may be at risk, tap **Keep app**.
 
 Do not turn off Play Protect. The warning can show again for a new release.
 

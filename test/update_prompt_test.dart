@@ -147,4 +147,44 @@ void main() {
     );
     expect(updater.downloads, 0);
   });
+
+  testWidgets('the popup fits a small screen with large text', (tester) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final updater = _FakeUpdater();
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => unawaited(
+                showUpdatePrompt(context, _update, updater: updater),
+              ),
+              child: const Text('CHECK'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('CHECK'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Update ready'), findsOneWidget);
+    expect(find.textContaining('Play Protect may warn'), findsOneWidget);
+    expect(find.text('UPDATE').hitTestable(), findsOneWidget);
+    expect(find.text('LATER').hitTestable(), findsOneWidget);
+
+    await tester.tap(find.text('LATER'));
+    await tester.pumpAndSettle();
+    expect(find.text('Update ready'), findsNothing);
+  });
 }

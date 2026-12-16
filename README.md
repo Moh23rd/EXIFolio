@@ -139,25 +139,23 @@ the phone, or copy it to the phone.
 
 ### If Play Protect shows a warning
 
-EXIFolio is a new app, and it comes from GitHub, not Google Play. Play Protect
-does not have enough install history for it yet. It may say that it has not seen
-an app from this developer, or ask to scan the file. This warning is expected.
-It is not a virus report.
+EXIFolio is a new app from GitHub, not Google Play. Play Protect does not have
+enough install history for it yet, so the warning is expected. It is not a
+virus report.
 
-The words differ a little between phones. Use these choices:
+The words can differ a little by phone:
 
-- **App scan recommended** or **Scan app**: tap **Scan app**. This lets Google
-  check the file. When the scan finishes, continue with **Install**.
+- **App scan recommended**: tap **Scan app**. After the check, continue with
+  **Install**.
 - **Play Protect hasn't seen an app from this developer before**, **App blocked
   to protect your device**, or **Unsafe app blocked**: tap **More details**,
   then **Install anyway**.
-- **Your device may be at risk** with a **Keep app** button after the app is
-  installed: tap **Keep app**. Do not tap **Uninstall**.
+- **Your device may be at risk** after install: tap **Keep app**. Do not tap
+  **Uninstall**.
 
-Do not turn off Play Protect. The warning can show again during an update or
-for a new release, because each release is a new file. The same steps apply.
-As more people install EXIFolio, Play Protect can learn the app and the warning
-can stop.
+Do not turn off Play Protect. The warning can show again for a new release,
+because each release is a new file. As more people install EXIFolio, Play
+Protect can learn the app and the warning can stop.
 
 Android 7.0 (API 24) and newer.
 

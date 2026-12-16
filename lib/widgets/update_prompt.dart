@@ -47,9 +47,9 @@ Future<void> showUpdatePrompt(
               const SizedBox(height: 12),
               Text(
                 'Play Protect may warn about this new app. That is expected. '
-                'Tap Scan app if it offers a scan. If it blocks the install, '
-                'tap More details, then Install anyway. If your phone says '
-                'your device may be at risk, tap Keep app.',
+                'If it offers a scan, tap Scan app. If it blocks the install, '
+                'tap More details, then Install anyway. If it says your device '
+                'may be at risk, tap Keep app.',
                 style: AppText.note.copyWith(color: palette.inkSoft),
               ),
             ],
