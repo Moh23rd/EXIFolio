@@ -23,37 +23,31 @@ Future<void> showUpdatePrompt(
     context: context,
     builder: (dialog) {
       final palette = dialog.palette;
-      return AlertDialog(
-        backgroundColor: palette.paper,
-        title: Text(
-          'Update ready',
-          style: AppText.title.copyWith(color: palette.ink, fontSize: 22),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                update.rebuilt
-                    ? 'A newer build of version ${update.version} is ready. '
-                          'The phone installs it over this copy, so your frames '
-                          'stay.'
-                    : 'Version ${update.version} is ready. You have '
-                          '${AppInfo.version}. The phone installs it over this '
-                          'copy, so your frames stay.',
-                style: AppText.note.copyWith(color: palette.inkSoft),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Play Protect may warn about this new app. That is expected. '
-                'If it offers a scan, tap Scan app. If it blocks the install, '
-                'tap More details, then Install anyway. If it says your device '
-                'may be at risk, tap Keep app.',
-                style: AppText.note.copyWith(color: palette.inkSoft),
-              ),
-            ],
-          ),
+      return _PromptDialog(
+        title: 'Update ready',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              update.rebuilt
+                  ? 'A newer build of version ${update.version} is ready. '
+                        'The phone installs it over this copy, so your frames '
+                        'stay.'
+                  : 'Version ${update.version} is ready. You have '
+                        '${AppInfo.version}. The phone installs it over this '
+                        'copy, so your frames stay.',
+              style: AppText.note.copyWith(color: palette.inkSoft),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Play Protect may warn about this new app. That is expected. '
+              'If it offers a scan, tap Scan app. If it blocks the install, '
+              'tap More details, then Install anyway. If it says your device '
+              'may be at risk, tap Keep app.',
+              style: AppText.note.copyWith(color: palette.inkSoft),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -81,6 +75,41 @@ Future<void> showUpdatePrompt(
   }
   if (!context.mounted) return;
   await _downloadAndInstall(context, update, updater);
+}
+
+/// Shared layout for the updater dialogs. The title and actions stay fixed;
+/// the body scrolls when the text is large. Narrow screens get small side
+/// margins, and short screens get tight vertical padding, so the body still
+/// has room at 320dp and 200% font.
+class _PromptDialog extends StatelessWidget {
+  const _PromptDialog({
+    required this.title,
+    required this.content,
+    this.actions,
+  });
+
+  final String title;
+  final Widget content;
+  final List<Widget>? actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final compact = MediaQuery.sizeOf(context).height < 420;
+    return AlertDialog(
+      backgroundColor: palette.paper,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      titlePadding: compact ? const EdgeInsets.fromLTRB(24, 12, 24, 0) : null,
+      contentPadding: compact ? const EdgeInsets.fromLTRB(24, 8, 24, 8) : null,
+      actionsPadding: compact ? const EdgeInsets.fromLTRB(8, 0, 8, 8) : null,
+      title: Text(
+        title,
+        style: AppText.title.copyWith(color: palette.ink, fontSize: 22),
+      ),
+      content: SingleChildScrollView(child: content),
+      actions: actions,
+    );
+  }
 }
 
 /// Asks for the Android install permission. It stays open while the user is in
@@ -160,12 +189,8 @@ class _AllowInstallsDialogState extends State<_AllowInstallsDialog>
               'update. Turn on "Allow from this source" on the next screen.';
     return PopScope(
       canPop: false,
-      child: AlertDialog(
-        backgroundColor: palette.paper,
-        title: Text(
-          'Allow installs',
-          style: AppText.title.copyWith(color: palette.ink, fontSize: 22),
-        ),
+      child: _PromptDialog(
+        title: 'Allow installs',
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,12 +340,8 @@ class _DownloadDialog extends StatelessWidget {
     final palette = context.palette;
     return PopScope(
       canPop: false,
-      child: AlertDialog(
-        backgroundColor: palette.paper,
-        title: Text(
-          'Getting the update',
-          style: AppText.title.copyWith(color: palette.ink, fontSize: 22),
-        ),
+      child: _PromptDialog(
+        title: 'Getting the update',
         content: ValueListenableBuilder<double?>(
           valueListenable: progress,
           builder: (context, value, _) => Column(
