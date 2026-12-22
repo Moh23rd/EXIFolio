@@ -11,9 +11,14 @@ TextEditingController _controller(WidgetTester tester, String key) {
   return field.controller!;
 }
 
-Future<void> _pumpDetails(WidgetTester tester, PhotoExif exif) async {
-  tester.view.physicalSize = const Size(1080, 2400);
-  tester.view.devicePixelRatio = 3;
+Future<void> _pumpDetails(
+  WidgetTester tester,
+  PhotoExif exif, {
+  Size physicalSize = const Size(1080, 2400),
+  double devicePixelRatio = 3,
+}) async {
+  tester.view.physicalSize = physicalSize;
+  tester.view.devicePixelRatio = devicePixelRatio;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
@@ -58,5 +63,39 @@ void main() {
 
     expect(_controller(tester, 'details-latitude').text, '35.6812');
     expect(_controller(tester, 'details-longitude').text, '139.7671');
+  });
+
+  testWidgets('a field keeps focus when the keyboard opens the scroll fade', (
+    tester,
+  ) async {
+    // A tall phone fits the whole form at rest, so the keyboard turns the
+    // scroll fade on for the first time while a field is focused.
+    await _pumpDetails(
+      tester,
+      const PhotoExif(model: 'Pixel 10'),
+      physicalSize: const Size(1280, 2856),
+      devicePixelRatio: 2.625,
+    );
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    expect(position.maxScrollExtent, 0, reason: 'the page fits at rest');
+    final camera = find.byType(TextField).first;
+    await tester.tap(camera);
+    await tester.pump();
+    final focus = FocusManager.instance.primaryFocus;
+    expect(focus, isNotNull);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    // The keyboard shrinks the page and starts the top and bottom fades.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 1000);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(FocusManager.instance.primaryFocus, same(focus));
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.enterText(camera, 'Pixel 10 Pro');
+    await tester.pump();
+    expect(tester.widget<TextField>(camera).controller!.text, 'Pixel 10 Pro');
   });
 }

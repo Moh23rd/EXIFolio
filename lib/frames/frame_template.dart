@@ -38,6 +38,10 @@ enum CaptionStyle {
   /// Three left-aligned lines: camera and focal, exposure, date or place.
   placard,
 
+  /// Two left-aligned lines: the camera name in sans, then the settings in
+  /// mono.
+  tag,
+
   /// A split row: camera and lens left, exposure right.
   monograph,
 
@@ -197,7 +201,8 @@ class FrameTemplate {
   /// frame width. A gallery mat uses this to show a border around the print.
   final double photoInner;
 
-  /// Side margin of the caption when [bleedPhoto] is true.
+  /// Side margin of the caption when [bleedPhoto] is true, and the side inset
+  /// of the [CaptionStyle.tag] label.
   final double captionInset;
 
   final FrameOrnament ornament;

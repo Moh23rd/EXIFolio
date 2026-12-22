@@ -144,4 +144,45 @@ void main() {
     await tester.pumpAndSettle();
     _expectSmoothBand(await _capture(tester), 'after a drag', minRows: 8);
   });
+
+  testWidgets('a list that fits keeps its pixels under the idle mask', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.dark),
+        home: Scaffold(
+          body: Center(
+            child: RepaintBoundary(
+              key: _frame,
+              child: SizedBox(
+                width: 300,
+                height: 400,
+                child: ScrollFade(
+                  child: ListView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: const [
+                      SizedBox(
+                        height: 400,
+                        child: ColoredBox(color: Color(0xFFE4572E)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final screen = await _capture(tester);
+    for (final (x, y) in [(1, 1), (150, 200), (298, 398)]) {
+      expect(
+        _distance(screen.at(x, y), _content),
+        lessThanOrEqualTo(2),
+        reason: 'the idle mask changed pixel $x,$y',
+      );
+    }
+  });
 }

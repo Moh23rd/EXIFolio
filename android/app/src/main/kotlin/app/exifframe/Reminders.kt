@@ -22,13 +22,6 @@ object Reminders {
     private const val REQUEST_SCHEDULE = 4104
     private const val REQUEST_OPEN = 4105
 
-    /// True only while this process holds the editor that scheduled the
-    /// reminder. Android may start a fresh process to deliver an alarm; that
-    /// process has no editor, so the alarm is dropped instead of pointing at
-    /// work that is gone.
-    @Volatile
-    private var liveInProcess = false
-
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -70,19 +63,32 @@ object Reminders {
             // Replace any older reminder with the same id.
             alarm.cancel(pending)
             val at = SystemClock.elapsedRealtime() + delayMs.coerceAtLeast(1000L)
-            // Inexact wake-up needs no extra alarm permission and still fires
-            // near the requested time while the phone is in Doze.
-            alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pending)
-            liveInProcess = true
+            // An exact alarm fires at the requested time even in Deep Doze.
+            // Without the exact alarm permission, fall back to an inexact
+            // wake-up alarm, which Android may delay until the end of its
+            // Doze window.
+            val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                alarm.canScheduleExactAlarms()
+            if (exact) {
+                alarm.setExactAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    at,
+                    pending,
+                )
+            } else {
+                alarm.setAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    at,
+                    pending,
+                )
+            }
             true
         } catch (_: Throwable) {
-            liveInProcess = false
             false
         }
     }
 
     fun cancel(context: Context) {
-        liveInProcess = false
         val app = context.applicationContext
         try {
             val alarm = app.getSystemService(AlarmManager::class.java)
@@ -97,12 +103,10 @@ object Reminders {
         }
     }
 
-    fun showIfLive(context: Context) {
-        if (!liveInProcess) return
-        show(context)
-    }
-
-    private fun show(context: Context) {
+    /// The alarm is allowed to post even when Android started a fresh
+    /// process for it, because the editor session is saved on disk and the
+    /// notification opens the app to restore that work.
+    fun show(context: Context) {
         val app = context.applicationContext
         if (!canNotify(app)) return
         createChannel(app)

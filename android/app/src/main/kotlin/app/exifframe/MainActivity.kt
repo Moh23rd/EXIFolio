@@ -86,6 +86,10 @@ class MainActivity : FlutterActivity() {
                     result.success(cacheDir.absolutePath)
                     return@setMethodCallHandler
                 }
+                if (call.method == "filesDir") {
+                    result.success(filesDir.absolutePath)
+                    return@setMethodCallHandler
+                }
                 result.notImplemented()
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DISPLAY_CHANNEL)
@@ -166,9 +170,8 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         pendingNotificationPermission?.success(false)
         pendingNotificationPermission = null
-        // The activity, and with it the editor, is gone. Drop both the alarm
-        // and any reminder on screen, so it cannot ask for lost work.
-        Reminders.cancel(this)
+        // Keep the alarm: the editor session is saved, so a reminder can bring
+        // the user back to unsaved work after Android ends this process.
         super.onDestroy()
     }
 

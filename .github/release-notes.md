@@ -2,48 +2,33 @@
   <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/banner.png" alt="EXIFolio. Put the story behind the photo.">
 </p>
 
-# EXIFolio 1.0.4 is here
+# EXIFolio 1.0.5 is here
 
-**A reminder for your unsaved frame, and a clear list of what changed.**
+**Your unsaved frame comes back, and the details keyboard stays open.**
 
 ## New
 
-- **Unsaved work reminders.** Settings now has a **Notifications** switch. Turn
-  it on and EXIFolio sends one reminder 1 hour after you leave the app with
-  unsaved changes in the editor. The reminder stops when you save the frame or
-  come back. It stays on the phone and never goes to a server.
-- **A question mark beside Notifications.** Tap it to read what the reminder is,
-  when it arrives and what it does. Android 13 and newer ask for notification
-  permission when you turn the switch on.
-- **What's new after an update.** When the app opens on a new version, a popup
-  lists the recent changes, new features and bug fixes. It shows once for each
-  update. The list also covers older versions when you skip a release.
+- **Unsaved work comes back.** If Android closes EXIFolio in the background,
+  open it again and the editor restores the frame, photo and edits. Tapping the
+  reminder notification opens the same frame.
+- **A fresh Editorial design.** The Editorial frame is now a clean white print
+  with the camera name and the settings in two lines.
 
-## Fixed and polished
+## Fixed
 
-- **Reminders stay honest.** A reminder is cancelled when the app or its task
-  closes, and an alarm from a closed app is ignored. A reminder never points to
-  work that is gone.
-- **Accurate unsaved state.** Undoing back to the saved frame, or dragging the
-  paper back to its saved colour, no longer counts as unsaved work. Template
-  changes and photo swaps now count as unsaved work.
-- **A complete What's new list.** It now covers every skipped version and a
-  same-version rebuild. A version is recorded as seen only when the popup
-  opens, so a closed app shows it again next time.
-- **Settings stays in step.** If Android blocks the reminder channel, the
-  Notifications switch turns off. The permission prompt finishes cleanly if the
-  activity closes.
-- **A steadier update flow.** The What's new popup shows before any update
-  check, so two dialogs never stack on top of each other.
-- **One release, no duplicate files.** The release job checks for duplicate
-  asset names, removes old APK files from the build folder before the build and
-  refuses to publish over an existing release. The app deletes a downloaded
-  update APK after the install.
+- **Reminders arrive on time in Deep Doze.** The one-hour reminder now uses an
+  exact alarm, so Deep Doze no longer delays it by up to 45 minutes.
+- **Photo details keyboard.** On tall phones, including the Pixel 10, the
+  keyboard no longer closes the moment you tap a field in Photo details. You
+  can type in every field again.
+- **A steadier reminder.** A reminder that finishes scheduling after you save
+  or come back is cancelled, and a new reminder is not cancelled by an older
+  request.
 
-## If you have 1.0.3 or older
+## If you have 1.0.4 or older
 
 Open **Settings → Updates → Check now**, or take the prompt when it appears.
-The phone installs 1.0.4 over your copy, so your frames and settings stay.
+The phone installs 1.0.5 over your copy, so your frames and settings stay.
 
 ## New to EXIFolio?
 

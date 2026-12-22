@@ -8,6 +8,7 @@ import '../changelog.dart';
 import '../guide/guide_controller.dart';
 import '../guide/guide_overlay.dart';
 import '../services/app_updater.dart';
+import '../services/editor_session_store.dart';
 import '../services/heif_support.dart';
 import '../services/photo_importer.dart';
 import '../theme/app_palette.dart';
@@ -26,7 +27,10 @@ import 'strip_screen.dart';
 /// The first screen: the wordmark, one line of type, what the app reads from
 /// the file, and the one action at thumb height near the bottom.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.restoredSession});
+
+  /// A saved unsaved editor session to open after the first frame.
+  final EditorSession? restoredSession;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -59,6 +63,13 @@ class _HomeScreenState extends State<HomeScreen>
     super.initState();
     unawaited(_checkHeif());
     unawaited(_start());
+    final restored = widget.restoredSession;
+    if (restored != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_openRestored(restored));
+      });
+    }
   }
 
   /// Shows the changes of a new version first, then checks for the next
@@ -175,6 +186,15 @@ class _HomeScreenState extends State<HomeScreen>
     _scroll.dispose();
     _entrance.dispose();
     super.dispose();
+  }
+
+  /// Opens the saved unsaved session from the last run.
+  Future<void> _openRestored(EditorSession session) async {
+    await Navigator.of(context)
+        .push(appRoute((context) => EditorScreen.restore(session)));
+    if (!mounted) return;
+    await _showPendingChangelog();
+    await _showPendingUpdate();
   }
 
   Future<void> _choosePhoto() async {

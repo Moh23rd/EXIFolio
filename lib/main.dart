@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'services/app_updater.dart';
 import 'services/device_name.dart';
+import 'services/editor_session_store.dart';
 import 'services/temp_storage.dart';
 import 'services/unsaved_work_reminder.dart';
 
@@ -22,11 +23,15 @@ Future<void> main() async {
   // An update APK from the last run is stale, whether Android installed it or
   // the user cancelled.
   unawaited(AppUpdater.cleanDownloads());
-  // No editor is open at cold start, so any reminder left by a killed process
-  // would point at work that is gone.
-  unawaited(const UnsavedWorkReminder().cancel());
+  // Restore an unsaved editor session from the last run. Keep its reminder
+  // until the restored editor cancels it. With no session, clear any old
+  // reminder: it would point at work that is gone.
+  final restored = await const EditorSessionStore().load();
+  if (restored == null) {
+    unawaited(const UnsavedWorkReminder().cancel());
+  }
   // The One Day frame sets the phone name in its header. Read it before the
   // first frame, so the templates show their final text at once.
   await DeviceName.load();
-  runApp(const ExifolioApp());
+  runApp(ExifolioApp(restoredSession: restored));
 }

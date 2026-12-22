@@ -11,6 +11,13 @@
     <!-- Android 13 and newer ask before EXIFolio can send the unsaved work
          reminder. Older phones allow it with the app switch. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The reminder is an exact alarm so Deep Doze cannot move it past the
+         promised hour. Android 12 and 12L grant this permission at install.
+         Android 13 and newer grant USE_EXACT_ALARM without a prompt. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <application
         android:label="EXIFolio"
         android:requestLegacyExternalStorage="true"

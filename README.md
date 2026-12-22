@@ -61,7 +61,7 @@ the shape and the words.
     <td align="center"><img src="docs/screenshots/frames/instax.webp" width="170" alt="Instax design"><br><strong>Instax</strong><br><sub>Small square, round edge.</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/frames/editorial.webp" width="170" alt="Editorial design"><br><strong>Editorial</strong><br><sub>Full-bleed photo, wide serif.</sub></td>
+    <td align="center"><img src="docs/screenshots/frames/editorial.webp" width="170" alt="Editorial design"><br><strong>Editorial</strong><br><sub>White border, camera name and mono settings.</sub></td>
     <td align="center"><img src="docs/screenshots/frames/phone.webp" width="170" alt="Phone design"><br><strong>Phone</strong><br><sub>Near full frame, dark band.</sub></td>
   </tr>
   <tr>
@@ -243,4 +243,4 @@ Flutter 3.50.2 and Dart 3.14.
 ---
 
 <p align="center"><em>A photo is the story. The frame is the setting.</em><br>
-Version 1.0.4 (12).</p>
+Version 1.0.5 (13).</p>

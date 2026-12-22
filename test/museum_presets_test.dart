@@ -91,6 +91,38 @@ void main() {
     }
   });
 
+  test(
+    'the Editorial tag is a white print with a deep bottom margin',
+    () async {
+      final photo = await _photo();
+      addTearDown(photo.dispose);
+      expect(editorialTemplate.captionStyle, CaptionStyle.tag);
+      expect(editorialTemplate.paper, const ui.Color(0xFFFFFFFF));
+      expect(editorialTemplate.headlineFont, 'Inter');
+      expect(editorialTemplate.detailFont, 'GeistMono');
+      final composition = FrameComposition(
+        template: editorialTemplate,
+        caption: _caption,
+        photo: photo,
+        paper: editorialTemplate.defaultPaper,
+      );
+      addTearDown(composition.dispose);
+
+      expect(composition.photoRect.left, closeTo(28, 0.01));
+      expect(composition.photoRect.top, closeTo(28, 0.01));
+      expect(composition.size.width, 1000);
+      expect(composition.size.height, closeTo(906, 0.01));
+
+      final recorder = ui.PictureRecorder();
+      composition.paint(ui.Canvas(recorder));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(1000, 906);
+      expect(image.width, 1000);
+      image.dispose();
+      picture.dispose();
+    },
+  );
+
   test('the museum label is small and the numbers are tabular', () async {
     final photo = await _photo();
     addTearDown(photo.dispose);

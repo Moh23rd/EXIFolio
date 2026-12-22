@@ -24,21 +24,40 @@ abstract final class TempStorage {
   /// folder use this same folder.
   static const MethodChannel _storage = MethodChannel('app.exifframe/storage');
   static String? _androidCache;
+  static String? _androidFiles;
 
   static Future<Directory> cacheDirectory() async {
     if (!Platform.isAndroid) return Directory.systemTemp;
     final known = _androidCache;
     if (known != null) return Directory(known);
+    final path = await _androidPath('cacheDir');
+    if (path == null) return Directory.systemTemp;
+    _androidCache = path;
+    return Directory(path);
+  }
+
+  /// The app files folder, for data that must outlive the cache.
+  ///
+  /// The editor session photos live here, because the cache clean at cold
+  /// start removes every picker copy.
+  static Future<Directory> filesDirectory() async {
+    if (!Platform.isAndroid) return Directory.systemTemp;
+    final known = _androidFiles;
+    if (known != null) return Directory(known);
+    final path = await _androidPath('filesDir');
+    if (path == null) return Directory.systemTemp;
+    _androidFiles = path;
+    return Directory(path);
+  }
+
+  static Future<String?> _androidPath(String method) async {
     try {
-      final path = await _storage.invokeMethod<String>('cacheDir');
-      if (path != null && path.isNotEmpty) {
-        _androidCache = path;
-        return Directory(path);
-      }
+      final path = await _storage.invokeMethod<String>(method);
+      return path != null && path.isNotEmpty ? path : null;
     } on Object {
       // Fall back to the system temp folder.
+      return null;
     }
-    return Directory.systemTemp;
   }
 
   /// Deletes picker folders older than [age].

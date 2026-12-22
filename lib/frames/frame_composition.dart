@@ -464,6 +464,8 @@ class FrameComposition {
         _museumMat(width, left, textWidth, matTop, bottom, parts);
       case CaptionStyle.placard:
         _museumPlacard(width, left, textWidth, matTop, parts);
+      case CaptionStyle.tag:
+        _museumTag(width, matTop, parts);
       case CaptionStyle.monograph:
         _museumMonograph(width, left, textWidth, matTop, parts);
       case CaptionStyle.loupe:
@@ -876,6 +878,73 @@ class FrameComposition {
     }
     if (_signature != null || _textBox != null) {
       _museumBottom = _museumNotes(width, left, textWidth, y);
+    }
+  }
+
+  /// Two left-aligned lines in the bottom margin: the camera name in sans,
+  /// then every setting in mono. No rule, date or other mark.
+  void _museumTag(
+    double width,
+    double matTop,
+    ({
+      String camera,
+      String exposure,
+      String date,
+      String all,
+      List<String> items,
+    })
+    parts,
+  ) {
+    if (parts.items.isEmpty) return;
+    final inset = width * template.captionInset;
+    final textWidth = math.max(width * 0.3, width - inset * 2);
+    final title = parts.items.first;
+    final settings = parts.items.skip(1).join(' · ');
+
+    final primary = _museumStyle(
+      width,
+      inkColor,
+      family: template.headlineFont,
+      size: template.headlineSize,
+      weight: template.headlineWeight,
+      tracking: template.headlineTracking,
+    ).copyWith(height: 1.25);
+    final secondary = _museumStyle(
+      width,
+      inkMutedColor,
+      family: template.detailFont,
+      size: template.detailSize,
+      weight: template.detailWeight,
+      tracking: template.detailTracking,
+    ).copyWith(height: 1.25);
+
+    var y = matTop + width * template.captionGap;
+    _headline = _painter(
+      title,
+      primary,
+      textWidth,
+      maxLines: 1,
+      textAlign: _museumAlign,
+    );
+    _headlineOffset = ui.Offset(
+      _alignedX(inset, textWidth, _headline!.width),
+      y,
+    );
+    y += _headline!.height;
+    if (settings.isNotEmpty) {
+      y += width * template.lineGap;
+      _detail = _painter(
+        settings,
+        secondary,
+        textWidth,
+        maxLines: 2,
+        textAlign: _museumAlign,
+      );
+      _detailOffset = ui.Offset(_alignedX(inset, textWidth, _detail!.width), y);
+      y += _detail!.height;
+    }
+    if (_signature != null || _textBox != null) {
+      _museumBottom = _museumNotes(width, inset, textWidth, y);
     }
   }
 

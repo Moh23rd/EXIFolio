@@ -16,6 +16,7 @@ import '../guide/guide_controller.dart';
 import '../guide/guide_overlay.dart';
 import '../models/photo_exif.dart';
 import '../services/blur_backdrop.dart';
+import '../services/editor_session_store.dart';
 import '../services/frame_exporter.dart';
 import '../services/photo_importer.dart';
 import '../services/photo_session.dart';
@@ -49,7 +50,20 @@ class EditorScreen extends StatefulWidget {
     this.importer = const PhotoImporter(),
     this.favouritesLoader,
     this.reminder = const UnsavedWorkReminder(),
-  });
+    this.sessionStore = const EditorSessionStore(),
+  }) : restore = null;
+
+  /// Opens an editor from a saved unsaved session instead of a new photo.
+  const EditorScreen.restore(
+    EditorSession session, {
+    super.key,
+    this.loader = const PhotoSessionLoader(),
+    this.importer = const PhotoImporter(),
+    this.favouritesLoader,
+    this.reminder = const UnsavedWorkReminder(),
+    this.sessionStore = const EditorSessionStore(),
+  }) : photoPath = '',
+       restore = session;
 
   final String photoPath;
 
@@ -67,6 +81,12 @@ class EditorScreen extends StatefulWidget {
 
   /// Schedules or clears the unsaved work reminder. Tests replace it.
   final UnsavedWorkReminder reminder;
+
+  /// Saves and clears the unsaved editor session. Tests replace it.
+  final EditorSessionStore sessionStore;
+
+  /// The session to restore. Null for a new editor.
+  final EditorSession? restore;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -131,9 +151,15 @@ class _EditorScreenState extends State<EditorScreen>
   /// photo is unsaved work, also after a save.
   int _photoRevision = 0;
 
-  /// Counts reminder requests. A cancel makes an older request obsolete, so a
-  /// slow schedule cannot put a reminder back after the user returned.
-  int _reminderJob = 0;
+  /// True while the app is in the background. A reminder is wanted only then,
+  /// with unsaved work and notifications on.
+  bool _inBackground = false;
+
+  /// True while a saved session is still loading its photos.
+  bool _restoring = false;
+
+  /// Session writes run in order, so a save cannot land after a later clear.
+  Future<void> _sessionQueue = Future<void>.value();
   SettingsController? _settings;
 
   FrameTemplate _template = paperTemplate;
@@ -263,11 +289,52 @@ class _EditorScreenState extends State<EditorScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
+      _inBackground = true;
+      _persistSession();
       unawaited(_scheduleReminder());
     } else if (state == AppLifecycleState.resumed ||
         state == AppLifecycleState.detached) {
+      _inBackground = false;
       unawaited(_cancelReminder());
     }
+  }
+
+  /// Saves the unsaved frame for a cold start, or clears a stale record when
+  /// there is no unsaved work.
+  void _persistSession() {
+    if (_restoring) return;
+    if (!_hasUnsavedWork) {
+      _queueSession(widget.sessionStore.clearRecord);
+      return;
+    }
+    final slots = <EditorSessionSlot?>[
+      for (final session in _slots)
+        session == null
+            ? null
+            : EditorSessionSlot(path: session.path, exif: _exifFor(session)),
+    ];
+    final session = EditorSession(
+      templateId: _template.id,
+      text: _text,
+      signature: _signature,
+      textBox: _textBox,
+      look: _look,
+      paper: _paper,
+      aspect: _aspect,
+      alignment: _alignment,
+      slots: slots,
+    );
+    _queueSession(() => widget.sessionStore.save(session));
+  }
+
+  void _queueSession(Future<void> Function() action) {
+    _sessionQueue = _sessionQueue.then((_) async {
+      try {
+        await action();
+      } on Object {
+        // A missed session write never breaks the editor.
+      }
+    });
   }
 
   bool get _hasUnsavedWork {
@@ -277,35 +344,31 @@ class _EditorScreenState extends State<EditorScreen>
           _template.id != paperTemplate.id ||
           _isCustom;
     }
-    return _photoRevision != _savedRevision ||
-        !_sameFrame(_snapshot(), saved);
+    return _photoRevision != _savedRevision || !_sameFrame(_snapshot(), saved);
   }
+
+  bool get _wantsReminder =>
+      mounted &&
+      _inBackground &&
+      _hasUnsavedWork &&
+      (_settings?.notificationsEnabled ?? false);
 
   /// Leaves one reminder when the app goes to the background with changes
   /// that have not been saved. The phone replaces any older alarm.
   Future<void> _scheduleReminder() async {
-    final job = ++_reminderJob;
-    if (!_hasUnsavedWork || !(_settings?.notificationsEnabled ?? false)) {
-      return;
-    }
+    if (!_wantsReminder) return;
+    final reminder = widget.reminder;
     try {
-      final scheduled = await widget.reminder.schedule();
-      if (!scheduled) return;
+      final scheduled = await reminder.schedule();
       // A save, a return or a newer request may have landed while the phone
-      // was scheduling. Do not put the reminder back in that case.
-      if (!mounted ||
-          job != _reminderJob ||
-          !_hasUnsavedWork ||
-          !(_settings?.notificationsEnabled ?? false)) {
-        return;
-      }
+      // was scheduling. Remove the alarm if it is no longer wanted.
+      if (scheduled && !_wantsReminder) await reminder.cancel();
     } on Object {
       // A missed reminder never breaks the editor.
     }
   }
 
   Future<void> _cancelReminder() async {
-    ++_reminderJob;
     try {
       await widget.reminder.cancel();
     } on Object {
@@ -318,6 +381,7 @@ class _EditorScreenState extends State<EditorScreen>
   void _markSaved() {
     _savedSnapshot = _snapshot();
     _savedRevision = _photoRevision;
+    _queueSession(widget.sessionStore.clearRecord);
     unawaited(_cancelReminder());
   }
 
@@ -386,7 +450,7 @@ class _EditorScreenState extends State<EditorScreen>
   bool get _metadataEdited {
     if (_exif.length != _originalExif.length) return true;
     for (final entry in _exif.entries) {
-      if (!identical(entry.value, _originalExif[entry.key])) return true;
+      if (entry.value != _originalExif[entry.key]) return true;
     }
     return false;
   }
@@ -444,7 +508,13 @@ class _EditorScreenState extends State<EditorScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load();
+    final restore = widget.restore;
+    if (restore != null) {
+      _restoring = true;
+      unawaited(_restore(restore));
+    } else {
+      _load();
+    }
     _loadFavourites();
   }
 
@@ -473,8 +543,76 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  /// Loads the saved photos and puts the saved frame state back.
+  Future<void> _restore(EditorSession saved) async {
+    final loaded = <PhotoSession?>[];
+    void disposeLoaded() {
+      for (final session in loaded.whereType<PhotoSession>()) {
+        session.dispose();
+      }
+    }
+
+    try {
+      for (final slot in saved.slots) {
+        if (slot == null) {
+          loaded.add(null);
+          continue;
+        }
+        loaded.add(await widget.loader.load(slot.path));
+      }
+      if (!mounted) {
+        disposeLoaded();
+        return;
+      }
+      final template = frameTemplates.firstWhere(
+        (item) => item.id == saved.templateId,
+        orElse: () => paperTemplate,
+      );
+      setState(() {
+        _template = template;
+        _text = saved.text;
+        _signature = saved.signature;
+        _textBox = saved.textBox;
+        _look = saved.look;
+        _paper = saved.paper;
+        _aspect = saved.aspect;
+        _alignment = saved.alignment;
+        _slots
+          ..clear()
+          ..addAll(loaded);
+        for (var index = 0; index < loaded.length; index++) {
+          final session = loaded[index];
+          if (session == null) continue;
+          _exif[session.path] = saved.slots[index]?.exif ?? session.exif;
+          _originalExif[session.path] = session.exif;
+        }
+        // The saved frame was unsaved work. Keep that status until a save.
+        _photoRevision = 1;
+      });
+      _restoring = false;
+      if (_inBackground) {
+        unawaited(_scheduleReminder());
+      } else {
+        unawaited(_cancelReminder());
+      }
+      unawaited(_refreshBlur());
+    } on Object catch (error) {
+      _restoring = false;
+      disposeLoaded();
+      _queueSession(widget.sessionStore.clear);
+      unawaited(_cancelReminder());
+      if (mounted) {
+        setState(() {
+          _slots.clear();
+          _error = 'This frame could not be restored.\n$error';
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _inBackground = false;
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_cancelReminder());
     _guide?.removeListener(_onGuideStep);
@@ -487,6 +625,7 @@ class _EditorScreenState extends State<EditorScreen>
     for (final path in _picked) {
       unawaited(TempStorage.releasePickedFile(path));
     }
+    _queueSession(widget.sessionStore.clear);
     super.dispose();
   }
 

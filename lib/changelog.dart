@@ -28,6 +28,27 @@ class ChangelogEntry {
 /// newer than the version the user had before the update.
 const List<ChangelogEntry> changelogEntries = [
   ChangelogEntry(
+    version: '1.0.5',
+    title: 'Unsaved work comes back, and the keyboard stays open',
+    sections: [
+      ChangelogSection('New', [
+        'Unsaved frames now come back: if Android closes EXIFolio in the '
+            'background, open it again and the frame, photo and edits return. '
+            'The reminder notification opens the same frame.',
+        'The Editorial design has a new look: a clean white print with the '
+            'camera name and settings in two lines.',
+      ]),
+      ChangelogSection('Fixed', [
+        'Reminders arrive on time in Deep Doze: the one-hour alarm is now '
+            'exact.',
+        'The keyboard no longer closes when you tap a field in Photo details '
+            'on tall screens.',
+        'A reminder that finishes scheduling after you save or come back is '
+            'cancelled.',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.0.4',
     title: 'Reminders for unsaved work, and a look at what changed',
     sections: [

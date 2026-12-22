@@ -93,11 +93,17 @@ class _ScrollFadeState extends State<ScrollFade> {
   /// A clear edge that reaches full content after [lead] pixels, and fades out
   /// again over the last [trail] pixels.
   Shader _mask(Rect bounds, double lead, double trail, bool vertical) {
+    const clear = Color(0x00FFFFFF);
+    const solid = Color(0xFFFFFFFF);
+    if (lead <= 0 && trail <= 0) {
+      // A full mask leaves every pixel as it is. The mask stays in the tree
+      // when the fade is off, so a list is never rebuilt and a focused text
+      // field keeps the keyboard.
+      return const LinearGradient(colors: [solid, solid]).createShader(bounds);
+    }
     final size = vertical ? bounds.height : bounds.width;
     final leadStop = size <= 0 ? 0.0 : (lead / size).clamp(0.0, 1.0);
     final trailStop = size <= 0 ? 0.0 : (trail / size).clamp(0.0, 1.0);
-    const clear = Color(0x00FFFFFF);
-    const solid = Color(0xFFFFFFFF);
 
     final colors = <Color>[];
     final stops = <double>[];
@@ -144,14 +150,15 @@ class _ScrollFadeState extends State<ScrollFade> {
     final lead = _depth(_lead, extent);
     final trail = _depth(_trail, extent);
 
-    Widget content = widget.child;
-    if (lead > 0 || trail > 0) {
-      content = ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => _mask(bounds, lead, trail, vertical),
-        child: content,
-      );
-    }
+    // The mask always wraps the child. Adding or removing it when the fade
+    // starts or stops would replace the child subtree, which drops focus from
+    // a text field and closes the keyboard. A scrollable list needs some fade
+    // at every scroll position, so this adds a layer only to pages that fit.
+    Widget content = ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => _mask(bounds, lead, trail, vertical),
+      child: widget.child,
+    );
     content = NotificationListener<Notification>(
       onNotification: _onNotification,
       child: content,

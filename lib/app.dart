@@ -5,11 +5,15 @@ import 'guide/guide_controller.dart';
 import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/device_corners.dart';
+import 'services/editor_session_store.dart';
 import 'settings/settings_controller.dart';
 import 'theme/app_theme.dart';
 
 class ExifolioApp extends StatefulWidget {
-  const ExifolioApp({super.key});
+  const ExifolioApp({super.key, this.restoredSession});
+
+  /// A saved unsaved editor session from the last run, if any.
+  final EditorSession? restoredSession;
 
   @override
   State<ExifolioApp> createState() => _ExifolioAppState();
@@ -101,7 +105,7 @@ class _ExifolioAppState extends State<ExifolioApp> with WidgetsBindingObserver {
                   child: child ?? const SizedBox.shrink(),
                 );
               },
-              home: const _Root(),
+              home: _Root(restoredSession: widget.restoredSession),
             );
           },
         ),
@@ -115,7 +119,9 @@ class _ExifolioAppState extends State<ExifolioApp> with WidgetsBindingObserver {
 /// The home screen is built under the splash while it fades, so its own
 /// entrance carries on from the splash with no blank frame between them.
 class _Root extends StatefulWidget {
-  const _Root();
+  const _Root({this.restoredSession});
+
+  final EditorSession? restoredSession;
 
   @override
   State<_Root> createState() => _RootState();
@@ -129,7 +135,7 @@ class _RootState extends State<_Root> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        if (_home) const HomeScreen(),
+        if (_home) HomeScreen(restoredSession: widget.restoredSession),
         if (_splash)
           SplashScreen(
             onReveal: () {

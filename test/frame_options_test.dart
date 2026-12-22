@@ -40,7 +40,7 @@ void main() {
   test('caption position only applies to the standard layouts', () {
     expect(paperTemplate.usesCaptionAlignment, isTrue);
     expect(galleryTemplate.usesCaptionAlignment, isTrue);
-    expect(editorialTemplate.usesCaptionAlignment, isTrue);
+    expect(editorialTemplate.usesCaptionAlignment, isFalse);
     expect(phoneTemplate.usesCaptionAlignment, isFalse);
     expect(hazeTemplate.usesCaptionAlignment, isFalse);
     expect(journalTemplate.usesCaptionAlignment, isFalse);
