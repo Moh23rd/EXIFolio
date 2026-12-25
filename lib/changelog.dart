@@ -28,6 +28,23 @@ class ChangelogEntry {
 /// newer than the version the user had before the update.
 const List<ChangelogEntry> changelogEntries = [
   ChangelogEntry(
+    version: '1.0.6',
+    title: 'Saved templates, a border slider and bug reports',
+    sections: [
+      ChangelogSection('New', [
+        'Save your own templates: set up a frame, tap the bookmark button '
+            'at the top of the editor, and type a name. Your template sits '
+            'first in the Templates tab, ready for the next photo. Long press '
+            'it to rename or delete it.',
+        'A Border slider in the Layout tab sets the paper around the photo '
+            'from 0% to 28% on every design. One drag is one undo step.',
+        'Report a bug from Settings: type what went wrong, then send the '
+            'report by email or open a GitHub issue. The report adds the app '
+            'version and phone details.',
+      ]),
+    ],
+  ),
+  ChangelogEntry(
     version: '1.0.5',
     title: 'Unsaved work comes back, and the keyboard stays open',
     sections: [

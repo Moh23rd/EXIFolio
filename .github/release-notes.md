@@ -2,33 +2,31 @@
   <img src="https://raw.githubusercontent.com/Moh23rd/EXIFolio/main/docs/banner.png" alt="EXIFolio. Put the story behind the photo.">
 </p>
 
-# EXIFolio 1.0.5 is here
+# EXIFolio 1.0.6 is here
 
-**Your unsaved frame comes back, and the details keyboard stays open.**
+**Save your own templates, set the border, and report a bug.**
 
 ## New
 
-- **Unsaved work comes back.** If Android closes EXIFolio in the background,
-  open it again and the editor restores the frame, photo and edits. Tapping the
-  reminder notification opens the same frame.
-- **A fresh Editorial design.** The Editorial frame is now a clean white print
-  with the camera name and the settings in two lines.
+- **Your own templates.** Set up a frame the way you like, tap the bookmark
+  button at the top of the editor, and type a name. Your template sits first in
+  the Templates tab. Tap it on a new photo to use the same design again. Long
+  press a saved template to rename or delete it. Text, signature and text box
+  stay out of the template, so every photo keeps its own words.
+- **A border for every design.** The Layout tab has a Border slider from 0% to
+  28%. It works on all seventeen designs. One drag is one undo step, and the
+  border is saved in your templates and restored sessions.
+- **Report a bug from Settings.** Open Settings and tap Send a report under
+  Report a bug. Type what went wrong, then send the report by email or open a
+  GitHub issue. The report adds the app version and, on Android, the phone
+  model and Android version. If no app can open the link, the report is copied
+  to the clipboard.
 
-## Fixed
+## If you have 1.0.5 or older
 
-- **Reminders arrive on time in Deep Doze.** The one-hour reminder now uses an
-  exact alarm, so Deep Doze no longer delays it by up to 45 minutes.
-- **Photo details keyboard.** On tall phones, including the Pixel 10, the
-  keyboard no longer closes the moment you tap a field in Photo details. You
-  can type in every field again.
-- **A steadier reminder.** A reminder that finishes scheduling after you save
-  or come back is cancelled, and a new reminder is not cancelled by an older
-  request.
-
-## If you have 1.0.4 or older
-
-Open **Settings → Updates → Check now**, or take the prompt when it appears.
-The phone installs 1.0.5 over your copy, so your frames and settings stay.
+This release uses a new signing key. Android cannot install it over an older
+copy of EXIFolio. Remove the old app first, then install 1.0.6. Your photos
+stay on the phone. After that, later updates install over your copy.
 
 ## New to EXIFolio?
 

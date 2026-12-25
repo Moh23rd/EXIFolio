@@ -7,6 +7,7 @@ import '../guide/guide_controller.dart';
 import '../profile/maker_photos.dart';
 import '../profile/maker_profile.dart';
 import '../services/app_updater.dart';
+import '../services/bug_report.dart';
 import '../services/unsaved_work_reminder.dart';
 import '../settings/settings_controller.dart';
 import '../theme/app_corners.dart';
@@ -19,16 +20,21 @@ import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/screen_bar.dart';
 import '../widgets/update_prompt.dart';
+import 'bug_report_sheet.dart';
 import 'profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     this.reminder = const UnsavedWorkReminder(),
+    this.bugReportLauncher = openBugReportUri,
   });
 
   /// Schedules and clears unsaved work reminders. Tests replace it.
   final UnsavedWorkReminder reminder;
+
+  /// Opens the bug report link. Tests replace it to see the report URL.
+  final BugReportLauncher bugReportLauncher;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -178,6 +184,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _pull.value = 0;
   }
 
+  Future<void> _reportBug() async {
+    await showBugReportSheet(context, launch: widget.bugReportLauncher);
+  }
+
   Future<void> _checkForUpdate() async {
     if (_checkingUpdate) return;
     setState(() => _checkingUpdate = true);
@@ -263,6 +273,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               GuideScope.maybeOf(context)?.replay();
                               Navigator.of(context).maybePop();
                             },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
+                      Row(
+                        children: [
+                          const Expanded(child: _Caption('Report a bug')),
+                          TextAction(
+                            key: const Key('report-bug'),
+                            label: 'Send a report',
+                            onPressed: _reportBug,
                           ),
                         ],
                       ),

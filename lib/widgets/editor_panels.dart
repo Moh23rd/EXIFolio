@@ -11,6 +11,7 @@ import '../frames/frame_paper.dart';
 import '../frames/frame_template.dart';
 import '../frames/templates.dart';
 import '../screens/editor_text_sheet.dart';
+import '../settings/custom_templates.dart';
 import '../theme/app_corners.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
@@ -127,6 +128,10 @@ class EditorTemplatesPanel extends StatelessWidget {
     required this.onSelect,
     required this.favouriteIds,
     required this.onFavourite,
+    required this.customTemplates,
+    required this.selectedCustomId,
+    required this.onSelectCustom,
+    required this.onManageCustom,
   });
 
   final ui.Image photo;
@@ -141,6 +146,12 @@ class EditorTemplatesPanel extends StatelessWidget {
   final ValueChanged<FrameTemplate> onSelect;
   final Set<String> favouriteIds;
   final ValueChanged<FrameTemplate> onFavourite;
+
+  /// The user's own saved templates, in their saved order.
+  final List<CustomTemplate> customTemplates;
+  final String? selectedCustomId;
+  final ValueChanged<CustomTemplate> onSelectCustom;
+  final ValueChanged<CustomTemplate> onManageCustom;
 
   @override
   Widget build(BuildContext context) {
@@ -164,9 +175,35 @@ class EditorTemplatesPanel extends StatelessWidget {
             crossAxisSpacing: 8,
             childAspectRatio: 0.7,
           ),
-          itemCount: ordered.length,
+          itemCount: customTemplates.length + ordered.length,
           itemBuilder: (context, index) {
-            final template = ordered[index];
+            if (index < customTemplates.length) {
+              final item = customTemplates[index];
+              final base = frameTemplates.firstWhere(
+                (t) => t.id == item.templateId,
+                orElse: () => paperTemplate,
+              );
+              return _TemplateCard(
+                template: base,
+                label: item.name,
+                photo: photo,
+                extraPhotos: extraPhotos,
+                blurPhoto: blurPhoto,
+                caption: caption,
+                look: item.look,
+                paper: item.paper,
+                palette: palette,
+                aspect: item.aspect,
+                alignment: item.alignment,
+                selected: item.id == selectedCustomId,
+                badge: Icons.bookmark_rounded,
+                hint: 'Long press to rename or delete this template',
+                onTap: () => onSelectCustom(item),
+                onLongPress: () => onManageCustom(item),
+              );
+            }
+            final template = ordered[index - customTemplates.length];
+            final favourite = favouriteIds.contains(template.id);
             return _TemplateCard(
               template: template,
               photo: photo,
@@ -177,10 +214,13 @@ class EditorTemplatesPanel extends StatelessWidget {
               paper: paper,
               palette: palette,
               aspect: aspect,
-              selected: template.id == selectedId,
-              favourite: favouriteIds.contains(template.id),
+              selected: template.id == selectedId && selectedCustomId == null,
+              badge: favourite ? Icons.star_rounded : null,
+              hint: favourite
+                  ? 'Long press to remove from favourites'
+                  : 'Long press to add to favourites',
               onTap: () => onSelect(template),
-              onFavourite: () => onFavourite(template),
+              onLongPress: () => onFavourite(template),
             );
           },
         );
@@ -202,9 +242,12 @@ class _TemplateCard extends StatelessWidget {
     required this.palette,
     required this.aspect,
     required this.selected,
-    required this.favourite,
     required this.onTap,
-    required this.onFavourite,
+    this.alignment,
+    this.label,
+    this.badge,
+    this.hint,
+    this.onLongPress,
   });
 
   final FrameTemplate template;
@@ -216,22 +259,27 @@ class _TemplateCard extends StatelessWidget {
   final FramePaper? paper;
   final FramePalette palette;
   final double? aspect;
+  final CaptionAlignment? alignment;
+  final String? label;
   final bool selected;
-  final bool favourite;
+  final IconData? badge;
+  final String? hint;
   final VoidCallback onTap;
-  final VoidCallback onFavourite;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final corners = context.corners;
+    final title = label ?? template.name;
     return _CardShell(
       selected: selected,
-      favourite: favourite,
+      badge: badge,
+      hint: hint,
       onTap: onTap,
-      onLongPress: onFavourite,
-      semanticsLabel: '${template.name} template',
+      onLongPress: onLongPress,
+      semanticsLabel: '$title template',
       radius: corners.tile,
-      label: template.name,
+      label: title,
       child: FramePreview(
         photo: photo,
         extraPhotos: extraPhotos,
@@ -241,6 +289,7 @@ class _TemplateCard extends StatelessWidget {
         paper: paper,
         palette: palette,
         aspect: aspect,
+        alignment: alignment,
         look: look,
         shadow: false,
         cacheRaster: false,
@@ -253,7 +302,8 @@ class _TemplateCard extends StatelessWidget {
 class _CardShell extends StatelessWidget {
   const _CardShell({
     required this.selected,
-    required this.favourite,
+    required this.badge,
+    required this.hint,
     required this.onTap,
     required this.onLongPress,
     required this.semanticsLabel,
@@ -263,9 +313,10 @@ class _CardShell extends StatelessWidget {
   });
 
   final bool selected;
-  final bool favourite;
+  final IconData? badge;
+  final String? hint;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback? onLongPress;
   final String semanticsLabel;
   final Widget child;
   final double radius;
@@ -279,9 +330,7 @@ class _CardShell extends StatelessWidget {
       button: true,
       selected: selected,
       label: semanticsLabel,
-      hint: favourite
-          ? 'Long press to remove from favourites'
-          : 'Long press to add to favourites',
+      hint: hint,
       child: Pressable(
         child: GestureDetector(
           onTap: onTap,
@@ -319,9 +368,9 @@ class _CardShell extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (favourite) ...[
+                  if (badge != null) ...[
                     Icon(
-                      Icons.star_rounded,
+                      badge,
                       size: 11,
                       color: selected ? palette.ink : palette.inkSoft,
                     ),
@@ -360,10 +409,15 @@ class EditorLayoutPanel extends StatelessWidget {
     required this.mark,
     required this.aspectLabel,
     required this.detailsLabel,
+    required this.border,
+    required this.defaultBorder,
     required this.onPlacement,
     required this.onMark,
     required this.onAspect,
     required this.onDetails,
+    required this.onBorderStart,
+    required this.onBorderChanged,
+    required this.onBorderEnd,
   });
 
   final CaptionPlacement placement;
@@ -372,13 +426,22 @@ class EditorLayoutPanel extends StatelessWidget {
   final FrameMark mark;
   final String aspectLabel;
   final String detailsLabel;
+
+  /// The user's border width. Null keeps [defaultBorder].
+  final double? border;
+  final double defaultBorder;
+
   final ValueChanged<CaptionPlacement> onPlacement;
   final ValueChanged<FrameMark> onMark;
   final VoidCallback onAspect;
   final VoidCallback onDetails;
+  final VoidCallback onBorderStart;
+  final ValueChanged<double> onBorderChanged;
+  final VoidCallback onBorderEnd;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return _PanelScroll(
       key: const Key('editor-controls'),
       child: LayoutBuilder(
@@ -438,13 +501,43 @@ class EditorLayoutPanel extends StatelessWidget {
             value: detailsLabel,
             onTap: onDetails,
           );
+          final borderValue = (border ?? defaultBorder).clamp(
+            0.0,
+            maxBorderFraction,
+          );
+          final borderSlider = Semantics(
+            label: 'Border width',
+            value: '${(borderValue * 100).round()}%',
+            child: _InkSlider(
+              key: const Key('border-slider'),
+              label: 'Border',
+              value: '${(borderValue * 100).round()}%',
+              position: borderValue / maxBorderFraction,
+              gradient: LinearGradient(
+                colors: [
+                  palette.ink.withValues(alpha: 0.12),
+                  palette.ink.withValues(alpha: 0.55),
+                ],
+              ),
+              onStart: onBorderStart,
+              onChanged: onBorderChanged,
+              onEnd: onBorderEnd,
+            ),
+          );
           final tools = _group(
             'Frame',
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: aspectTool),
-                const SizedBox(width: 6),
-                Expanded(child: detailsTool),
+                Row(
+                  children: [
+                    Expanded(child: aspectTool),
+                    const SizedBox(width: 6),
+                    Expanded(child: detailsTool),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                borderSlider,
               ],
             ),
           );
@@ -479,6 +572,8 @@ class EditorLayoutPanel extends StatelessWidget {
                       aspectTool,
                       const SizedBox(height: 6),
                       detailsTool,
+                      const SizedBox(height: 6),
+                      borderSlider,
                     ],
                   ),
                 ),
@@ -1451,6 +1546,7 @@ class _AlignPick extends StatelessWidget {
 /// One compact slider: a label, the value, and a gradient track.
 class _InkSlider extends StatelessWidget {
   const _InkSlider({
+    super.key,
     required this.label,
     required this.value,
     required this.position,

@@ -22,6 +22,7 @@ import '../services/photo_importer.dart';
 import '../services/photo_session.dart';
 import '../services/temp_storage.dart';
 import '../services/unsaved_work_reminder.dart';
+import '../settings/custom_templates.dart';
 import '../settings/settings_controller.dart';
 import '../settings/template_favourites.dart';
 import '../theme/app_palette.dart';
@@ -36,6 +37,7 @@ import '../widgets/scroll_fade.dart';
 import 'aspect_ratio_screen.dart';
 import 'editor_text_sheet.dart';
 import 'metadata_edit_screen.dart';
+import 'template_name_sheet.dart';
 
 /// The one screen where a frame is made.
 ///
@@ -49,6 +51,7 @@ class EditorScreen extends StatefulWidget {
     this.loader = const PhotoSessionLoader(),
     this.importer = const PhotoImporter(),
     this.favouritesLoader,
+    this.customTemplatesLoader,
     this.reminder = const UnsavedWorkReminder(),
     this.sessionStore = const EditorSessionStore(),
   }) : restore = null;
@@ -60,6 +63,7 @@ class EditorScreen extends StatefulWidget {
     this.loader = const PhotoSessionLoader(),
     this.importer = const PhotoImporter(),
     this.favouritesLoader,
+    this.customTemplatesLoader,
     this.reminder = const UnsavedWorkReminder(),
     this.sessionStore = const EditorSessionStore(),
   }) : photoPath = '',
@@ -79,6 +83,9 @@ class EditorScreen extends StatefulWidget {
   /// pins arrive.
   final Future<Set<String>?> Function()? favouritesLoader;
 
+  /// Reads the user's saved templates. Tests can replace it.
+  final Future<List<CustomTemplate>> Function()? customTemplatesLoader;
+
   /// Schedules or clears the unsaved work reminder. Tests replace it.
   final UnsavedWorkReminder reminder;
 
@@ -96,6 +103,7 @@ class EditorScreen extends StatefulWidget {
 class _Snapshot {
   const _Snapshot({
     required this.template,
+    required this.customTemplateId,
     required this.text,
     required this.signature,
     required this.textBox,
@@ -108,6 +116,7 @@ class _Snapshot {
 
   final Map<String, PhotoExif> exif;
   final FrameTemplate template;
+  final String? customTemplateId;
   final FrameText text;
   final String? signature;
   final String? textBox;
@@ -163,6 +172,12 @@ class _EditorScreenState extends State<EditorScreen>
   SettingsController? _settings;
 
   FrameTemplate _template = paperTemplate;
+
+  /// The user template the frame came from, if any. It gives the frame its
+  /// title and a place to rename or delete the template.
+  List<CustomTemplate> _customTemplates = const [];
+  String? _selectedCustomId;
+
   FrameText _text = const FrameText();
   String? _signature;
   String? _textBox;
@@ -175,6 +190,9 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// The state before a colour drag, kept whole so undo takes back one drag.
   _Snapshot? _paperEdit;
+
+  /// The state before a border drag, kept whole so undo takes back one drag.
+  _Snapshot? _borderEdit;
 
   /// Drives the change checks of the blur paper. A strength the user picked
   /// makes one new soft copy per photo; the copy from open is used at the
@@ -315,6 +333,7 @@ class _EditorScreenState extends State<EditorScreen>
     ];
     final session = EditorSession(
       templateId: _template.id,
+      customTemplateId: _selectedCustomId,
       text: _text,
       signature: _signature,
       textBox: _textBox,
@@ -516,6 +535,22 @@ class _EditorScreenState extends State<EditorScreen>
       _load();
     }
     _loadFavourites();
+    _loadCustomTemplates();
+  }
+
+  /// Reads the user's saved templates. A failed read leaves the built-in
+  /// designs and keeps the editor usable.
+  Future<void> _loadCustomTemplates() async {
+    List<CustomTemplate> loaded = const [];
+    try {
+      loaded = await (widget.customTemplatesLoader ?? CustomTemplates.load)();
+    } on Object {
+      loaded = const [];
+    }
+    if (!mounted) return;
+    setState(() {
+      _customTemplates = loaded;
+    });
   }
 
   Future<void> _load() async {
@@ -570,6 +605,7 @@ class _EditorScreenState extends State<EditorScreen>
       );
       setState(() {
         _template = template;
+        _selectedCustomId = saved.customTemplateId;
         _text = saved.text;
         _signature = saved.signature;
         _textBox = saved.textBox;
@@ -631,6 +667,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   _Snapshot _snapshot() => _Snapshot(
     template: _template,
+    customTemplateId: _selectedCustomId,
     text: _text,
     signature: _signature,
     textBox: _textBox,
@@ -675,6 +712,7 @@ class _EditorScreenState extends State<EditorScreen>
     setState(() {
       final snapshot = _history.removeLast();
       _template = snapshot.template;
+      _selectedCustomId = snapshot.customTemplateId;
       _text = snapshot.text;
       _signature = snapshot.signature;
       _textBox = snapshot.textBox;
@@ -834,15 +872,171 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  /// The saved template the frame came from, or null for a built-in design.
+  CustomTemplate? get _activeCustomTemplate {
+    final id = _selectedCustomId;
+    if (id == null) return null;
+    for (final item in _customTemplates) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  String get _templateTitle => _activeCustomTemplate?.name ?? _template.name;
+
   void _selectTemplate(FrameTemplate template) {
     _guide?.tapped('template');
-    if (template.id == _template.id) return;
+    if (template.id == _template.id && _selectedCustomId == null) return;
     _commit(() {
       _template = template;
+      _selectedCustomId = null;
       _alignment = null;
       _look = _look.copyWith(clearPlacement: true);
     });
     unawaited(_refreshBlur());
+  }
+
+  bool _matchesCustomTemplate(CustomTemplate custom) =>
+      _selectedCustomId == custom.id &&
+      _template.id == custom.templateId &&
+      _look == custom.look &&
+      _paper == custom.paper &&
+      _aspect == custom.aspect &&
+      _alignment == custom.alignment;
+
+  /// Applies a user template to the current photo. It keeps the photo's own
+  /// words, so only the look of the frame changes.
+  void _selectCustomTemplate(CustomTemplate custom) {
+    _guide?.tapped('template');
+    if (_matchesCustomTemplate(custom)) return;
+    final base = frameTemplates.firstWhere(
+      (item) => item.id == custom.templateId,
+      orElse: () => paperTemplate,
+    );
+    _commit(() {
+      _template = base;
+      _selectedCustomId = custom.id;
+      _look = custom.look;
+      _paper = custom.paper;
+      _aspect = custom.aspect;
+      _alignment = custom.alignment;
+    });
+    unawaited(_refreshBlur());
+  }
+
+  /// Saves the current design under a name the user types. The words of the
+  /// frame stay out of the template, so a new photo brings its own details.
+  Future<void> _saveTemplateAs() async {
+    final result = await showTemplateNameSheet(
+      context,
+      title: 'Save as template',
+      actionLabel: 'Save template',
+    );
+    if (result == null || !mounted) return;
+    final name = result.name.trim();
+    if (name.isEmpty) return;
+    final custom = CustomTemplate(
+      id: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+      name: name,
+      templateId: _template.id,
+      look: _look,
+      paper: _paper,
+      aspect: _aspect,
+      alignment: _alignment,
+    );
+    final next = [custom, ..._customTemplates];
+    setState(() {
+      _customTemplates = next;
+      _selectedCustomId = custom.id;
+    });
+    final saved = await CustomTemplates.save(next);
+    if (!mounted) return;
+    _showMessage(
+      saved
+          ? 'Template saved as "$name". Long press it to rename or delete.'
+          : 'Template saved for this session only.',
+    );
+  }
+
+  /// Renames or deletes a user template. A long press on its card opens this.
+  Future<void> _manageCustomTemplate(CustomTemplate custom) async {
+    final result = await showTemplateNameSheet(
+      context,
+      title: 'Rename template',
+      actionLabel: 'Rename',
+      initialName: custom.name,
+      allowDelete: true,
+    );
+    if (result == null || !mounted) return;
+    if (result.delete) {
+      await _deleteCustomTemplate(custom);
+      return;
+    }
+    final name = result.name.trim();
+    if (name.isEmpty || name == custom.name) return;
+    final next = [
+      for (final item in _customTemplates)
+        item.id == custom.id ? item.copyWith(name: name) : item,
+    ];
+    setState(() => _customTemplates = next);
+    final saved = await CustomTemplates.save(next);
+    if (!mounted) return;
+    if (!saved) _showMessage('The new name is kept for this session only.');
+  }
+
+  Future<void> _deleteCustomTemplate(CustomTemplate custom) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) {
+        final palette = dialog.palette;
+        return AlertDialog(
+          backgroundColor: palette.paper,
+          title: Text(
+            'Delete template?',
+            style: AppText.title.copyWith(color: palette.ink, fontSize: 22),
+          ),
+          content: Text(
+            'Delete "${custom.name}"? Your current frame stays as it is.',
+            style: AppText.note.copyWith(color: palette.inkSoft),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(false),
+              child: const Text('CANCEL'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(true),
+              child: const Text('DELETE'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    final next = _customTemplates
+        .where((item) => item.id != custom.id)
+        .toList();
+    setState(() {
+      _customTemplates = next;
+      if (_selectedCustomId == custom.id) _selectedCustomId = null;
+    });
+    await CustomTemplates.save(next);
+    if (mounted) _showMessage('Template deleted.');
+  }
+
+  void _beginBorderEdit() => _borderEdit = _snapshot();
+
+  void _previewBorder(double value) => setState(() {
+    _look = _look.copyWith(border: value.clamp(0.0, maxBorderFraction));
+  });
+
+  void _endBorderEdit() {
+    final start = _borderEdit;
+    _borderEdit = null;
+    if (start == null || start.look == _look) return;
+    setState(() {
+      _history.add(start);
+    });
   }
 
   void _beginPaperEdit() => _paperEdit = _snapshot();
@@ -1176,8 +1370,11 @@ class _EditorScreenState extends State<EditorScreen>
                     ),
                   ),
                   child: Text(
-                    _template.name,
-                    key: ValueKey(_template.id),
+                    _templateTitle,
+                    key: ValueKey(
+                      '${_template.id}-${_activeCustomTemplate?.id ?? ''}-'
+                      '$_templateTitle',
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.title.copyWith(
@@ -1189,6 +1386,11 @@ class _EditorScreenState extends State<EditorScreen>
                 ),
               ),
             ),
+          ),
+          IconAction(
+            icon: Icons.bookmark_add_outlined,
+            tooltip: 'Save as template',
+            onPressed: _saveTemplateAs,
           ),
         ],
       ),
@@ -1432,6 +1634,10 @@ class _EditorScreenState extends State<EditorScreen>
         onSelect: _selectTemplate,
         favouriteIds: _favourites,
         onFavourite: _toggleFavourite,
+        customTemplates: _customTemplates,
+        selectedCustomId: _selectedCustomId,
+        onSelectCustom: _selectCustomTemplate,
+        onManageCustom: _manageCustomTemplate,
       ),
       EditorTab.layout => EditorLayoutPanel(
         placement: _placement,
@@ -1440,11 +1646,16 @@ class _EditorScreenState extends State<EditorScreen>
         mark: _markEditable ? _look.mark : FrameMark.none,
         aspectLabel: _aspectLabel,
         detailsLabel: _detailsLabel,
+        border: _look.border,
+        defaultBorder: defaultBorderFraction(_template),
         onPlacement: (placement) =>
             _commit(() => _look = _look.copyWith(placement: placement)),
         onMark: (mark) => _commit(() => _look = _look.copyWith(mark: mark)),
         onAspect: _openAspect,
         onDetails: _openDetails,
+        onBorderStart: _beginBorderEdit,
+        onBorderChanged: _previewBorder,
+        onBorderEnd: _endBorderEdit,
       ),
       EditorTab.content => EditorContentPanel(
         text: _text,

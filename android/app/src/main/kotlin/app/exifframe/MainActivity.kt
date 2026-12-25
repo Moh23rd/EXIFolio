@@ -56,6 +56,16 @@ class MainActivity : FlutterActivity() {
                     result.success(deviceName())
                     return@setMethodCallHandler
                 }
+                if (call.method == "deviceInfo") {
+                    // Facts for a bug report. No personal data is read.
+                    result.success(mapOf(
+                        "manufacturer" to Build.MANUFACTURER,
+                        "model" to Build.MODEL,
+                        "release" to Build.VERSION.RELEASE,
+                        "sdk" to Build.VERSION.SDK_INT
+                    ))
+                    return@setMethodCallHandler
+                }
                 result.notImplemented()
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL)

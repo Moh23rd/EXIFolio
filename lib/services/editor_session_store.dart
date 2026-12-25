@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show Color;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,6 +26,7 @@ class EditorSessionSlot {
 class EditorSession {
   const EditorSession({
     required this.templateId,
+    this.customTemplateId,
     required this.text,
     required this.signature,
     required this.textBox,
@@ -38,6 +38,9 @@ class EditorSession {
   });
 
   final String templateId;
+
+  /// The saved user template this frame came from, if any.
+  final String? customTemplateId;
   final FrameText text;
   final String? signature;
   final String? textBox;
@@ -184,11 +187,12 @@ class EditorSessionStore {
     }
     return EditorSession(
       templateId: templateId,
+      customTemplateId: record['customTemplateId'] as String?,
       text: _textFromJson(record['text']),
       signature: record['signature'] as String?,
       textBox: record['textBox'] as String?,
-      look: _lookFromJson(record['look']),
-      paper: _paperFromJson(record['paper']),
+      look: FrameLook.fromJson(record['look']),
+      paper: FramePaper.fromJson(record['paper']),
       aspect: (record['aspect'] as num?)?.toDouble(),
       alignment: _alignmentFromJson(record['alignment']),
       slots: slots,
@@ -235,14 +239,13 @@ class EditorSessionStore {
   ) => {
     'version': _version,
     'templateId': session.templateId,
+    if (session.customTemplateId != null)
+      'customTemplateId': session.customTemplateId,
     'text': _textToJson(session.text),
     'signature': session.signature,
     'textBox': session.textBox,
-    'look': {
-      'placement': session.look.placement?.name,
-      'mark': session.look.mark.name,
-    },
-    'paper': _paperToJson(session.paper),
+    'look': session.look.toJson(),
+    'paper': session.paper?.toJson(),
     'aspect': session.aspect,
     'alignment': session.alignment?.name,
     'slots': [
@@ -272,60 +275,12 @@ class EditorSessionStore {
     );
   }
 
-  static FrameLook _lookFromJson(Object? value) {
-    if (value is! Map) throw const FormatException('Bad look.');
-    final placement = value['placement'];
-    final mark = value['mark'];
-    return FrameLook(
-      placement: placement is String
-          ? CaptionPlacement.values.asNameMap()[placement]
-          : null,
-      mark: FrameMark.fromName(mark is String ? mark : null),
-    );
-  }
-
   static CaptionAlignment? _alignmentFromJson(Object? value) {
     if (value == null) return null;
     if (value is! String) throw const FormatException('Bad alignment.');
     final alignment = CaptionAlignment.values.asNameMap()[value];
     if (alignment == null) throw const FormatException('Bad alignment.');
     return alignment;
-  }
-
-  static Map<String, Object?>? _paperToJson(FramePaper? paper) {
-    if (paper == null) return null;
-    if (paper.color != null) {
-      return {'kind': 'color', 'color': paper.color!.toARGB32()};
-    }
-    if (paper.blur) {
-      return {'kind': 'blur', 'strength': paper.strength};
-    }
-    if (paper.adaptive) return {'kind': 'adaptive'};
-    return {'kind': 'template'};
-  }
-
-  static FramePaper? _paperFromJson(Object? value) {
-    if (value == null) return null;
-    if (value is! Map) throw const FormatException('Bad paper.');
-    switch (value['kind']) {
-      case 'color':
-        final argb = value['color'];
-        if (argb is! int) throw const FormatException('Bad paper colour.');
-        return FramePaper.color(Color(argb));
-      case 'blur':
-        final strength = value['strength'];
-        return FramePaper.blur(
-          strength: strength is num
-              ? strength.toDouble()
-              : FramePaper.defaultBlurStrength,
-        );
-      case 'adaptive':
-        return const FramePaper.adaptive();
-      case 'template':
-        return const FramePaper.template();
-      default:
-        throw const FormatException('Bad paper kind.');
-    }
   }
 
   static Map<String, Object?> _exifToJson(PhotoExif exif) => {

@@ -96,7 +96,7 @@ const List<GuideStep> guideSteps = [
     title: 'Place the details',
     body:
         'Put the caption outside or inside the photo. Add a mark, set the '
-        'aspect ratio and edit the photo details.',
+        'aspect ratio, edit the photo details and adjust the border.',
     tab: 1,
   ),
   GuideStep(

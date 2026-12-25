@@ -56,6 +56,39 @@ class FramePaper {
     return FramePaper.blur(strength: next);
   }
 
+  /// A stable record for saved sessions and user templates.
+  Map<String, Object?> toJson() {
+    if (color != null) return {'kind': 'color', 'color': color!.toARGB32()};
+    if (blur) return {'kind': 'blur', 'strength': strength};
+    if (adaptive) return {'kind': 'adaptive'};
+    return {'kind': 'template'};
+  }
+
+  /// Reads a stored paper. A bad record throws a [FormatException].
+  static FramePaper? fromJson(Object? value) {
+    if (value == null) return null;
+    if (value is! Map) throw const FormatException('Bad paper.');
+    switch (value['kind']) {
+      case 'color':
+        final argb = value['color'];
+        if (argb is! int) throw const FormatException('Bad paper colour.');
+        return FramePaper.color(Color(argb));
+      case 'blur':
+        final strength = value['strength'];
+        return FramePaper.blur(
+          strength: strength is num && strength.isFinite
+              ? strength.toDouble().clamp(0.0, 1.0)
+              : defaultBlurStrength,
+        );
+      case 'adaptive':
+        return const FramePaper.adaptive();
+      case 'template':
+        return const FramePaper.template();
+      default:
+        throw const FormatException('Bad paper kind.');
+    }
+  }
+
   @override
   bool operator ==(Object other) =>
       other is FramePaper &&

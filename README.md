@@ -97,7 +97,8 @@ The previews use a photograph of the Tokyo skyline at night. See the
 1. **Choose a photo.** The app reads the file on the phone: the camera, the
    lens, the exposure, the date and the GPS.
 2. **Make it yours.** Pick one of seventeen designs. Change the paper, the shape,
-   the words and the caption position. The frame shows every change at once.
+   the border, the words and the caption position. The frame shows every
+   change at once. Save the design as a template to use it again.
 3. **Save it.** The frame is saved at the photo's own pixels, in the photo's
    own format, capped at 5000 px on the long edge and 28 million pixels.
 
@@ -106,6 +107,8 @@ The previews use a photograph of the Tokyo skyline at night. See the
 | Feature | What it does |
 | --- | --- |
 | **Seventeen designs** | From a warm paper card to a museum wall, with a Handwritten note. See the gallery above. |
+| **Your templates** | Set up a frame, tap the bookmark button at the top of the editor, and type a name. Saved templates sit first in the Templates tab, ready for the next photo. Long press one to rename or delete it. |
+| **Border** | Set the paper around the photo from 0% to 28% on every design. One drag is one undo step. |
 | **Paper** | Hue, saturation and lightness sliders, a row of paper colours, a **Blur** of the photo, or an **Adaptive** page colour and five swatches read from the photo. The ink follows a dark paper so the words stay readable. |
 | **Shape** | Auto, 1:1, 4:5, 3:2 or 9:16. The frame grows around the photo, so no part of it is lost. The extra space takes the paper or the blur. |
 | **Preview** | In portrait the frame stays above the controls. On a landscape screen 560 px wide or more, it sits beside them. The full-preview button shows it on a dark page. |
@@ -114,6 +117,7 @@ The previews use a photograph of the Tokyo skyline at night. See the
 | **Guide** | Nine short steps explain the home page, the editor tabs, favourites and the bottom bar on first run. Settings can run the tour again. |
 | **Reminders** | Turn on notifications in Settings to get one local reminder 1 hour after you leave a frame unsaved in the editor. A question mark explains how it works. |
 | **What's new** | After an update, a popup lists the recent changes, new features and bug fixes. It shows once for each update. |
+| **Report a bug** | Settings has a bug report sheet. Type what went wrong, then send it by email or open a GitHub issue. The report adds the app version and phone details. |
 | **Look** | System, Light or Dark. The shell is black and white in both looks: black on white, or white on black. The wordmark rule is the one spot of colour. The choice is saved. |
 | **Save** | JPEG, PNG, WebP, GIF or HEIC, at the photo's own pixels. HEIC uses the phone's HEIF encoder when it has one; otherwise the app saves a JPEG and says so. |
 | **Remove photo data** | Save a clean copy of any photo with no EXIF, XMP, comment, colour profile or any other hidden data. Only pixels stay. The original is not changed. |
@@ -243,4 +247,4 @@ Flutter 3.50.2 and Dart 3.14.
 ---
 
 <p align="center"><em>A photo is the story. The frame is the setting.</em><br>
-Version 1.0.5 (13).</p>
+Version 1.0.6 (14).</p>

@@ -258,7 +258,8 @@ class FrameComposition {
   /// and a hairline rule at the foot.
   void _layoutQuad() {
     final width = referenceWidth;
-    final margin = width * template.pageMargin;
+    final marginFraction = (look.border ?? template.pageMargin).clamp(0.0, 0.4);
+    final margin = width * marginFraction;
     final gap = width * template.gridGap;
     final gridWidth = width - margin * 2;
     final cellWidth = (gridWidth - gap) / 2;
@@ -334,22 +335,37 @@ class FrameComposition {
     final bleed = template.bleedPhoto;
     final isOverlay = this.isOverlay;
 
-    final marginFraction = template.pageMargin;
+    // The user's border sets the total paper around the photo. The template's
+    // page margin and inner mat keep their share of that border, so every
+    // design can be made wider or narrower without losing its look.
+    final border = look.border;
+    final baseBorder = defaultBorderFraction(template);
+    final borderFactor = border == null
+        ? 1.0
+        : (baseBorder > 0 ? math.max(0.0, border / baseBorder) : 0.0);
+    final marginFraction = (template.pageMargin * borderFactor).clamp(0.0, 0.4);
     final margin = width * marginFraction;
     final content = width - margin * 2;
-    final inner = width * template.photoInner;
+    final inner = width * template.photoInner * borderFactor;
     final photoWidth = math.max(1.0, content - inner * 2);
     final photoHeight = photoWidth / _photoAspect;
 
-    final textInsetFraction = bleed ? template.captionInset : marginFraction;
+    final textInsetFraction = bleed
+        ? math.max(template.captionInset, marginFraction)
+        : marginFraction;
     final textLeft = width * textInsetFraction;
     final textWidth = math.max(width * 0.3, width - textLeft * 2);
     final innerPad = isOverlay ? width * 0.052 : 0.0;
 
-    matRect = ui.Rect.fromLTWH(margin, margin, content, photoHeight);
+    matRect = ui.Rect.fromLTWH(
+      margin,
+      margin,
+      content,
+      photoHeight + inner * 2,
+    );
     photoRect = ui.Rect.fromLTWH(
       margin + inner,
-      margin,
+      margin + inner,
       photoWidth,
       photoHeight,
     );
@@ -425,7 +441,9 @@ class FrameComposition {
         overlayTop - width * 0.028,
       );
     } else {
-      final trailingBase = bleed ? template.captionInset : marginFraction;
+      final trailingBase = bleed
+          ? math.max(template.captionInset, marginFraction)
+          : marginFraction;
       final bottomPad = width * trailingBase * template.captionTrailing;
       naturalSize = ui.Size(width, blockTop + blockHeight + bottomPad);
       _placeText(textLeft, blockTop, textWidth, headlineGap, dateGap);
@@ -443,10 +461,32 @@ class FrameComposition {
   /// the photo, it does not compete with it.
   void _layoutMuseum() {
     final width = referenceWidth;
-    final left = width * (template.marginLeft ?? template.pageMargin);
-    final right = width * (template.marginRight ?? template.pageMargin);
-    final top = width * (template.marginTop ?? template.pageMargin);
+    var left = width * (template.marginLeft ?? template.pageMargin);
+    var right = width * (template.marginRight ?? template.pageMargin);
+    var top = width * (template.marginTop ?? template.pageMargin);
     final bottom = width * (template.marginBottom ?? template.pageMargin);
+    var extraBand = 0.0;
+
+    // A chosen border scales the three sides around the photo and keeps the
+    // bottom margin of the label. The full-bleed Adaptive design starts at
+    // zero, so its border is added on every side of the photo.
+    final chosen = look.border;
+    if (chosen != null) {
+      final base = defaultBorderFraction(template);
+      if (base > 0) {
+        final factor = math.max(0.0, chosen / base);
+        left *= factor;
+        right *= factor;
+        top *= factor;
+      } else {
+        final border = width * chosen.clamp(0.0, maxBorderFraction);
+        left = border;
+        right = border;
+        top = border;
+        extraBand = border;
+      }
+    }
+
     final photoWidth = math.max(1.0, width - left - right);
     final photoHeight = photoWidth / _photoAspect;
 
@@ -475,7 +515,14 @@ class FrameComposition {
       case CaptionStyle.glass:
         _museumGlass(width, left, textWidth, matTop, parts);
       case CaptionStyle.adaptive:
-        _layoutAdaptive(width, left, textWidth, matTop, bottom, parts);
+        _layoutAdaptive(
+          width,
+          left,
+          textWidth,
+          matTop + extraBand,
+          bottom,
+          parts,
+        );
       case CaptionStyle.handwritten:
         _handwritten(width, left, textWidth, top, matTop);
       case CaptionStyle.classic:
@@ -484,7 +531,10 @@ class FrameComposition {
 
     // A signature or text box can need more room than the template's own
     // margin, so the page grows under the label instead of clipping it.
-    final natural = math.max(matTop + bottom, _museumBottom + width * 0.03);
+    final natural = math.max(
+      matTop + extraBand + bottom,
+      _museumBottom + width * 0.03,
+    );
     _fitToFrame(ui.Size(width, natural));
   }
 
@@ -1412,10 +1462,11 @@ class FrameComposition {
   /// it and the date and weekday below it.
   void _layoutJournal() {
     final width = referenceWidth;
-    final side = width * template.pageMargin;
+    final marginFraction = (look.border ?? template.pageMargin).clamp(0.0, 0.4);
+    final side = width * marginFraction;
     final photoWidth = width - side * 2;
     final photoHeight = photoWidth / _photoAspect;
-    final pageHeight = photoHeight / (1 - template.pageMargin * 2);
+    final pageHeight = photoHeight / math.max(0.1, 1 - marginFraction * 2);
     final top = (pageHeight - photoHeight) / 2;
     final page = ui.Size(width, pageHeight);
 
